@@ -25,7 +25,10 @@ async function main() {
   const fixture = fs.readFileSync(path.join(__dirname, "fixture.json"), "utf8");
   fs.mkdirSync(path.join(outdir, "pages"), { recursive: true });
 
-  const browser = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium-1194/chrome-linux/chrome" });
+  // WA_CHROME names another Chromium; without it the pinned one is used when present, else Playwright's own.
+  const pinned = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+  const exe = process.env.WA_CHROME || (fs.existsSync(pinned) ? pinned : undefined);
+  const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 2200 } });
   const page = await ctx.newPage();
 

@@ -11,3 +11,5 @@ node_modules/
 test/shots_w*.png
 build/base2*.html
 build/cand2*.html
+test/baseline_*/
+test/cand_*/
