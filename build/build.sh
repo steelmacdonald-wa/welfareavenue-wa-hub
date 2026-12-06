@@ -17,4 +17,7 @@ rm "$OUT.tmp"
 # The brand palette (wave114) and the team labels (wave116) are baked into the sources since the
 # 26/09/26 audit (bake_remaps.py). This guard fails the build if a legacy value comes back.
 python3 check_remaps.py "$OUT"
+# The layering counts (wrapper layers, observers, hashchange listeners, empty catches) may go down, never up
+# (06/12/26). ratchet.json holds the ceilings; see check_ratchet.py for --lower and --raise.
+python3 check_ratchet.py "$OUT"
 wc -c "$OUT"
