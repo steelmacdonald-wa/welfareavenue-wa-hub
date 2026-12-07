@@ -90,8 +90,7 @@ begin
   return jsonb_build_object('staff', true, 'crm', coalesce(public.wa_page_ok('crm'), true), 'money', v_money, 'in_kind', v_kind,
                             'campaigns', v_camps, 'forms', v_forms, 'volunteers', v_vol, 'links', v_links);
 end $$;
-comment on function public.wa366_event(bigint) is
-  'wave366: everything a fundraising event holds outside fund_events, for its page in the Fundraising app. Staff read all of it; board viewers the money totals only. No donor names: gifts are opened in the CRM.';
+comment on function public.wa366_event(bigint) is 'wave366: everything a fundraising event holds outside fund_events, for its page in the Fundraising app. Staff read all of it; board viewers the money totals only. No donor names: gifts are opened in the CRM.';
 
 create or replace function public.wa366_link(p_event bigint, p_kind text, p_ref bigint, p_on boolean)
 returns jsonb
@@ -127,8 +126,7 @@ begin
   end if;
   return jsonb_build_object('ok', true);
 end $$;
-comment on function public.wa366_link(bigint, text, bigint, boolean) is
-  'wave366: link or unlink a campaign, a form, a volunteer shift or a link page to a fundraising event (staff; one change_log line each). Links are the existing columns: wa_campaigns.fund_event_id, crm_forms.settings.fund_event_id, volunteer_events.fund_event_id, link_pages.settings.fund_event_id.';
+comment on function public.wa366_link(bigint, text, bigint, boolean) is 'wave366: link or unlink a campaign, a form, a volunteer shift or a link page to a fundraising event (staff; one change_log line each). Links are the existing columns: wa_campaigns.fund_event_id, crm_forms.settings.fund_event_id, volunteer_events.fund_event_id, link_pages.settings.fund_event_id.';
 
 create or replace function public.wa366_form_peek(p_form bigint)
 returns jsonb
@@ -146,8 +144,7 @@ begin
              where lower(d ->> 'label') !~ '(name|nom|email|courriel|phone|t.l.phone)' and coalesce(d ->> 'value', '') <> '' order by o limit 1) as picked
       from public.crm_form_submissions s where s.form_id = p_form and not coalesce(s.is_test, false) order by s.created_at desc limit 5) x), '[]');
 end $$;
-comment on function public.wa366_form_peek(bigint) is
-  'wave366: the five latest answers to a form at a glance (the person, the date, their first answer after the contact questions), for the event page. People with the CRM page only; every answer stays in the CRM.';
+comment on function public.wa366_form_peek(bigint) is 'wave366: the five latest answers to a form at a glance (the person, the date, their first answer after the contact questions), for the event page. People with the CRM page only; every answer stays in the CRM.';
 
 revoke all on function public.wa366_event(bigint), public.wa366_link(bigint, text, bigint, boolean), public.wa366_form_peek(bigint) from public, anon;
 grant execute on function public.wa366_event(bigint), public.wa366_link(bigint, text, bigint, boolean), public.wa366_form_peek(bigint) to authenticated;
@@ -172,7 +169,6 @@ begin
       'shifts', case when v_staff then (select count(*) from public.volunteer_events s where s.fund_event_id = e.id and s.status <> 'cancelled') end))
     from public.fund_events e), '{}');
 end $$;
-comment on function public.wa366_list() is
-  'wave366: per fundraising event, what its card shows on the events page: dollars raised on its ticked campaigns and the number of gifts (staff and board viewers), and for staff its forms, volunteer sign-ups and shifts.';
+comment on function public.wa366_list() is 'wave366: per fundraising event, what its card shows on the events page: dollars raised on its ticked campaigns and the number of gifts (staff and board viewers), and for staff its forms, volunteer sign-ups and shifts.';
 revoke all on function public.wa366_list() from public, anon;
 grant execute on function public.wa366_list() to authenticated;
