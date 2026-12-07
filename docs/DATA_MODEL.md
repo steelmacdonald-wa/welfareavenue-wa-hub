@@ -2221,6 +2221,24 @@ wave265: a guest's conversation with the Hub. Only its owner writes in it; delet
 
 wave265: sign-in attempts with a personal code, by a hash of the address (never the address), to slow down guessing. Pruned after 7 days by ask-guest.
 
+### `social_flows`
+
+wave369: the Content Studio's keyword replies (Inbox > Keyword replies). One row is one flow: when someone comments one of its keywords on our Instagram, social-flows sends them dm_text as a private reply (and public_reply under their comment, when set). Written only through wa369_flow_save (the marketing team and admins), wa369_flow_set and wa369_flow_archive (marketing leads and admins); read by the marketing team and admins (wa225_marketing). A flow starts off.
+
+- `keywords`: Lower case, no accents, no #. A comment matches when it holds one of them (match = word: as a whole word or phrase anywhere in the comment; exact: the comment is the keyword and nothing else).
+- `media_external_id`: Instagram's media id (social_posts.external_id) when the flow answers one post only; null answers every post.
+- `media_label`: What the page shows for that post (the start of its caption), kept so the list reads without a join.
+- `dm_text`: The direct message. {handle} becomes the commenter's @name.
+- `active_since`: When the flow was last turned on: comments older than this are never answered.
+- `archived_at`: Set when a lead removes the flow from the list (rows are kept for the history).
+
+### `social_flow_runs`
+
+wave369: one row per Instagram comment that matched a keyword reply (comment_id is unique, so a comment is answered once whatever calls social-flows). status: claimed (being handled), sent (the direct message went), held (Sending is on Test and the commenter is not a test account), repeat (the same person already got this flow's message in the last 24 hours), capped (over the hourly limit), failed (Meta refused: error says why). Never the comment's or the message's text. Written by social-flows (service key) only; read by the marketing team and admins.
+
+- `author_handle`: The commenter's public Instagram name, as on their comment.
+- `source`: webhook: Meta told the Hub at once (meta-events); scan: found by the 10-minute check of the comments inbox.
+
 - `hub_positions.jd_public_url`: wave216c: the public PDF of the latest JD (content-images/jobs/), for the website and the Join our team form; set by recruit-actions jd_publish while the position is open.
 - `hub_positions.jd_public_hold`: wave216d: true keeps this position's JD off the website and the application form (recruit-actions jd_publish skips it and removes its public PDF).
 - `ask_guest_spaces.status`: testing = only testers and organizers can sign in; open = delegates too (from opens_at if set); closed = nobody.
@@ -2620,4 +2638,9 @@ Functions:
 - `wa366_form_peek(bigint)`: wave366: the five latest answers to a form at a glance (the person, the date, their first answer after the contact questions), for the event page. People with the CRM page only; every answer stays in the CRM.
 - `wa366_list()`: wave366: per fundraising event, what its card shows on the events page: dollars raised on its ticked campaigns and the number of gifts (staff and board viewers), and for staff its forms, volunteer sign-ups and shifts.
 - `wa367_event_emails(bigint)`: wave367: the emails sent for a fundraising event, counted and never listed by person: the confirmation emails of the forms linked to it or to its ticked campaigns (crm_forms.settings.confirm_template), any email stamped with one of those campaigns (crm_email_sends.meta.campaign_id), and the email campaigns linked to it (crm_campaigns.vars.fund_event_id), each with sent, delivered, opened, clicked and failed. People with the CRM page only.
+- `wa369_norm(text)`: wave369: a keyword or a comment as keyword replies compare them (lower case, French accents off, punctuation and emoji as spaces). social-flows normalises the same way.
+- `wa369_flow_save(jsonb)`: wave369: create or edit a keyword reply {id?, name, keywords[], match, media_external_id?, media_label?, dm_text, public_reply?}. The marketing team and admins (wa225_marketing, checked inside); a flow that is on is changed by marketing leads and admins only. Never turns a flow on. A change_log line each. Access: authenticated.
+- `wa369_flow_set(bigint, boolean)`: wave369: turn a keyword reply on or off. Marketing leads and admins only (wa225_publisher, checked inside). Turning it on stamps active_since, so earlier comments are never answered. A change_log line. Access: authenticated.
+- `wa369_flow_archive(bigint)`: wave369: take a keyword reply off the list (turned off and archived; its history stays). Marketing leads and admins only. Access: authenticated.
+- `wa369_flows_mode(text, text[], integer)`: wave369: the keyword replies' Sending switch, kept in hub_settings studio_flows {mode: off | test | live, test_handles[], hourly_cap}. off: nothing is sent or recorded; test: only comments from the test Instagram accounts are answered (the rest are recorded as held); live: every matching comment. Marketing leads and admins only (wa225_publisher, checked inside). A change_log line. Access: authenticated.
 
