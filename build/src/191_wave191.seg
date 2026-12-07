@@ -31,7 +31,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa191) return; window.__wa191 = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', PURPLE = '#6F64AB', INK = '#1F201E', MUTED = '#797773';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', PURPLE = '#6F64AB', INK = '#1F201E', MUTED = '#585B57';
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var STAGES = [
@@ -240,7 +240,7 @@
      and 0 means the serving does not need that role. */
   function usualTargets() {
     /* the database's targets (volunteer_role_guides.target, from the medians of past servings); these defaults only until they load */
-    var t = { team_leader: 1, cook: 4, driver: 2, server: 8, dishwasher: 1, photographer: 1, community_debrief: 1 };
+    var t = { team_leader: 1, cook: 4, driver: 2, server: 8, dishwasher: 1, photographer: 1, community_debrief: 3 };   /* WA v342: the usual counts (at least 4 cooks, 2 servers per cook, 3 community leads) until the database's load */
     if (S.guides && S.guides.length) { t = {}; S.guides.forEach(function (g) { if (g.target != null && Number(g.target) > 0) t[g.role] = Number(g.target); }); }
     return t;
   }
@@ -301,29 +301,25 @@
   function stageSummary(k, g, ev, D, row) {
     var bits = [];
     if (k === 'plan') { bits.push(ev.format ? FORMATS[ev.format] || ev.format : '<em>format not set</em>'); if (row && row.planned_meals) bits.push(row.planned_meals + ' meals'); }
-    if (k === 'recruit') { var c = rosterCounts(D); var short = c.short; bits.push(c.on + ' on the list' + (short.length ? ', <em>' + short.length + ' role' + (short.length === 1 ? '' : 's') + ' short</em>' : ', <span class="ok">every role filled</span>')); }
-    if (k === 'confirm') { var cc = rosterCounts(D); bits.push(cc.conf + ' of ' + cc.on + ' confirmed' + (cc.wait ? ', ' + cc.wait + ' waiting' : '')); }
+    if (k === 'recruit') { var c = rosterCounts(D); var short = c.short; bits.push(c.on + ' on the team' + (c.place ? ', ' + c.place + ' to place' : '') + (short.length ? ', <em>' + short.length + ' role' + (short.length === 1 ? '' : 's') + ' short</em>' : ', <span class="ok">every role confirmed</span>')); }
+    if (k === 'confirm') { var cc = rosterCounts(D); bits.push((cc.need ? (cc.filled || 0) + ' of ' + cc.need : cc.conf) + ' confirmed' + (cc.wait ? ', ' + cc.wait + ' waiting' : '')); }
     if (k === 'prepare') { bits.push(row && row.whatsapp_url ? '<span class="ok">WhatsApp link set</span>' : '<em>no WhatsApp link</em>'); }
     if (k === 'wrap_up' && ev.status === 'completed') bits.push('<span class="ok">closed</span>');
     if (g.leaves) bits.push(g.done + ' of ' + g.leaves + ' steps' + (g.overdue ? ', <em>' + g.overdue + ' overdue</em>' : ''));
     return bits.join(' \u00b7 ');
   }
+  /* WA v342 (Steel, 13/11/26: "how many confirmed on the denominator of how many we actually need"): one sum for every
+     screen (wave342's tally): confirmed out of needed per role, a partner's promised people counted (wave191o), and the people
+     who signed up and wait to be placed kept apart until someone places them. */
   function rosterCounts(D) {
-    var T = targets(D && D.id); var list = (D.roster || []).filter(function (r) { return !isOff(r) && !isDecl(r); });
-    var by = {}; list.forEach(function (r) { by[r.role || 'other'] = (by[r.role || 'other'] || 0) + 1; });
-    /* wave191o: a partner's people count toward the roles they cover (promised until they sign up by name); our team leader and
-       community lead are always ours; when they make the food the cooks are covered, and when they bring it ready, one driver */
+    var T = targets(D && D.id);
     var P = typeof partnerOf === 'function' && D && D.id ? partnerOf(D.id) : null;
-    if (P) {
-      var cov = P.covers || {}, signed = {};
-      list.forEach(function (r) { if ((r.detail || {}).source === 'partner form') signed[r.role] = (signed[r.role] || 0) + 1; });
-      Object.keys(cov).forEach(function (r) { if (r === 'team_leader' || r === 'community_debrief') return; by[r] = (by[r] || 0) + Math.max(0, (cov[r] || 0) - (signed[r] || 0)); });
-      if (P.food && P.food !== 'ours') by.cook = Math.max(by.cook || 0, T.cook || 0);
-      if (P.food === 'they_bring' && (T.driver || 0) > 1) T = Object.assign({}, T, { driver: 1 });
-    }
-    var short = ROLE_ORDER.filter(function (r) { return (T[r] || 0) > (by[r] || 0); });
+    try { if (window.w342 && typeof window.w342.tallyD === 'function') return window.w342.tallyD(D, T, P); } catch (e) { /* the plain sum below */ }
+    var list = ((D && D.roster) || []).filter(function (r) { return !isOff(r) && !isDecl(r); });
+    var by = {}, byConf = {}; list.forEach(function (r) { var k = r.role || 'other'; by[k] = (by[k] || 0) + 1; if (isConf(r)) byConf[k] = (byConf[k] || 0) + 1; });
+    var need = 0, filled = 0; Object.keys(T).forEach(function (k) { need += T[k] || 0; filled += Math.min(byConf[k] || 0, T[k] || 0); });
     var conf = list.filter(isConf).length;
-    return { on: list.length, conf: conf, wait: list.length - conf, by: by, short: short, T: T };
+    return { on: list.length, conf: conf, wait: list.length - conf, by: by, byConf: byConf, byWait: {}, short: ROLE_ORDER.filter(function (r) { return (T[r] || 0) > (byConf[r] || 0); }), T: T, need: need, filled: filled, open: Math.max(0, need - filled), place: 0, placeRows: [], find: 0, over: 0, waitIn: 0 };
   }
   function ownerOf(row) { return (row.s.owner || row.t.default_owner || '').trim(); }
   /* ---------- the serving page: header, Next up, the six stages ---------- */
@@ -333,36 +329,39 @@
   function clickProxy(sel) { var el = document.querySelector(sel); if (el) { el.click(); return true; } return false; }
   function openStage(k, scroll) { var r = root(); if (!r) return; var sec = r.querySelector('.w191stage[data-stage="' + k + '"]'); if (!sec) return; sec.classList.add('open'); S.open[k] = true; if (scroll) { try { sec.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { sec.scrollIntoView(); } } }
 
+  /* WA v342: the event's header in Toronto's shape. One count (confirmed of needed), three fixed actions, and More in three
+     groups; the six stage tiles became one line that opens the To do tab (the tabs are the page's navigation). */
   function headHtml(ev, D, M, row) {
     var fmt = ev.format || (row && row.format); var fmtL = fmt ? FORMATS[fmt] || fmt : '';
     var up = ev.status !== 'cancelled' && ev.status !== 'completed';
-    var start = (row && row.start_time) || ev.start_time; var place = (row && row.location) || ev.location || '';
+    var fund = ev.kind === 'fundraiser';
+    var start = (row && row.start_time) || ev.start_time; var place = (fmt === 'community_kitchen' && row && row.kitchen_place) || (row && row.location) || ev.location || '';
     var meals = row && row.planned_meals ? row.planned_meals + ' meals planned' : '';
+    var c = rosterCounts(D), P = partnerOf(ev.id);
     var meta = '<span class="cd">' + (M.cur === 'done' ? 'Done' : M.cur === 'cancelled' ? 'Cancelled' : countdown(ev).replace(/^(\d+) /, '<b>$1</b> ')) + '</span>'
       + (start ? '<span>' + E(hm12(start)) + (place ? ' at ' + E(place) : '') + '</span>' : (place ? '<span>' + E(place) + '</span>' : ''))
-      + (meals ? '<span>' + E(meals) + '</span>' : '') + (ev.title ? '<span>' + E(ev.title) + '</span>' : '') + (partnerOf(ev.id) ? '<span class="w191with">With ' + E(partnerOf(ev.id).partner_name) + '</span>' : '');
-    var prim = primaryAction(ev, D, M, row);
-    var menu = ''
-      + (staff() ? '<button data-w191go="find">Find volunteers</button><button data-w191go="conv">Conversations</button><button data-w191go="bplan">Plan the roster</button><button data-w191go="spots">Spot counts</button>' : '')
-      + (staff() ? '<button data-w191go="text171">Text to confirm</button>' : '')
-      + (staff() ? '<button data-w191go="send182">Send itineraries</button><button data-w191go="hist182">Sent and scheduled</button><button data-w191go="ev182">This serving\u2019s itinerary</button>' : '')
-      + (staff() ? '<button data-w191go="fmt">' + (fmt ? 'Change the format' : 'Set the format') + '</button><button data-w191go="date">Change the date</button><button data-w191go="partner">' + (partnerOf(ev.id) ? 'Edit the collaboration' : 'A partner organization serves with us') + '</button>' : '')
-      + (staff() ? '<button data-w191go="brecap">Recap in Slack</button>' : '')
-      + (staff() && up ? '<button data-w191go="close">Close this serving</button>' : '')
-      + (staff() && ev.status === 'completed' ? '<button data-w191go="reopen">Reopen this serving</button>' : '')
-      + (staff() ? '<button class="warn" data-w191go="cancel">' + (ev.status === 'cancelled' ? 'Restore this serving' : 'Cancel this serving') + '</button>' : '');
-    var bar = STAGES.map(function (s, i) {
-      var g = M.stages[s.k]; var sub = s.k === M.cur ? (M.cur === 'wrap_up' ? 'Now' : 'Now \u00b7 ' + s.when.toLowerCase()) : g.state === 'done' ? 'Done' : g.state === 'late' ? (g.leaves - g.done) + ' left' : s.when;
-      return '<button class="st ' + g.state + '" data-w191stage="' + s.k + '" style="--p:' + g.pct + '%" title="' + E(s.s) + '"><b>' + E(s.l) + '</b><span>' + E(sub) + '</span><i></i></button>';
-    }).join('');
-    return '<div class="k"><span>' + E(ev.code || 'Serving') + (ev.season ? ' \u00b7 ' + E(ev.season) : '') + '</span>'
-      + (up || fmtL ? '<button class="fmt' + (fmtL ? '' : ' unset') + '" data-w191go="fmt" title="The serving\u2019s format">' + E(fmtL || 'Format not set') + '</button>' : '')
+      + (meals ? '<span>' + E(meals) + '</span>' : '') + (ev.title ? '<span>' + E(ev.title) + '</span>' : '') + (P ? '<span class="w191with">With ' + E(P.partner_name) + '</span>' : '');
+    var grp = function (label, items) { items = items.filter(Boolean); return items.length ? '<span class="mh">' + label + '</span>' + items.join('') : ''; };
+    var menu = !staff() ? '' : grp('People', ['<button data-w191go="conv">Answers and messages</button>', '<button data-w191go="bplan">Plan the roster</button>', '<button data-w191go="spots">Spot counts</button>'])
+      + grp('Messages', ['<button data-w191go="text171">Ask to confirm</button>', '<button data-w191go="send182">Send itineraries</button>', '<button data-w191go="hist182">Sent and scheduled</button>', '<button data-w191go="brecap">Recap in Slack</button>'])
+      + grp('This event', [fund ? '' : '<button data-w191go="fmt">' + (fmt ? 'Change the format' : 'Set the format') + '</button>', '<button data-w191go="date">Change the date</button>', '<button data-w191go="start">Change the start time</button>', '<button data-w191go="ev182">The itinerary and the WhatsApp link</button>', '<button data-w191go="partner">' + (P ? 'Edit the collaboration' : 'A partner organization serves with us') + '</button>',
+        up ? '<button data-w191go="close">Close this event</button>' : '', ev.status === 'completed' ? '<button data-w191go="reopen">Reopen this event</button>' : '',
+        '<button class="warn" data-w191go="cancel">' + (ev.status === 'cancelled' ? 'Restore this event' : 'Cancel this event') + '</button>']);
+    var cur = STAGES.filter(function (s) { return s.k === M.cur; })[0], g = cur ? M.stages[cur.k] : null, left = g ? g.people : 0;
+    var late = 0; STAGES.forEach(function (s) { late += M.stages[s.k].overdue || 0; });
+    var stage = '<div class="w191bar w342sb"><button type="button" class="w342stage" data-w191stage="' + E(cur ? cur.k : 'wrap_up') + '" title="Open the To do list">' + (cur ? 'Stage: ' + E(cur.l) : M.cur === 'cancelled' ? 'Cancelled' : 'Done') + (left ? ' <i>' + left + ' to do</i>' : '') + (late ? ' <i>' + late + ' overdue</i>' : '') + '</button></div>';
+    var need = c.need || 0, filled = c.filled || 0, waitIn = c.waitIn || 0;
+    var count = need ? '<div class="w342ehc"><span class="big"><b>' + filled + '</b>of ' + need + ' confirmed</span>'
+      + '<span class="w342bar" role="img" aria-label="' + filled + ' of ' + need + ' confirmed' + (waitIn ? ', ' + waitIn + ' waiting to confirm' : '') + '"><i class="w" style="--s:' + Math.min(1, (filled + waitIn) / need).toFixed(3) + '"></i><i style="--s:' + Math.min(1, filled / need).toFixed(3) + '"></i></span>'
+      + '<small>' + [c.wait ? c.wait + ' waiting to confirm' : '', c.place ? '<b>' + c.place + ' signed up, to place</b>' : '', c.over ? c.over + ' more than their role needs' : '', !c.wait && !c.place && filled >= need ? 'Every spot is confirmed' : ''].filter(Boolean).join(' \u00b7 ') + '</small></div>'
+      : '<div class="w342ehc"><small>' + (c.conf || 0) + ' confirmed' + (c.wait ? ' \u00b7 ' + c.wait + ' waiting' : '') + '</small></div>';
+    return '<a class="w342back" href="#volunteering" data-w191go="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>All events</a>'
+      + '<div class="k"><span>' + E(ev.code || 'Event') + ' \u00b7 ' + (fund ? 'Fundraiser shift' : 'Program') + '</span>'
+      + (!fund && (up || fmtL) ? '<button class="fmt' + (fmtL ? '' : ' unset') + '" data-w191go="fmt" title="The format: cooked at home or in a community kitchen">' + E(fmtL || 'Format not set') + '</button>' : '')
       + (ev.status === 'cancelled' ? '<span class="fmt" style="background:' + FLAG + '">Cancelled</span>' : ev.status === 'completed' ? '<span class="fmt" style="background:' + TEAL + '">Done</span>' : '') + '</div>'
-      + '<h3>' + E(fmtDay(ev.event_date, true)) + '</h3><div class="meta">' + meta + '</div>'
-      + '<div class="acts">' + (prim ? '<button class="w191btn gold" data-w191go="' + E(prim.go) + '">' + E(prim.l) + '</button>' : '')
-      + '<button class="w191btn ghost" data-w191go="back">\u2190 All servings</button><span style="flex:1"></span>'
-      + '<span class="more"><button class="w191btn quiet" data-w191go="menu">More \u22ee</button><div class="menu">' + menu + '</div></span></div>'
-      + '<div class="w191bar">' + bar + '</div>';
+      + '<h3>' + E(fmtDay(ev.event_date, true)) + '</h3><div class="meta">' + meta + '</div>' + count + stage   /* the stage line stays the header's own child: wave258 puts the rounds after the header by it */
+      + (staff() ? '<div class="acts">' + (up ? '<button class="w191btn gold" data-w191go="find">Find volunteers</button><button class="w191btn ghost" data-w342msg="1">Message the team</button>' : '') + '<span style="flex:1"></span>'
+      + '<span class="more"><button class="w191btn quiet" data-w191go="menu" aria-haspopup="true">More \u22ee</button><div class="menu">' + menu + '</div></span></div>' : '');
   }
   function primaryAction(ev, D, M, row) {
     if (!staff()) return null;
@@ -370,7 +369,7 @@
     switch (M.cur) {
       case 'plan': return fmt ? { go: 'stage:plan', l: 'Review the plan' } : { go: 'fmt', l: 'Set the format' };
       case 'recruit': return { go: 'find', l: 'Find volunteers' };
-      case 'confirm': return c.wait ? { go: 'text171', l: 'Text to confirm' } : { go: 'stage:prepare', l: 'Prepare the day' };
+      case 'confirm': return c.wait ? { go: 'text171', l: 'Ask to confirm' } : { go: 'stage:prepare', l: 'Prepare the day' };
       case 'prepare': return (row && !row.whatsapp_url) ? { go: 'ev182', l: 'Add the WhatsApp link' } : { go: 'send182', l: 'Send itineraries' };
       case 'day_of': return { go: 'stage:day_of', l: 'Today\u2019s contacts' };
       case 'wrap_up': return { go: 'close', l: 'Close this serving' };
@@ -382,8 +381,10 @@
     var items = []; var c = rosterCounts(D); var up = ev.status !== 'cancelled' && ev.status !== 'completed';
     /* what the serving itself still needs, by stage */
     if (up && !(ev.format || (row && row.format))) items.push({ act: 1, go: 'fmt', b: 'Set the format', s: 'Home-cooked or community kitchen: the itinerary and the texts depend on it.', l: 'Set it' });
-    if (up && M.curIx >= STAGE_IX.recruit && c.short.length) items.push({ act: 1, go: 'find', b: 'Fill the roster: ' + c.short.length + ' role' + (c.short.length === 1 ? '' : 's') + ' short', s: c.short.slice(0, 3).map(function (r) { return roleLabel(r).toLowerCase() + ' ' + (c.by[r] || 0) + ' of ' + c.T[r]; }).join(', ') + (c.short.length > 3 ? ' and ' + (c.short.length - 3) + ' more' : '') + '. Find volunteers looks through the CRM and texts them for you.', l: 'Find volunteers' });
-    if (up && M.curIx >= STAGE_IX.confirm && c.wait) items.push({ act: 1, go: 'text171', b: c.wait + ' still to confirm', s: 'The confirmation text carries their personal link.', l: 'Text to confirm' });
+    /* WA v342: sign-ups first (they are already here), then who is still to find, then who is still to confirm */
+    if (up && c.place) items.push({ act: 1, go: 'tray', b: c.place + (c.place === 1 ? ' person' : ' people') + ' signed up, to place', s: 'They put their hand up for this event. Place them in a role, offer another date, or tell them not this time.', l: 'Place them' });
+    if (up && M.curIx >= STAGE_IX.recruit && c.find > Math.max(0, c.place)) items.push({ act: 1, go: 'find', b: 'Find ' + (c.find - c.place) + ' more ' + (c.find - c.place === 1 ? 'person' : 'people'), s: c.short.slice(0, 3).map(function (r) { return roleLabel(r).toLowerCase() + ' ' + ((c.byConf || {})[r] || 0) + ' of ' + c.T[r] + ' confirmed'; }).join(', ') + (c.short.length > 3 ? ' and ' + (c.short.length - 3) + ' more' : '') + '. Find volunteers looks through the CRM; you choose who to write to.', l: 'Find volunteers' });
+    if (up && M.curIx >= STAGE_IX.confirm && c.wait) items.push({ act: 1, go: 'text171', b: c.wait + ' still to confirm', s: 'The confirmation carries their personal link.', l: 'Ask to confirm' });
     if (up && M.curIx >= STAGE_IX.prepare && row && !row.whatsapp_url) items.push({ act: 1, go: 'ev182', b: 'Paste the WhatsApp group link', s: 'The itineraries carry it; nobody is added by hand.', l: 'Add the link' });
     /* then the steps a person must do: the current stage first, overdue first, due soonest first */
     var rows = M.steps.filter(function (r) { return !r.parent && !r.hub && !r.s.done && r.stage !== 'cancelled'; });
@@ -412,21 +413,21 @@
   }
   function recruitLine(D) {
     var c = rosterCounts(D);
-    return '<div class="w191line">' + ROLE_ORDER.filter(function (r) { return c.T[r] || c.by[r]; }).map(function (r) { var n = c.by[r] || 0, t = c.T[r] || 0; var cls = 'pill' + (t && n < t ? ' short' : t ? ' ok' : ''), txt = E(roleLabel(r)) + ' ' + n + (t ? '/' + t : '');
+    return '<div class="w191line">' + ROLE_ORDER.filter(function (r) { return c.T[r] || c.by[r]; }).map(function (r) { var n = (c.byConf || c.by)[r] || 0, t = c.T[r] || 0; var cls = 'pill' + (t && n < t ? ' short' : t ? ' ok' : ''), txt = E(roleLabel(r)) + ' ' + n + (t ? '/' + t : '');
       /* wave200: a staff member's pill opens Add people for that role */
       return staff() ? '<button type="button" class="' + cls + '" data-w119bench="' + E(r) + '" title="Add people as ' + E(roleLabel(r).replace(/s$/, '').toLowerCase()) + '">' + txt + '</button>' : '<span class="' + cls + '">' + txt + '</span>'; }).join('')
       + (staff() ? '<button class="w191btn ghost" data-w191go="bplan">Plan the roster</button>' : '') + '</div>';
   }
   function teamHeadHtml(D) {
     var c = rosterCounts(D); var need = 0; Object.keys(c.T).forEach(function (k) { need += c.T[k] || 0; });
-    return '<span class="num" style="background:rgba(16,63,57,.08);color:' + GREEN + '">\u263A</span><span><b>The team</b><span class="sub">' + c.conf + ' confirmed of ' + c.on + ' on the list' + (need ? ' \u00b7 needs ' + need : '') + (c.short.length ? ' \u00b7 <em>' + c.short.length + ' role' + (c.short.length === 1 ? '' : 's') + ' short</em>' : (c.on ? ' \u00b7 <span class="ok">every role filled</span>' : '')) + '</span></span><span class="r"><span class="chev">\u25BE</span></span>';
+    return '<span class="num" style="background:rgba(16,63,57,.08);color:' + GREEN + '">\u263A</span><span><b>The team</b><span class="sub">' + (need ? (c.filled || 0) + ' of ' + need + ' confirmed' : c.conf + ' confirmed') + (c.wait ? ' \u00b7 ' + c.wait + ' waiting' : '') + (c.place ? ' \u00b7 ' + c.place + ' to place' : '') + (c.short.length ? ' \u00b7 <em>' + c.short.length + ' role' + (c.short.length === 1 ? '' : 's') + ' short</em>' : (c.on ? ' \u00b7 <span class="ok">every role confirmed</span>' : '')) + '</span></span><span class="r"><span class="chev">\u25BE</span></span>';
   }
   function recruitStageLine(D) {
     var c = rosterCounts(D);
     var P0 = curEv() ? partnerOf(curEv().id) : null;
-    return '<div class="w191line">' + (P0 && coversText(P0) ? '<span class="pill" title="Counted toward each role">' + E(P0.partner_name + ' covers ' + coversText(P0)) + '</span>' : '') + (c.short.length ? '<span class="pill short">' + c.short.length + ' role' + (c.short.length === 1 ? '' : 's') + ' short: ' + E(c.short.map(function (r) { return roleLabel(r).toLowerCase(); }).join(', ')) + '</span>' : '<span class="pill ok">Every role has someone</span>')
+    return '<div class="w191line">' + (P0 && coversText(P0) ? '<span class="pill" title="Counted toward each role">' + E(P0.partner_name + ' covers ' + coversText(P0)) + '</span>' : '') + (c.short.length ? '<span class="pill short">' + c.short.length + ' role' + (c.short.length === 1 ? '' : 's') + ' short: ' + E(c.short.map(function (r) { return roleLabel(r).toLowerCase(); }).join(', ')) + '</span>' : '<span class="pill ok">Every role is confirmed</span>')
       + (staff() ? '<button class="w191btn gold" data-w191go="find">Find volunteers</button><button class="w191btn ghost" data-w191go="conv">Conversations</button><button class="w191btn ghost" data-w191go="bplan">Plan the roster</button><button class="w191btn ghost" data-w191go="team">See the team</button>' : '') + '</div>'
-      + (staff() ? '<p style="margin:6px 0 0;font-size:12px;line-height:1.45;color:' + MUTED + '">Find volunteers: who signed up and never came, regulars we miss, who came once and who loved it, with a personal text to each from the ops line (9 am to 7 pm). Their YES lands on the roster by itself.</p>' : '');
+      + (staff() ? '<p style="margin:6px 0 0;font-size:12px;line-height:1.45;color:' + MUTED + '">Find volunteers: who signed up and never came, regulars we miss, who came once and who loved it. You choose who to write to; their YES lands on the team by itself.</p>' : '');
   }
   /* a partner organization on the roster (Old Brewery Mission on dishes, a corporate partner serving) is not "not matched" */
   /* wave191l: a role column that scrolls says how many cards are below (and nothing once at the end) */
@@ -621,7 +622,7 @@
     var r = await db.rpc('wa191_settle', { p_event: ev.id, p_status: status });
     if (r && r.error) { T('Could not save: ' + r.error.message); return; }
     ev.status = status; try { WA_VOL_LOADED = false; } catch (e) { /* fine */ }
-    T(status === 'completed' ? 'This serving is closed' : 'This serving is open again');
+    T(status === 'completed' ? 'This event is closed' : 'This event is open again');
     refresh();
   }
   function go(what, btn) {
@@ -629,7 +630,13 @@
     if (what === 'menu') { var m = btn.closest('.more'); if (m) m.classList.toggle('open'); return; }
     document.querySelectorAll('#w191head .more.open').forEach(function (m) { m.classList.remove('open'); });
     if (what === 'back') { location.hash = '#volunteering'; return; }
-    if (what.indexOf('stage:') === 0) { openStage(what.slice(6), true); return; }
+    /* WA v342: each action first opens the tab that holds what it shows (a button that changed something off-screen looked dead) */
+    var tab342 = function (k) { try { if (window.w342 && w342.tabTo) w342.tabTo(k); } catch (e) { /* fine */ } };
+    if (what === 'tray') { tab342('team'); setTimeout(function () { var el = document.getElementById('w342tray'); if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); } } }, 60); return; }
+    if (what === 'text171') tab342('messages');
+    if (what === 'send182' || what === 'ev182' || what === 'date' || what === 'start' || what === 'fmt') tab342('plan');
+    if (what === 'bplan' || what === 'team') tab342('team');
+    if (what.indexOf('stage:') === 0) { tab342('todo'); openStage(what.slice(6), true); return; }
     if (what === 'fmt') { if (!clickProxy('#w119 [data-w171fmt]')) T('Set the format from the serving\u2019s header once the texts card has loaded.'); return; }
     if (what === 'find') { openRecruit({ tab: 'people', reset: true }); return; }
     if (what === 'conv') { openRecruit({ tab: 'conv' }); return; }
@@ -646,7 +653,7 @@
     if (what === 'partner') { partnerEditor(); return; }
     if (what === 'spots') { spotsEditor(ev); return; }
     if (what === 'team') { var tm = document.getElementById('w191team'); if (tm) { tm.classList.add('open'); S.teamOpen = true; setTimeout(scrollHints, 60); try { tm.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { tm.scrollIntoView(); } } return; }
-    if (what === 'close') { if (confirm('Close this serving? It moves to Done; you can reopen it.')) setStatus(ev, 'completed'); return; }
+    if (what === 'close') { if (confirm('Close this event? It moves to Done; you can reopen it.')) setStatus(ev, 'completed'); return; }
     if (what === 'reopen') { setStatus(ev, 'planned'); return; }
   }
 
@@ -658,13 +665,13 @@
       return '<label class="w232sp"><span>' + E(one(r)) + '<i>usual ' + (usual[r] || 0) + '</i></span><input type="number" min="0" max="60" step="1" data-w232sp="' + r + '" value="' + (cur[r] || 0) + '"' + (r in mine ? ' class="own"' : '') + '></label>';
     }).join('');
     openModal('<div class="w232spots"><h3>Spot counts for ' + E(ev.code || 'this serving') + '</h3>'
-      + '<p class="m-sub">How many people this serving needs in each role. The roster, the open spots, Find volunteers and Home all count against these. 0 means this serving does not need the role.</p>'
+      + '<p class="m-sub">How many people this event needs in each role. Every count on the page is confirmed people out of these. 0 means this event does not need the role.' + (window.w342 && w342.rule() ? ' <b>Cooks are a minimum:</b> every cook on the team opens ' + w342.rule() + ' more server spots by itself. Set the servers here only to hold them at a fixed number.' : '') + '</p>'
       + '<div class="w232grid">' + rows + '</div>'
       + '<div class="w232row"><button class="w191btn gold" id="w232spsave">Save</button><button class="w191btn ghost" id="w232spreset">Use the usual counts</button><button class="w191btn quiet" id="w232spx">Cancel</button></div>'
       + '<p class="w191rsub w256usual">The usual counts apply to every serving that has not set its own. <button class="lnk" id="w256spusual" type="button">Make these the usual counts</button></p>'
       + '<p class="w191rsub" id="w232spmsg"></p></div>');
     var css = document.getElementById('w232spcss');
-    if (!css) { css = document.createElement('style'); css.id = 'w232spcss'; css.textContent = '.w232grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:14px 0}.w232sp{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid rgba(16,63,57,.14);border-radius:10px;background:#FFFAF2}.w232sp span{font-weight:600;font-size:14px;color:#103F39}.w232sp i{display:block;font-style:normal;font-weight:400;font-size:11.5px;color:#797773}.w232sp input{width:64px;padding:6px 8px;border:1px solid rgba(16,63,57,.22);border-radius:8px;font:inherit;text-align:center}.w232sp input.own{border-color:#DCA527;background:#FFF7E3}.w232row{display:flex;gap:8px;flex-wrap:wrap}'; document.head.appendChild(css); }
+    if (!css) { css = document.createElement('style'); css.id = 'w232spcss'; css.textContent = '.w232grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:14px 0}.w232sp{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid rgba(16,63,57,.14);border-radius:10px;background:#FFFAF2}.w232sp span{font-weight:600;font-size:14px;color:#103F39}.w232sp i{display:block;font-style:normal;font-weight:400;font-size:11.5px;color:#585B57}.w232sp input{width:64px;padding:6px 8px;border:1px solid rgba(16,63,57,.22);border-radius:8px;font:inherit;text-align:center}.w232sp input.own{border-color:#DCA527;background:#FFF7E3}.w232row{display:flex;gap:8px;flex-wrap:wrap}'; document.head.appendChild(css); }
     function msg(t) { var m = document.getElementById('w232spmsg'); if (m) m.textContent = t || ''; }
     async function put(val) {
       msg('Saving...');
@@ -895,7 +902,7 @@
      servings sit under the name with Coming / Can't make it / Add as coming (wa191_text_roster), for the people the team
      invited from the Quo app, whose YES the Hub cannot tie to a roster row by itself. */
   var R = { tab: 'people', evs: null, pool: null, poolKey: '', poolBusy: false, group: 'never', role: '', q: '', sort: 'fit', notTexted: true, hideOn: true, hasPhone: true,
-            lapsedDays: 60, regularMin: 3, sel: {}, step: 'list', askRole: '', textThem: true, tpl: null, edits: {}, saveDefault: false, preview: null, prevBusy: false, prevKey: '',
+            lapsedDays: 60, regularMin: 3, sel: {}, step: 'list', askRole: '', textThem: true, ch: 'email', tpl: null, edits: {}, saveDefault: false, preview: null, prevBusy: false, prevKey: '',
             result: null, inbox: null, inboxAt: 0, ph: null, thread: null, quo: null, can: null, lastTa: null, sending: false,
             drafts: {}, names: {}, setting: null };
   var GROUPS = [
@@ -1138,7 +1145,7 @@
     var waitLine = c && c.wait && can && !(tMe && tMe > tIn) ?'<div class="wl"><span><i class="dot"></i>' + (c.open > 1 ? c.open + ' texts wait' : 'Their text waits') + ' for an answer</span><button class="lnk" data-rdone>No reply needed</button></div>' : '';
     var foot = th.out ? '<div class="note warn">They texted STOP, so the Hub cannot text them. If they text START to the ops line, texts work again.</div>'
       : !can ? '<div class="note">Only leaders, HR, admins and the volunteer team can reply from the Hub. Quo has the same conversation on the ops line.</div>'
-      : waitLine + '<div class="rp"><textarea rows="2" placeholder="Reply from the ops line" data-rreplyta>' + E(R.drafts[th.ph] || '') + '</textarea><button class="w191btn" data-rreply>' + (open ? 'Send' : 'Send at 9 am') + '</button></div>' + (open ? '' : '<p class="gn">It is outside 9 am to 7 pm in Montreal: your reply waits and goes at 9 am.</p>');
+      : waitLine + '<div class="rp"><textarea rows="2" placeholder="Reply from the ops line" data-rreplyta>' + E(R.drafts[th.ph] || '') + '</textarea>' + (window.w340 ? window.w340.pick('reply', 'text', true) : '') + '<button class="w191btn" data-rreply>' + (open ? 'Send' : 'Send at 9 am') + '</button></div>' + (open ? '' : '<p class="gn">It is outside 9 am to 7 pm in Montreal: your reply waits and goes at 9 am.</p>');
     return head + placesHtml(th) + '<div class="msgs">' + body + '</div>' + foot;
   }
   /* wave191j: their place on the next three servings, set from the conversation (wa191_text_roster). Coming and Can't make
@@ -1168,11 +1175,11 @@
       var n = selList().length; var roles = ROLE_ORDER.filter(function (r) { return r !== 'community_talker'; });
       html = '<span class="cnt"><b>' + n + '</b> selected' + (n ? ' <button class="lnk" data-rgo="clear">Clear</button>' : '') + '</span>'
         + '<label class="ask">Ask them as <select data-raskrole><option value="">their usual role</option>' + roles.map(function (r) { return '<option value="' + r + '"' + (R.askRole === r ? ' selected' : '') + '>' + E(one(r).toLowerCase()) + '</option>'; }).join('') + '</select></label>'
-        + (R.can && !R.can.text ? '<span class="ask" title="Only leaders, HR, admins and the volunteer team can text volunteers">Added without a text</span>' : '<label class="ask"><input type="checkbox" data-rtext' + (R.textThem ? ' checked' : '') + '> Text them</label>')
-        + '<button class="w191btn gold" data-rgo="compose"' + (n && chosen().length ? '' : ' disabled') + '>' + (R.textThem ? 'Review the texts' : 'Review') + '</button>';
+        + (R.can && !R.can.text ? '<span class="ask" title="Only leaders, HR, admins and the volunteer team can text volunteers">Added without a text</span>' : (window.w340 ? '<label class="ask">' + window.w340.recruitSel(R) + '</label>' : '<label class="ask"><input type="checkbox" data-rtext' + (R.textThem ? ' checked' : '') + '> Text them</label>'))
+        + '<button class="w191btn gold" data-rgo="compose"' + (n && chosen().length ? '' : ' disabled') + '>' + (R.textThem ? 'Review the messages' : 'Review') + '</button>';
     } else if (R.step === 'compose') {
       var pv = R.preview || {}; var n2 = selList().length;
-      var lbl = R.textThem ? 'Invite ' + n2 + (pv.texts != null ? ' \u00b7 send ' + pv.texts + ' text' + (pv.texts === 1 ? '' : 's') : '') : 'Add ' + n2 + ' to the roster';
+      var lbl = R.textThem ? 'Invite ' + n2 + (pv.texts != null ? ' \u00b7 send ' + (R.ch === 'email' ? (pv.emails || 0) + ' email' + (pv.emails === 1 ? '' : 's') : pv.texts + ' text' + (pv.texts === 1 ? '' : 's') + (R.ch === 'both' ? ' and ' + (pv.emails || 0) + ' email' + (pv.emails === 1 ? '' : 's') : '')) : '') : 'Add ' + n2 + ' to the roster';
       html = '<button class="w191btn ghost" data-rgo="list">\u2039 Back</button><span class="sp"></span><button class="w191btn gold" data-rgo="send"' + (R.sending || R.prevBusy || !n2 ? ' disabled' : '') + '>' + E(R.sending ? 'Inviting\u2026' : lbl) + '</button>';
     } else html = '<button class="w191btn ghost" data-rgo="conv">See the conversations</button><span class="sp"></span><button class="w191btn ghost" data-rgo="more">Find more people</button><button class="w191btn" data-rx>Done</button>';
     if (f.__h !== html) { f.innerHTML = html; f.__h = html; }
@@ -1194,7 +1201,7 @@
     }
     el.classList.add('open'); document.documentElement.classList.add('w191noscroll');
     paint();
-    canText().then(function (cn) { if (!cn.text) R.textThem = false; paint(); });
+    canText().then(function (cn) { if (!cn.text) { R.textThem = false; R.ch = 'none'; } paint(); });
     loadInbox(false).then(function () { paint(); });
     if (R.tab === 'conv') { if (R.ph) openThread(R.ph); }
     else { await loadPool(false); paint(); }
@@ -1226,8 +1233,8 @@
     var ta = document.querySelector('#w191rec [data-rreplyta]'); if (!ta) return; var v = ta.value.trim(); if (!v) { ta.focus(); return; }
     btn.disabled = true;
     try {
-      var r = await db.rpc('wa191_text_reply', { p_phone: R.ph, p_body: v }); if (r && r.error) throw r.error;
-      ta.value = ''; delete R.drafts[R.ph]; T(r.data && r.data.sends_now ? 'Sent from the ops line' : 'Queued: it goes at 9 am');
+      var r = await db.rpc('wa191_text_reply', { p_phone: R.ph, p_body: v, p_channel: (window.w340 ? window.w340.ch('reply', 'text') : 'text') }); if (r && r.error) throw r.error;
+      ta.value = ''; delete R.drafts[R.ph]; T(r.data && !r.data.texted ? 'Emailed' : (r.data && r.data.sends_now ? 'Sent from the ops line' : 'Queued: it goes at 9 am') + (r.data && r.data.emailed ? ', and emailed' : ''));
       setTimeout(function () { loadThread(true); }, r.data && r.data.sends_now ? 2500 : 300); loadInbox(true).then(paint);
     } catch (e) { T('Could not send: ' + String((e && e.message) || e).slice(0, 120)); }
     btn.disabled = false;
@@ -1267,10 +1274,10 @@
   var prevTimer = null;
   function schedPreview() { clearTimeout(prevTimer); prevTimer = setTimeout(preview, 700); }
   async function preview() {
-    var keyNow = JSON.stringify([chosen(), people(), texts(), R.textThem]); if (R.preview && R.prevKey === keyNow) return;
+    var keyNow = JSON.stringify([chosen(), people(), texts(), R.textThem, R.ch]); if (R.preview && R.prevKey === keyNow) return;
     R.prevBusy = true; paintFoot(); paintPrev();
     try {
-      var r = await db.rpc('wa191_recruit_send', { p_events: chosen(), p_people: people(), p_texts: texts(), p_dry: true, p_text: R.textThem });
+      var r = await db.rpc('wa191_recruit_send', { p_events: chosen(), p_people: people(), p_texts: texts(), p_dry: true, p_text: R.textThem, p_channel: (R.ch && R.ch !== 'none' ? R.ch : 'text') });
       if (r && r.error) throw r.error; R.preview = r.data; R.prevKey = keyNow;
     } catch (e) { T('Could not write the texts: ' + String((e && e.message) || e).slice(0, 120)); }
     R.prevBusy = false; if (R.step === 'compose') { paintPrev(); paintFoot(); }
@@ -1281,7 +1288,7 @@
       if (R.saveDefault && Object.keys(R.edits).length) {
         var sv = await db.rpc('wa191_recruit_templates_save', { p: texts() }); if (sv && sv.error) throw sv.error; R.tpl = sv.data || R.tpl;
       }
-      var r = await db.rpc('wa191_recruit_send', { p_events: chosen(), p_people: people(), p_texts: texts(), p_dry: false, p_text: R.textThem });
+      var r = await db.rpc('wa191_recruit_send', { p_events: chosen(), p_people: people(), p_texts: texts(), p_dry: false, p_text: R.textThem, p_channel: (R.ch && R.ch !== 'none' ? R.ch : 'text') });
       if (r && r.error) throw r.error;
       R.result = r.data || {}; R.step = 'done'; R.sel = {}; R.preview = null; R.edits = {}; R.saveDefault = false;
       try { WA_VOL_LOADED = false; } catch (e) { /* fine */ }
@@ -1337,6 +1344,7 @@
     if ((k = t.getAttribute('data-rf'))) { R[k] = t.checked; paintBody(); return; }
     if ((k = t.getAttribute('data-rnum'))) { var v = Math.round(Number(t.value)); if (!isFinite(v)) return; R[k] = Math.max(k === 'lapsedDays' ? 7 : 2, Math.min(k === 'lapsedDays' ? 365 : 20, v)); loadPool(false).then(paint); return; }
     if (t.hasAttribute('data-raskrole')) { R.askRole = t.value; R.preview = null; return; }
+    if (t.hasAttribute('data-rtextch')) { R.ch = t.value; R.textThem = t.value !== 'none'; R.preview = null; paintFoot(); return; }   /* wave340 */
     if (t.hasAttribute('data-rtext')) { R.textThem = t.checked; paintFoot(); return; }
     if (t.hasAttribute('data-rsave')) { R.saveDefault = t.checked; return; }
   });
@@ -1898,9 +1906,9 @@
   }, true);
   try { new MutationObserver(function () { if (ONB.pend) return; ONB.pend = setTimeout(function () { ONB.pend = null; if (document.querySelector('.w191onb:not(.on)')) onbFill(); }, 150); }).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* fine */ }
   /* ---------- the page's title names the view (inside the Volunteer Manager) ---------- */
-  var TITLES = { calendar: ['Servings', 'This week and every upcoming serving'], sop: ['The SOP', 'The master checklist every serving starts from, in six stages'], people: ['Volunteers', 'Everyone who volunteers in Montreal, one record with the CRM'], inventory: ['Inventory', 'The kit in storage, counted and reordered'], recipes: ['Recipes', 'What the cooks make'], event: ['Serving', ''],
+  var TITLES = { calendar: ['Events', 'Programs and fundraisers that need volunteers, in Montreal'], sop: ['The SOP', 'The master checklist every serving starts from, in six stages'], people: ['Volunteers', 'Everyone who volunteers in Montreal, one record with the CRM'], inventory: ['Inventory', 'The kit in storage, counted and reordered'], recipes: ['Recipes', 'What the cooks make'], event: ['Event', ''],
     /* wave259: the places wave195, 209, 256 and 259 added, so the title never falls back to Servings */
-    applicants: ['Applicants received', 'Volunteers who applied, waiting for a reply'], signoffs: ['Sign-offs', 'Letters and forms volunteers ask us to sign'], phone: ['Messages', 'The ops line: every conversation, group texts and calls'], setup: ['Setup', 'The SOP, recipes, inventory, the usual spot counts, role owners and the text schedule'] };
+    applicants: ['New applicants', 'Volunteers who applied, waiting for a reply'], fundraisers: ['Fundraisers', 'Volunteers for fundraising events: roles, forms, shifts and who applied'], signoffs: ['Sign-offs', 'Letters and forms volunteers ask us to sign'], phone: ['Messages', 'The ops line: every conversation, group texts and calls'], setup: ['Settings', 'The staffing rules, who emails come from, automatic messages, role owners and the page tour'] };
   function title() {
     try {
       if (!document.body.classList.contains('w153volunteer')) return;
@@ -1909,7 +1917,7 @@
       var h1 = mast.querySelector('h1'), p = mast.querySelector(':scope > p');
       var v = typeof WA_VOL_VIEW !== 'undefined' ? WA_VOL_VIEW : 'calendar'; var t = TITLES[v] || TITLES.calendar;
       var ev = v === 'event' ? curEv() : null;
-      var h = ev ? 'Serving' : t[0]; var sub = ev ? [fmtDay(ev.event_date, true), ev.code, ev.title].filter(Boolean).join(' \u00b7 ') : t[1];
+      var h = ev ? 'Event' : t[0]; var sub = ev ? [fmtDay(ev.event_date, true), ev.code, ev.title].filter(Boolean).join(' \u00b7 ') : t[1];
       if (h1 && h1.textContent !== h) h1.textContent = h;
       if (p && p.textContent !== sub) p.textContent = sub;
     } catch (e) { /* fine */ }
@@ -1941,5 +1949,5 @@
   }
   setTimeout(fixTour, 1800); setTimeout(fixTour, 5000);
 
-  window.w191 = { S: S, STAGES: STAGES, model: model, layout: layout, refresh: refresh, stageOf: stageOf, paintWeek: paintWeek, decorateSop: decorateSop, title: title, adoptRail: adoptRail, openRecruit: openRecruit, R: R, counts: rosterCounts };
+  window.w191 = { S: S, STAGES: STAGES, model: model, layout: layout, refresh: refresh, go: go, stageOf: stageOf, paintWeek: paintWeek, decorateSop: decorateSop, title: title, adoptRail: adoptRail, openRecruit: openRecruit, R: R, counts: rosterCounts };
 })();

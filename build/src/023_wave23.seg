@@ -66,8 +66,8 @@ function waTxtModal() {
   var audOpts = waTxtAudiences(ev).map(function (x) {
     return '<option value="' + x[0] + '">' + x[1] + '</option>';
   }).join('');
-  openModal('<h3>Text volunteers</h3>' +
-    '<p class="m-sub">From the Welfare Phone (+1 438 808 7754). Preview first: nothing sends until you hit the send button. People sharing a phone number get one text.</p>' +
+  openModal('<h3>Message volunteers</h3>' +
+    '<p class="m-sub">Texts come from the Welfare Phone (+1 438 808 7754); emails from welfareavenue.com. Preview first: nothing sends until you hit the send button. People sharing a phone number get one text.</p>' + (window.w340 ? window.w340.pick('vt', 'email') : '') +
     '<div class="m-row"><div><label>Who</label><select id="vtAud">' + audOpts + '</select></div>' +
     '<div id="vtStatWrap"' + (ev ? '' : ' style="display:none"') + '><label>Roster status</label><select id="vtStat">' +
     '<option value="">Everyone on the roster</option><option value="confirm">Confirmed</option>' +
@@ -122,7 +122,7 @@ async function waTxtSend() {
         s.setAttribute('data-vtxt', '1');
         s.style.background = '#103F39';
         s.style.color = '#FFFAF2';
-        s.textContent = 'Text volunteers';
+        s.textContent = 'Message volunteers';
         sub.appendChild(s);
       }
     } catch (e) { /* non-fatal */ }

@@ -24,7 +24,7 @@
    The page re-reads the list every 30 seconds while it is open (and the open conversation with it). */
 (function () {
   'use strict';
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', INK = '#1F201E', MUTED = '#797773';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', INK = '#1F201E', MUTED = '#585B57';
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif", HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var OPS = '(438) 808-7754', OPS_TEL = '+14388087754';
   var DAYS = 60;
@@ -263,7 +263,7 @@
     }
     var foot = th.out ? '<div class="note warn">They texted STOP, so the Hub cannot text them. If they text START to the ops line, texts work again. You can still call.</div>'
       : !P.can ? '<div class="note">Only leaders, HR, admins and the volunteer team can text from the Hub. Quo has the same conversation on the ops line.</div>'
-      : lines + '<div class="rp"><textarea rows="2" placeholder="Text from the ops line" data-w256ta>' + E(P.drafts[P.ph] || '') + '</textarea><button class="w191btn" data-w256go="send">' + (P.win ? 'Send' : 'Send at 9 am') + '</button></div>';
+      : lines + '<div class="rp"><textarea rows="2" placeholder="Text from the ops line" data-w256ta>' + E(P.drafts[P.ph] || '') + '</textarea>' + (window.w340 ? window.w340.pick('reply', 'text', true) : '') + '<button class="w191btn" data-w256go="send">' + (P.win ? 'Send' : 'Send at 9 am') + '</button></div>';
     return head + placesHtml(th) + '<div class="msgs" id="w256msgs">' + body + '</div>' + foot;
   }
   function root() { return document.getElementById('w256'); }
@@ -328,8 +328,8 @@
     var ta = root() && root().querySelector('[data-w256ta]'); if (!ta) return; var v = ta.value.trim(); if (!v) { ta.focus(); return; }
     btn.disabled = true;
     try {
-      var r = await db.rpc('wa191_text_reply', { p_phone: P.ph, p_body: v }); if (r && r.error) throw r.error;
-      ta.value = ''; delete P.drafts[P.ph]; T(r.data && r.data.sends_now ? 'Sent from the ops line' : 'Queued: it goes at 9 am');
+      var r = await db.rpc('wa191_text_reply', { p_phone: P.ph, p_body: v, p_channel: (window.w340 ? window.w340.ch('reply', 'text') : 'text') }); if (r && r.error) throw r.error;
+      ta.value = ''; delete P.drafts[P.ph]; T(r.data && !r.data.texted ? 'Emailed' : (r.data && r.data.sends_now ? 'Sent from the ops line' : 'Queued: it goes at 9 am') + (r.data && r.data.emailed ? ', and emailed' : ''));
       setTimeout(function () { loadThread(true); }, r.data && r.data.sends_now ? 2500 : 300);
       loadInbox(true).then(paintList);
     } catch (e) { T('Could not send: ' + String((e && e.message) || e).slice(0, 140)); }

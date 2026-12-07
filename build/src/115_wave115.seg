@@ -37,7 +37,7 @@
     '#w115menu{position:fixed;z-index:200;width:292px;background:#FFFAF2;border:1px solid rgba(16,63,57,.10);border-radius:16px;box-shadow:0 18px 50px rgba(16,63,57,.22);padding:14px 12px 10px;font-family:"Space Grotesk","Helvetica Neue",Arial,sans-serif;}' +
     '#w115menu .w115head{display:flex;gap:12px;align-items:center;padding:2px 6px 12px;border-bottom:1px solid rgba(16,63,57,.10);margin-bottom:8px;}' +
     '#w115menu .w115head b{display:block;font-size:14.5px;color:#1F201E;}' +
-    '#w115menu .w115head .w115mut{font-size:12px;color:#797773;line-height:1.35;}' +
+    '#w115menu .w115head .w115mut{font-size:12px;color:#585B57;line-height:1.35;}' +
     '#w115menu .w115item{display:block;width:100%;text-align:left;background:none;border:none;padding:9px 10px;border-radius:10px;font:inherit;font-size:13.5px;font-weight:500;color:#1F201E;cursor:pointer;}' +
     '#w115menu .w115item:hover{background:rgba(16,63,57,.07);color:#103F39;}' +
     '#w115menu #signOutBtn{display:block;width:100%;text-align:left;margin:6px 0 0;border-radius:10px;padding:9px 10px;font-size:13.5px;font-weight:700;background:rgba(16,63,57,.07);color:#103F39;border:none;cursor:pointer;font-family:inherit;}' +
@@ -47,9 +47,9 @@
     '.w115edit .w115acts{display:flex;flex-direction:column;gap:6px;}' +
     '.w115edit .w115choose{display:inline-flex;align-items:center;background:rgba(16,63,57,.08);color:#103F39;border-radius:10px;padding:8px 14px;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;font-size:15px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;}' +
     '.w115edit .w115choose input{display:none;}' +
-    '.w115edit .w115rm{font-size:12px;color:#797773;cursor:pointer;text-decoration:underline;}' +
-    '.w115edit .w115hint{font-size:12px;color:#797773;margin-top:4px;}' +
-    '.w115edit label{display:block;font-size:12px;color:#797773;margin:10px 0 4px;}' +
+    '.w115edit .w115rm{font-size:12px;color:#585B57;cursor:pointer;text-decoration:underline;}' +
+    '.w115edit .w115hint{font-size:12px;color:#585B57;margin-top:4px;}' +
+    '.w115edit label{display:block;font-size:12px;color:#585B57;margin:10px 0 4px;}' +
     '.w115edit input[type=text]{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid rgba(16,63,57,.18);border-radius:10px;font-size:14px;font-family:inherit;}' +
     '.w115edit .w115lock{padding:8px 10px;background:rgba(16,63,57,.05);border-radius:10px;font-size:13.5px;color:#1F201E;}' +
     '.w115edit .w115save{display:flex;gap:8px;margin-top:16px;}' +

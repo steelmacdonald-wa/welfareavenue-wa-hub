@@ -1,0 +1,146 @@
+/* =====================================================================
+   WA v348 the board's numbers, and Suggest a change for everyone (17/11/26)
+   =====================================================================
+   Steel (17/11/26), after the quarterly board meeting: build the Hub edits.
+   - Executive dashboard: "The numbers the board watches" sits under the hero: people served (counted at
+     servings), servings held, volunteers who served, active partners, grant success rate, online engagement
+     and survey feedback, this fiscal quarter against the last one. Aggregates only, from
+     wa348_board_numbers() (directors, leaders, admins and dashboard_people; anyone else gets nothing).
+   - Home: everyone on the team gets "Suggest a change to the Hub" (until now only admins could file one).
+     It saves to wa_change_requests (staff insert, RLS) and posts to Slack through notify's change_request
+     event, like wave96. #suggest opens it from anywhere.
+   - Words: never "AI"; no board details anywhere staff can see.
+   ===================================================================== */
+(function () {
+  if (window.__wa348) return; window.__wa348 = true;
+
+  var css = document.createElement('style');
+  css.textContent =
+    '#w348{margin:18px 0 10px;padding:18px 20px;border-radius:16px;background:#FFFAF2;border:1px solid rgba(16,63,57,.14);color:#103F39;}' +
+    '#w348 .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:700;opacity:.75;}' +
+    '#w348 h2{margin:4px 0 2px;font-size:20px;color:#103F39;}' +
+    '#w348 p.sub{margin:0 0 12px;font-size:13px;opacity:.8;}' +
+    '#w348 .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;}' +
+    '#w348 .t{background:#fff;border-radius:12px;padding:12px 14px;border:1px solid rgba(16,63,57,.10);min-width:0;}' +
+    '#w348 .t b{display:block;font-size:24px;line-height:1.15;}' +
+    '#w348 .t span{display:block;font-weight:600;font-size:13px;margin-top:2px;}' +
+    '#w348 .t small{display:block;font-size:11.5px;opacity:.75;margin-top:4px;overflow-wrap:anywhere;}' +
+    '#w348 .note{font-size:11.5px;opacity:.7;margin-top:10px;}' +
+    '#w348s{margin:16px 0;padding:14px 16px;border-radius:12px;border:1px dashed rgba(16,63,57,.3);display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px;color:#103F39;}' +
+    '#w348s .tx{flex:1 1 220px;min-width:0;}' +
+    '#w348in{width:100%;font-size:13px;min-height:90px;box-sizing:border-box;}';
+  document.head.appendChild(css);
+
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function n0(x) { return x == null ? 'n/a' : Number(x).toLocaleString('en-CA'); }
+  function me() { try { return ((typeof USER !== 'undefined' && USER && USER.email) || '').toLowerCase(); } catch (e) { return ''; } }
+  function client() { try { return (typeof db !== 'undefined' && db) ? db : null; } catch (e) { return null; } }
+  function activeId() { var a = document.querySelector('.panel.active'); return a ? a.id : ''; }
+
+  /* ---------- the board's numbers on the Executive dashboard ---------- */
+  var D = { at: 0, data: null, loading: null, denied: false };
+  function load() {
+    if (D.loading) return D.loading;
+    if (D.data && Date.now() - D.at < 120000) return Promise.resolve(D.data);
+    var c = client(); if (!c) return Promise.resolve(null);
+    D.loading = (async function () {
+      var d = null;
+      try {
+        var r = await c.rpc('wa348_board_numbers');
+        if (r && !r.error && r.data) d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+        else if (r && r.error) D.denied = true;
+      } catch (e) { D.denied = true; }
+      D.data = d; D.at = Date.now(); D.loading = null; return d;
+    })();
+    return D.loading;
+  }
+  function pair(o) { o = o || {}; return [o.now, o.prev]; }
+  function tile(val, label, sub) { return '<div class="t"><b>' + val + '</b><span>' + E(label) + '</span><small>' + E(sub) + '</small></div>'; }
+  function build(d) {
+    var pl = d.q_prev_label || 'last quarter', ql = d.q_label || 'this quarter';
+    var ps = pair(d.people_served), sv = pair(d.servings), vo = pair(d.volunteers), en = pair(d.engagement), re = pair(d.reach), fb = pair(d.feedback);
+    var g = d.grants || {}, p = d.partners || {};
+    var rate = (g.rate == null) ? 'n/a' : Math.round(Number(g.rate) * 100) + '%';
+    return '<div class="k">For the board · ' + E(ql) + ' so far</div>' +
+      '<h2>The numbers the board watches</h2>' +
+      '<p class="sub">The same numbers at every board meeting, against ' + E(pl) + '.</p>' +
+      '<div class="g">' +
+      tile(n0(ps[0]), 'People served', 'counted at servings; ' + pl + ': ' + n0(ps[1])) +
+      tile(n0(sv[0]), 'Servings held', pl + ': ' + n0(sv[1])) +
+      tile(n0(vo[0]), 'Volunteers who served', 'different people; ' + pl + ': ' + n0(vo[1])) +
+      tile(n0(p.active), 'Active partners', n0(p.on_servings) + ' working on a serving this quarter') +
+      tile(rate, 'Grant success rate', n0(g.won) + ' won of ' + n0((g.won || 0) + (g.declined || 0)) + ' decided; ' + n0(g.waiting) + ' waiting') +
+      tile(n0(en[0]), 'Online engagement', 'post engagements; reach ' + n0(re[0]) + ' (' + pl + ': ' + n0(en[1]) + ')') +
+      tile(n0(fb[0]), 'Feedback received', 'surveys and debriefs; ' + pl + ': ' + n0(fb[1])) +
+      '</div>' +
+      '<div class="note">Meals are not yet counted at every serving, so people served is the count from the serving tally. Grant success counts awarded applications against declined ones.</div>';
+  }
+  function check() {
+    if (activeId() !== 'overview' || D.denied) return;
+    var h = document.getElementById('w301'); if (!h) return;
+    var hero = h.querySelector(':scope > .hero'); if (!hero) return;
+    if (document.getElementById('w348')) return;
+    var box = document.createElement('div'); box.id = 'w348'; box.setAttribute('aria-live', 'polite');
+    box.innerHTML = '<div class="k">For the board</div><h2>The numbers the board watches</h2><p class="sub">Gathering the numbers…</p>';
+    hero.parentNode.insertBefore(box, hero.nextSibling);
+    load().then(function (d) {
+      var b = document.getElementById('w348'); if (!b) return;
+      if (!d) { b.remove(); return; }
+      b.innerHTML = build(d);
+    });
+  }
+
+  /* ---------- Suggest a change to the Hub, for everyone on the team ---------- */
+  function isTeam() { var e = me(); return !!e && /@welfareavenue\.com$/.test(e); }
+  function suggest() {
+    if (!isTeam() || typeof openModal !== 'function') return;
+    openModal('<h3>Suggest a change to the Hub</h3>' +
+      '<p class="m-sub">Something missing, confusing or slow? A feature, an automation, a new page? Describe it and why it helps. Suggestions are reviewed every week.</p>' +
+      '<textarea id="w348in" maxlength="2000" placeholder="What should change, and why it helps"></textarea>' +
+      '<div class="m-actions"><button class="btn" id="w348go">Send the suggestion</button> <button class="btn ghost" id="w348no">Cancel</button></div>');
+    var no = document.getElementById('w348no'); if (no) no.addEventListener('click', function () { closeModal(); });
+    var go = document.getElementById('w348go');
+    if (go) go.addEventListener('click', async function () {
+      var t = ((document.getElementById('w348in') || {}).value || '').trim();
+      if (t.length < 10) { if (typeof toast === 'function') toast('Say a little more about the change'); return; }
+      var c = client(); if (!c) return;
+      go.disabled = true;
+      var r = await c.from('wa_change_requests').insert({ requested_by: me(), request: t }).select('id').single();
+      if (r.error || !r.data) { go.disabled = false; if (typeof toast === 'function') toast('Could not send it. Try again in a minute.'); return; }
+      try { c.functions.invoke('notify', { body: { event: 'change_request', request_id: r.data.id } }); } catch (e) { /* best effort */ }
+      closeModal();
+      if (typeof toast === 'function') toast('Thanks! Your suggestion is on the list.');
+    });
+  }
+  function homeCard() {
+    if (!isTeam()) return;
+    var body = document.getElementById('mpBody'); if (!body || document.getElementById('w348s')) return;
+    if (!body.children.length) return;
+    var d = document.createElement('div'); d.id = 'w348s';
+    d.innerHTML = '<div class="tx"><b>Something missing in the Hub?</b> Suggest a change, an automation or a new page. Suggestions are reviewed every week.</div><button class="btn ghost" type="button" data-w348go="1">Suggest a change</button>';
+    body.appendChild(d);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-w348go]') : null;
+    if (t) { e.preventDefault(); suggest(); }
+  });
+  function fromHash() {
+    var h = decodeURIComponent(location.hash || '').replace(/^#/, '');
+    if (h === 'suggest') { try { history.replaceState(null, '', '#mypage'); } catch (e) { /* fine */ } setTimeout(suggest, 300); }
+  }
+  window.addEventListener('hashchange', fromHash);
+
+  function tick() { try { check(); homeCard(); } catch (e) { /* never break the Hub */ } }
+  if (typeof startApp === 'function') {
+    var __sa348 = startApp;
+    startApp = async function () {
+      var out = await __sa348.apply(this, arguments);
+      try { tick(); fromHash(); setInterval(tick, 1200); } catch (e) { console.warn('wave348 boot', e); }
+      return out;
+    };
+  } else { setInterval(tick, 1500); }
+  window.w348 = { load: load, build: build, check: check, suggest: suggest, state: function () { return D; } };
+})();
+
+</script>
+<script>

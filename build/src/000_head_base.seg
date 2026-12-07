@@ -31,7 +31,7 @@
     --wa-card: #FFFAF2;
     --wa-line: #DEE0D8;
     --wa-text: #1F201E;
-    --wa-muted: #797773;
+    --wa-muted: #585B57;
     --wa-flag: #b3402f;
 
     /* department colour chips */
@@ -487,8 +487,8 @@
     <button class="tab" data-tab="fundraising"><span class="tabdot" style="background:#c87a2f"></span>Fundraising &amp; Grants</button>
     <button class="tab" data-tab="hr"><span class="tabdot" style="background:#b3402f"></span>Human Resources</button>
     <button class="tab" data-tab="board"><span class="tabdot" style="background:#4a4f57"></span>Board &amp; Governance</button>
-    <button class="tab" data-tab="transcripts" id="txTabBtn"><span class="tabdot" style="background:#797773"></span>Transcript Archive</button>
-    <button class="tab" data-tab="activity" id="actTabBtn"><span class="tabdot" style="background:#797773"></span>Activity</button>
+    <button class="tab" data-tab="transcripts" id="txTabBtn"><span class="tabdot" style="background:#585B57"></span>Transcript Archive</button>
+    <button class="tab" data-tab="activity" id="actTabBtn"><span class="tabdot" style="background:#585B57"></span>Activity</button>
   </div>
 </nav>
 
@@ -976,7 +976,7 @@ const CAT_COLORS = { "Budget or purchase": "#c87a2f", "Hiring or people": "#b340
 
 function isStaff() { return MODE === "staff"; }
 function esc(s) { const d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;"); } /* audit 26/09/26: quotes too, esc() is used inside attribute values */
-function catTag(cat) { if (!cat) return ""; return '<span class="cat-tag" style="background:' + (CAT_COLORS[cat] || "#797773") + '">' + esc(cat) + "</span>"; }
+function catTag(cat) { if (!cat) return ""; return '<span class="cat-tag" style="background:' + (CAT_COLORS[cat] || "#585B57") + '">' + esc(cat) + "</span>"; }
 
 function initCloud() {
   const dot = document.getElementById("cloudDot");
@@ -2103,7 +2103,7 @@ function renderActivity() {
   };
   const typeOpts = [["", "All types"], ["dept_task", "Tasks"], ["decision", "Decisions"], ["dept_update", "Updates"], ["dept_meta", "Overviews"], ["transcript", "Transcripts"]];
   el.innerHTML =
-    '<div class="card dept-card" style="border-top-color:#797773">' +
+    '<div class="card dept-card" style="border-top-color:#585B57">' +
     "<h2>Activity</h2>" +
     '<p class="read">Every change to the board, human or AI, newest first: the audit trail and the undo reference. Prior text is preserved in the old value column.</p>' +
     '<div class="filters">' +

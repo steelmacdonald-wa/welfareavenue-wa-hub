@@ -48,7 +48,7 @@
     'tr.w111done td{opacity:.55;}' +
     'tr.w111done .w111t{text-decoration:line-through;}' +
     '.w111undo{font-size:11px;color:#103F39;cursor:pointer;margin-left:8px;font-weight:700;}' +
-    '.w111note{font-size:12px;color:var(--wa-muted,#797773);margin:8px 0 0;}';
+    '.w111note{font-size:12px;color:var(--wa-muted,#585B57);margin:8px 0 0;}';
   document.head.appendChild(css);
 
   var W111_OPEN = null;   /* null | aging | overdue | numbers */

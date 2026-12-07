@@ -78,8 +78,8 @@ async function renderOrgChart() {
       if (!g.list.length) return;
       var leads = g.list.filter(function (m) { return leadRe.test(m.role || ''); });
       var rest = g.list.filter(function (m) { return leads.indexOf(m) < 0; });
-      html += '<div class="oc-card" style="border-top-color:' + (DEPT_COLOR[d] || '#797773') + '">'
-        + '<h4 style="color:' + (DEPT_COLOR[d] || '#797773') + '">' + (DEPT_LABEL[d] || d) + (g.label ? ': ' + g.label : '') + '</h4>'
+      html += '<div class="oc-card" style="border-top-color:' + (DEPT_COLOR[d] || '#585B57') + '">'
+        + '<h4 style="color:' + (DEPT_COLOR[d] || '#585B57') + '">' + (DEPT_LABEL[d] || d) + (g.label ? ': ' + g.label : '') + '</h4>'
         + (leads.length ? leads.map(ocPerson).join('') : '')
         + (rest.length ? '<button class="oc-more" data-ocmore="1">Show team (' + rest.length + ')</button><div class="oc-team">' + rest.map(ocPerson).join('') + '</div>' : '')
         + '</div>';
@@ -110,7 +110,7 @@ async function waOpenProfile(name) {
     return (u.text || '').toLowerCase().indexOf(ft) >= 0;
   }).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); }).slice(0, 3);
   box.innerHTML = '<h3>' + esc(m.name) + '</h3>'
-    + '<div class="sub">' + esc(m.role || 'Team member') + ' &middot; <span class="ag-dep" style="background:' + (DEPT_COLOR[m.department] || '#797773') + '">' + (DEPT_LABEL[m.department] || m.department || '') + '</span>'
+    + '<div class="sub">' + esc(m.role || 'Team member') + ' &middot; <span class="ag-dep" style="background:' + (DEPT_COLOR[m.department] || '#585B57') + '">' + (DEPT_LABEL[m.department] || m.department || '') + '</span>'
     + (boardRole ? '<br/>Board: ' + esc(boardRole.label) : '')
     + (m.email ? '<br/><a href="mailto:' + esc(m.email) + '">' + esc(m.email) + '</a>' : '') + '</div>'
     + '<h5>Open tasks (' + tasks.length + ')</h5>'
@@ -153,7 +153,8 @@ async function waOpenProfile(name) {
           b.className = 'tab';
           b.dataset.tab = 'orgchart';
           b.innerHTML = '<span class="tabdot" style="background:#44403c"></span>Org chart';
-          bar.insertBefore(b, document.getElementById('txTabBtn') || null);
+          var w366o = document.getElementById('txTabBtn') || null; if (w366o && w366o.parentNode !== bar) w366o = null; /* wave366 */
+          bar.insertBefore(b, w366o);
         }
       }
     } catch (e) { /* non-fatal */ }

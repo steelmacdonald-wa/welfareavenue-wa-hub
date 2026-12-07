@@ -43,7 +43,7 @@ function renderWhatsNew() {
   var totalNew = 0;
   var html = order.map(function (k) {
     var rows = groups[k].slice(0, 4);
-    var col = k === "__exec" ? "#a87f2c" : (DEPT_COLOR[k] || "#797773");
+    var col = k === "__exec" ? "#a87f2c" : (DEPT_COLOR[k] || "#585B57");
     var lab = k === "__exec" ? "Executive decisions" : (DEPT_LABEL[k] || k);
     var newN = groups[k].filter(function (i) { return LAST_SEEN ? new Date(i.when) > new Date(LAST_SEEN) : false; }).length;
     totalNew += newN;
@@ -82,7 +82,7 @@ function renderTranscripts() {
   }
   list.innerHTML = rows.map(function (r) {
     var k = txDeptKey(r.department);
-    var col = DEPT_COLOR[k] || "#797773";
+    var col = DEPT_COLOR[k] || "#585B57";
     var lab = DEPT_LABEL[k] || (r.department || "");
     var dateStr = r.meeting_date ? new Date(r.meeting_date + "T12:00:00").toLocaleDateString() : "";
     var deptSel = '<span class="tx-deptedit" title="Change department"><select data-txdept="' + r.id + '">'

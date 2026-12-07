@@ -16,7 +16,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa190) return; window.__wa190 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#797773';
+  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#585B57';
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var DO = /^<p>(?:<b>)?\s*(?:to complete (?:this|the) (?:step|task)|mini task|your task)\s*:?\s*(?:<\/b>)?\s*:?\s*([\s\S]*)<\/p>$/i;
 

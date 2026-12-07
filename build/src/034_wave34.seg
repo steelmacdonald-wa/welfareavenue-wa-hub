@@ -46,7 +46,7 @@
     '.w34flow{display:flex;flex-direction:column;gap:2px;margin:10px 0;}' +
     '.w34box{border:1px solid rgba(16,63,57,.3);border-left:4px solid #103F39;border-radius:11px;padding:9px 13px;background:#FFFAF2;}' +
     '.w34box b{display:block;font-size:13.5px;color:#103F39;margin-bottom:1px;}' +
-    '.w34box span{font-size:12.5px;color:#797773;line-height:1.45;display:block;}' +
+    '.w34box span{font-size:12.5px;color:#585B57;line-height:1.45;display:block;}' +
     '.w34arr{text-align:center;color:#103F39;font-size:15px;line-height:1.3;}' +
     '.w34org{border-left-color:#DCA527;background:rgba(220,165,39,.06);}' +
     '.w34org b{color:#8a6414;}';

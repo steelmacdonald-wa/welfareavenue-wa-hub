@@ -1,0 +1,188 @@
+/* =====================================================================
+   WA v313 Our tools (12/11/26)
+   =====================================================================
+   Steel: "We should maybe put a page on tools that explain the use of each tool and how to access it if needed", and
+   "name cheap is another link that marketing will need to know and leaders will need to access".
+   - Our tools (#ourtools, More, Other Tools): every tool the team uses (public.wa_tools), grouped Marketing and the Content
+     Studio, The whole team, Money, Behind the Hub. Each says what it does for us, who uses it and how to get in, with Open,
+     the login's place in Important info (never the login itself: logins stay locked there), and its Academy lesson.
+   - A search box and the groups as filters. Coming soon and Being retired show as chips.
+   - Admins edit a tool in place (what, who, how to get in, the link, status); the table's own rules let only admins write.
+   Reads wa_tools (staff). No timers.
+   ===================================================================== */
+(function () {
+  'use strict';
+  if (window.w313) return;
+  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#6D6A60', FLAG = '#B3402F';
+  var AREAS = [['marketing', 'Marketing and the Content Studio'], ['team', 'The whole team'], ['money', 'Money'], ['behind', 'Behind the Hub']];
+  var S = { rows: null, busy: false, err: '', q: '', area: '', edit: null, saving: false, msg: '' };
+
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lower(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  function admin() { try { return typeof WA40_MINE !== 'undefined' && !!WA40_MINE && WA40_MINE.role === 'admin'; } catch (e) { return false; } }   /* the table lets only admins write */
+  function okUrl(u) { return /^https:\/\/\S+$/i.test(String(u || '').trim()); }
+  function msgOf(e) { return String((e && (e.message || e.details)) || e || '').replace(/^.*?ERROR:\s*/, '').slice(0, 180); }
+  function areaName(k) { var a = AREAS.filter(function (x) { return x[0] === k; })[0]; return a ? a[1] : 'Other'; }
+  function trainingHash(key) {
+    try { var A = window.w122 && window.w122.A, t = A && A.byKey && A.byKey[key]; if (t && t.active !== false) return '#training/t/' + t.id; } catch (e) { /* fine */ }
+    return '';
+  }
+
+  var cssDone = false;
+  function css() {
+    if (cssDone) return; cssDone = true;
+    var st = document.createElement('style'); st.id = 'w313css';
+    st.textContent = ''
+      + '#w313{font-size:14px;color:#1F201E;max-width:1100px;}'
+      + '#w313 .lead{margin:0 0 14px;color:' + MUTED + ';font-size:13px;line-height:1.5;max-width:760px;}'
+      + '#w313 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px;}'
+      + '#w313 .bar input{flex:1 1 220px;min-width:0;font:inherit;font-size:16px;padding:9px 12px;border:1px solid rgba(16,63,57,.2);border-radius:10px;background:#fff;}'
+      + '#w313 .f{font:inherit;font-size:13px;padding:7px 12px;border-radius:999px;border:1px solid rgba(16,63,57,.2);background:#fff;color:' + GREEN + ';cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1);}'
+      + '#w313 .f:active{transform:scale(.97);}#w313 .f.on{background:' + GREEN + ';border-color:' + GREEN + ';color:#fff;}'
+      + '#w313 h3{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;letter-spacing:.02em;color:' + GREEN + ';margin:22px 0 10px;font-size:20px;}'
+      + '#w313 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;}'
+      + '#w313 .t{background:#fff;border:1px solid rgba(16,63,57,.12);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0;}'
+      + '#w313 .t .h{display:flex;align-items:flex-start;gap:8px;}#w313 .t .h b{font-size:16px;color:' + GREEN + ';flex:1 1 auto;min-width:0;overflow-wrap:anywhere;}'
+      + '#w313 .chip{font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap;}'
+      + '#w313 .chip.soon{background:#FBF1D9;color:#8a6410;}#w313 .chip.retiring{background:#F3EFE6;color:' + MUTED + ';}'
+      + '#w313 .t p{margin:0;line-height:1.5;overflow-wrap:anywhere;}#w313 .t .k{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:' + MUTED + ';display:block;margin:0 0 2px;}'
+      + '#w313 .t .acc{background:#F6F1E6;border-radius:10px;padding:8px 10px;}'
+      + '#w313 .t .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px;}'
+      + '#w313 .t .acts a,#w313 .t .acts button{font:inherit;font-size:13px;text-decoration:none;padding:6px 12px;border-radius:999px;border:1px solid rgba(16,63,57,.2);background:#fff;color:' + GREEN + ';cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1);}'
+      + '#w313 .t .acts a.pri{background:' + GREEN + ';border-color:' + GREEN + ';color:#fff;}'
+      + '#w313 .t .acts a:active,#w313 .t .acts button:active{transform:scale(.97);}'
+      + '#w313 .t .own{font-size:12px;color:' + MUTED + ';}'
+      + '#w313 .ed label{display:block;font-size:12px;color:' + MUTED + ';margin:6px 0 2px;}'
+      + '#w313 .ed textarea,#w313 .ed input,#w313 .ed select{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:7px 9px;border:1px solid rgba(16,63,57,.2);border-radius:8px;background:#fff;}'
+      + '#w313 .err{color:' + FLAG + ';font-size:13px;}#w313 .ok{color:' + GREEN + ';font-size:13px;}'
+      + '#w313 .empty{color:' + MUTED + ';padding:20px 0;}'
+      + '@media (max-width:640px){#w313 .grid{grid-template-columns:1fr;}}';
+    document.head.appendChild(st);
+  }
+
+  function load(force) {
+    if (S.busy || (S.rows && !force)) return Promise.resolve();
+    if (typeof db === 'undefined' || !db) return Promise.resolve();
+    S.busy = true; S.err = '';
+    return Promise.resolve(db.from('wa_tools').select('*').order('sort').order('name')).then(function (r) {
+      if (r && r.error) throw r.error; S.rows = (r && r.data) || [];
+    }).catch(function (e) { S.err = msgOf(e) || 'Could not load the tools.'; S.rows = S.rows || []; })
+      .then(function () { S.busy = false; });
+  }
+
+  function root() {
+    var p = document.getElementById('ourtools'); if (!p) return null;
+    var r = document.getElementById('w313');
+    if (!r) { r = document.createElement('div'); r.id = 'w313'; p.appendChild(r); }
+    return r;
+  }
+
+  function match(t) {
+    if (S.area && t.area !== S.area) return false;
+    var q = lower(S.q); if (!q) return true;
+    return lower([t.name, t.what, t.who, t.access, t.owner].join(' ')).indexOf(q) >= 0;
+  }
+
+  function card(t) {
+    if (S.edit && S.edit.id === t.id) return editCard(t);
+    var acts = '';
+    if (okUrl(t.url)) acts += '<a class="pri" href="' + E(t.url) + '" target="_blank" rel="noopener">Open ' + E(String(t.name).split(/[:(]/)[0].trim()) + '</a>';
+    if (t.info_link_id) acts += '<a href="#importantinfo" data-w313info="1">The login, in Important info</a>';
+    var th = t.training_key ? trainingHash(t.training_key) : '';
+    if (th) acts += '<a href="' + E(th) + '">The lesson</a>';
+    if (admin()) acts += '<button type="button" data-w313edit="' + E(t.id) + '">Edit</button>';
+    return '<div class="t" data-w313tool="' + E(t.key) + '"><div class="h"><b data-w198skip>' + E(t.name) + '</b>'
+      + (t.status === 'soon' ? '<span class="chip soon">Coming soon</span>' : t.status === 'retiring' ? '<span class="chip retiring">Being retired</span>' : '') + '</div>'
+      + (t.what ? '<p>' + E(t.what) + '</p>' : '')
+      + (t.who ? '<p><span class="k">Who uses it</span>' + E(t.who) + '</p>' : '')
+      + (t.access ? '<p class="acc"><span class="k">How to get in</span>' + E(t.access) + '</p>' : '')
+      + (t.owner ? '<span class="own">Looked after by ' + E(t.owner) + '</span>' : '')
+      + (acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+  }
+
+  function editCard(t) {
+    var d = S.edit;
+    var opt = function (v, l, cur) { return '<option value="' + E(v) + '"' + (cur === v ? ' selected' : '') + '>' + E(l) + '</option>'; };
+    return '<div class="t ed" data-w313tool="' + E(t.key) + '"><div class="h"><b data-w198skip>' + E(t.name) + '</b></div>'
+      + '<label>What it does for us<textarea rows="4" maxlength="1200" data-w313k="what" data-w198skip>' + E(d.what) + '</textarea></label>'
+      + '<label>Who uses it<textarea rows="2" maxlength="600" data-w313k="who" data-w198skip>' + E(d.who) + '</textarea></label>'
+      + '<label>How to get in<textarea rows="3" maxlength="900" data-w313k="access" data-w198skip>' + E(d.access) + '</textarea></label>'
+      + '<label>Link (https)<input type="url" inputmode="url" maxlength="400" data-w313k="url" value="' + E(d.url || '') + '"></label>'
+      + '<label>Looked after by<input maxlength="80" data-w313k="owner" value="' + E(d.owner || '') + '" data-w198skip></label>'
+      + '<label>Status<select data-w313k="status">' + opt('live', 'In use', d.status) + opt('soon', 'Coming soon', d.status) + opt('retiring', 'Being retired', d.status) + '</select></label>'
+      + '<div class="acts"><button type="button" data-w313save="1"' + (S.saving ? ' disabled' : '') + '>' + (S.saving ? 'Saving…' : 'Save') + '</button><button type="button" data-w313cancel="1">Cancel</button></div>'
+      + (S.err ? '<span class="err">' + E(S.err) + '</span>' : '') + '</div>';
+  }
+
+  function paint() {
+    css();
+    var r = root(); if (!r) return;
+    var rows = S.rows || [];
+    var h = '<p class="lead">Every tool we use, what it does for us, who uses it and how to get in. Shared logins stay locked in Important info: ask for one there and an admin says yes. Never paste a password in Slack or an email.</p>'
+      + '<div class="bar"><input type="search" placeholder="Find a tool: Canva, Resend, the domain…" aria-label="Find a tool" data-w313q="1" value="' + E(S.q) + '">'
+      + '<button type="button" class="f' + (S.area ? '' : ' on') + '" data-w313area="">All</button>'
+      + AREAS.map(function (a) { return '<button type="button" class="f' + (S.area === a[0] ? ' on' : '') + '" data-w313area="' + a[0] + '">' + E(a[0] === 'marketing' ? 'Marketing' : a[1]) + '</button>'; }).join('') + '</div>'
+      + (S.msg ? '<p class="ok">' + E(S.msg) + '</p>' : '');
+    if (!S.rows && S.busy) h += '<p class="empty">Loading the tools…</p>';
+    else if (S.err && !rows.length) h += '<p class="err">' + E(S.err) + '</p>';
+    else {
+      var any = false;
+      AREAS.forEach(function (a) {
+        var list = rows.filter(function (t) { return t.area === a[0] && match(t); });
+        if (!list.length) return; any = true;
+        h += '<h3>' + E(a[1]) + '</h3><div class="grid">' + list.map(card).join('') + '</div>';
+      });
+      if (!any) h += '<p class="empty">' + (rows.length ? 'No tool matches that. Try another word, or All.' : 'No tools listed yet.') + '</p>';
+    }
+    var had = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-w313q');
+    r.innerHTML = h;
+    if (had) { var inp = r.querySelector('[data-w313q]'); if (inp) { try { inp.focus({ preventScroll: true }); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { /* fine */ } } }
+  }
+
+  function show() { paint(); load().then(paint); }
+
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#w313')) return;
+    if (t.getAttribute('data-w313q')) { S.q = t.value; paint(); return; }
+    var k = t.getAttribute('data-w313k'); if (k && S.edit) S.edit[k] = t.value;
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#w313')) return;
+    var k = t.getAttribute('data-w313k'); if (k && S.edit) S.edit[k] = t.value;
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#w313')) return;
+    var el;
+    if ((el = t.closest('[data-w313area]'))) { S.area = el.getAttribute('data-w313area') || ''; paint(); return; }
+    if ((el = t.closest('[data-w313edit]'))) {
+      var id = Number(el.getAttribute('data-w313edit')), row = (S.rows || []).filter(function (x) { return x.id === id; })[0]; if (!row) return;
+      S.edit = { id: row.id, what: row.what || '', who: row.who || '', access: row.access || '', url: row.url || '', owner: row.owner || '', status: row.status || 'live' };
+      S.err = ''; S.msg = ''; paint(); return;
+    }
+    if (t.closest('[data-w313cancel]')) { S.edit = null; S.err = ''; paint(); return; }
+    if (t.closest('[data-w313save]')) {
+      if (!S.edit || S.saving) return;
+      var d = S.edit, url = String(d.url || '').trim();
+      if (url && !okUrl(url)) { S.err = 'The link must start with https://'; paint(); return; }
+      S.saving = true; S.err = ''; paint();
+      var p = { what: String(d.what).trim(), who: String(d.who).trim(), access: String(d.access).trim(), url: url || null, owner: String(d.owner).trim() || null, status: d.status, updated_at: new Date().toISOString() };
+      try { if (typeof myEmail === 'function') p.updated_by = myEmail(); } catch (x) { /* fine */ }
+      Promise.resolve(db.from('wa_tools').update(p).eq('id', d.id)).then(function (r) {
+        if (r && r.error) throw r.error;
+        (S.rows || []).forEach(function (x) { if (x.id === d.id) Object.keys(p).forEach(function (k) { x[k] = p[k]; }); });
+        S.edit = null; S.msg = 'Saved.';
+      }).catch(function (x) { S.err = msgOf(x) || 'Could not save.'; })
+        .then(function () { S.saving = false; paint(); });
+    }
+  });
+
+  function register() {
+    if (!window.WA_NAV || typeof WA_NAV.register !== 'function') return false;
+    if (!WA_NAV.pages.some(function (p) { return p.id === 'ourtools'; })) WA_NAV.register({ id: 'ourtools', label: 'Our tools', group: 'tools', dot: GOLD, gate: 'member', onShow: function () { show(); } });
+    return true;
+  }
+  if (!register()) { var tr = 0, iv = setInterval(function () { if (register() || ++tr > 40) clearInterval(iv); }, 250); }
+
+  window.w313 = { show: show, paint: paint, state: function () { return S; } };
+})();
+

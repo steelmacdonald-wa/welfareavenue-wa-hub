@@ -1,0 +1,5 @@
+{
+ "lines": 93,
+ "set": "06/12/26",
+ "why": "Re-based on the live page: waves 205, 225 and 297 to 365 ship 93 lines with #fff or an older grey. Bake them in a release of their own, then lower this."
+}

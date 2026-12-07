@@ -1,0 +1,393 @@
+/* =====================================================================
+   WA v365 (26/11/26): the four Program Development forms, editable in Program Builder and from the CRM.
+   Steel (26/11/26), on the three Google Forms the Program Development team uses (Tracking, Debrief, Volunteer): "Make sure
+   they align with the forms we are currently using for the community leads [...] These forms should be editable in the
+   crm as well as in the program builder".
+   - Program Builder, Forms: a row of four forms. The count stays as wave347 drew it (live, then its questions).
+     Conversations, the Community lead debrief and the Volunteer survey each get their questions, editable.
+   - CRM, Forms: a "Program surveys" group with the same four; Open shows the same editor in a sheet. One list, two doors.
+   Reads pb_forms_overview, pb_form_get, pb_survey_get; writes pb_form_save, pb_survey_save (the Program Development team,
+   leads and admins; the check is in the database). Choices that answers were already given with can be reworded, never removed.
+   ===================================================================== */
+(function () {
+  if (window.w365) return;
+  var FORMS = [
+    { k: 'count', src: 'pb', t: 'The count', who: 'One community lead (or a server it is lent to), during the serving', was: 'the Tracking form', ans: '#programs/forms' },
+    { k: 'talk', src: 'pb', t: 'Conversations', who: 'Community leads, during the serving, after each conversation', was: 'the Debrief form', ans: '#programs' },
+    { k: 'debrief', src: 'sv', t: 'Community lead debrief', who: 'Community leads, on their own page after the serving', was: 'the Debrief form', ans: '#programs' },
+    { k: 'survey', src: 'sv', t: 'Volunteer survey', who: 'Every volunteer, on their own page after the serving', was: 'the Volunteer form', ans: '#programs' }
+  ];
+  var ROLES = [['*', 'Every role'], ['server', 'Servers'], ['cook', 'Cooks'], ['driver', 'Drivers'], ['team_leader', 'Team leaders'], ['photographer', 'Photographers'], ['dishwasher', 'Dishwashers']];
+  var KINDS = [['choice', 'One answer from a list'], ['multi', 'Several answers from a list'], ['scale', 'A rating, 0 to 5'], ['number', 'A number'], ['text', 'In their own words']];
+  var CORE = { age: 1, sex: 1, bg: 1, meal: 1 };
+  var ST = {}, SEL = 'count', OV = null, SHEET = null, ASKCLOSE = false, orig = null, seq = 0;
+  function meta(k) { return FORMS.filter(function (f) { return f.k === k; })[0] || FORMS[0]; }
+  function st(k) { return ST[k] || (ST[k] = { data: null, edit: null, dirty: false, busy: false, err: '' }); }
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(m) { try { if (typeof toast === 'function') toast(m); } catch (e) { /* fine */ } }
+  function msgOf(e) { return String((e && (e.message || e.details)) || e || '').replace(/^.*?ERROR:\s*/, '').slice(0, 220); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function onForms() { return /^#programs\/forms/.test(String(location.hash || '')); }
+  function slug(s, taken, max) {
+    var b = String(s || '').toLowerCase(); try { b = b.normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) { /* fine */ }
+    b = b.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^[^a-z]+/, '').slice(0, max || 20) || 'q';
+    if (b.length < 2) b = b + '_q';
+    var k = b, i = 2; while (taken.indexOf(k) >= 0) { k = b.slice(0, (max || 20) - 2) + '_' + i; i++; } return k;
+  }
+  function plural(n, a, b) { return n + ' ' + (n === 1 ? a : b); }
+  function dayOf(iso) { try { return new Date(iso).toLocaleDateString('en-CA', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+
+  /* ---------- data ---------- */
+  async function loadOverview(force) {
+    if (OV && !force) return OV;
+    try { var r = await db.rpc('pb_forms_overview'); if (r && r.error) throw r.error; OV = r.data || { forms: [] }; } catch (e) { OV = OV || { forms: [], err: msgOf(e) }; }
+    return OV;
+  }
+  async function loadForm(k, force) {
+    var s = st(k), m = meta(k);
+    if (s.data && !force) return s;
+    s.err = '';
+    try {
+      var r = m.src === 'pb' ? await db.rpc('pb_form_get', { p_key: k }) : await db.rpc('pb_survey_get', { p_group: k });
+      if (r && r.error) throw r.error;
+      s.data = r.data;
+      if (!s.dirty) s.edit = m.src === 'pb' ? clone((s.data && s.data.def) || { fields: [] }) : { rows: clone((s.data && s.data.rows) || []) };
+    } catch (e) { s.err = msgOf(e) || 'no answer'; }
+    return s;
+  }
+  function ovOf(k) { return ((OV && OV.forms) || []).filter(function (f) { return f.key === k; })[0] || {}; }
+
+  /* ---------- the editor: a form made of taps (the count, conversations) ---------- */
+  function pbHtml(k) {
+    var s = st(k), d = s.edit, can = !!(s.data && s.data.can), dis = can ? '' : ' disabled';
+    var h = '<p class="w365m">' + (k === 'count' ? 'The taps the counter sees for each person, in this order.' : 'What a community lead taps after each conversation, in this order. No names, ever.') + ' Change the words here and the form on their phone follows the next time it opens.</p>';
+    h += (d.fields || []).map(function (f, fi) {
+      var core = k === 'count' && (f.core || CORE[f.k]);
+      return '<div class="w365f' + (f.active === false ? ' off' : '') + '" data-w198skip="1"><div class="w365two"><input type="text" maxlength="60" value="' + E(f.en || '') + '" placeholder="Question, in English" data-w365i="' + fi + '.en"' + dis + ' aria-label="Question in English">'
+        + '<input type="text" maxlength="60" value="' + E(f.fr || '') + '" placeholder="En français" data-w365i="' + fi + '.fr"' + dis + ' aria-label="Question in French"></div>'
+        + (core ? '<p class="w365n">On every count. The list of choices is fixed (the dashboard and past reports are built on it); the words can change.</p>'
+          : '<div class="w365fo"><label><input type="checkbox" data-w365do="active" data-f="' + fi + '"' + (f.active === false ? '' : ' checked') + dis + '> On the form</label>'
+            + '<label><input type="checkbox" data-w365do="multi" data-f="' + fi + '"' + (f.m ? ' checked' : '') + dis + '> Several choices can be tapped</label>'
+            + (can && f._new ? '<button type="button" class="w365lk" data-w365do="delq" data-f="' + fi + '">Remove this question</button>' : '') + '</div>')
+        + '<div class="w365os">' + (f.o || []).map(function (o, oi) {
+          return '<div class="w365o"><input type="text" maxlength="40" value="' + E(o.en || '') + '" placeholder="Choice, in English" data-w365i="' + fi + '.' + oi + '.en"' + dis + ' aria-label="Choice in English">'
+            + '<input type="text" maxlength="40" value="' + E(o.fr || '') + '" placeholder="En français" data-w365i="' + fi + '.' + oi + '.fr"' + dis + ' aria-label="Choice in French">'
+            + (can && !core && (o._new || f._new) ? '<button type="button" class="w365x" data-w365do="delopt" data-f="' + fi + '" data-o="' + oi + '" aria-label="Remove this choice">×</button>' : '<span></span>') + '</div>';
+        }).join('') + '</div>'
+        + (can && !core && (f.o || []).length < (k === 'count' ? 8 : 20) ? '<button type="button" class="w365lk" data-w365do="addopt" data-f="' + fi + '">+ Add a choice</button>' : '') + '</div>';
+    }).join('');
+    return h + foot(k, can, (d.fields || []).length < 12 ? '<button type="button" class="w365b" data-w365do="addq">+ Add a question</button>' : '');
+  }
+
+  /* ---------- the editor: a survey made of questions (the debrief, the volunteer survey) ---------- */
+  function kindWords(q) { return ({ choice: 'One answer', multi: 'Several answers', scale: 'A rating, ' + (q.min_v == null ? 0 : q.min_v) + ' to ' + (q.max_v == null ? 5 : q.max_v), number: 'A number', text: 'In their own words' })[q.kind] || q.kind; }
+  function svRow(q, i, can) {
+    var dis = can ? '' : ' disabled', list = q.kind === 'choice' || q.kind === 'multi';
+    return '<div class="w365f' + (q.active === false ? ' off' : '') + '" data-w198skip="1"><div class="w365two"><input type="text" maxlength="200" value="' + E(q.label_en || '') + '" placeholder="Question, in English" data-w365i="' + i + '.label_en"' + dis + ' aria-label="Question in English">'
+      + '<input type="text" maxlength="240" value="' + E(q.label_fr || '') + '" placeholder="En français" data-w365i="' + i + '.label_fr"' + dis + ' aria-label="Question in French"></div>'
+      + '<div class="w365two sm"><input type="text" maxlength="200" value="' + E(q.help_en || '') + '" placeholder="A line of help under it (optional)" data-w365i="' + i + '.help_en"' + dis + ' aria-label="Help in English">'
+      + '<input type="text" maxlength="240" value="' + E(q.help_fr || '') + '" placeholder="Aide (facultatif)" data-w365i="' + i + '.help_fr"' + dis + ' aria-label="Help in French"></div>'
+      + '<div class="w365fo">' + (q.id ? '<span class="w365k">' + E(kindWords(q)) + '</span>'
+          : '<select data-w365do="kind" data-f="' + i + '" aria-label="Kind of answer">' + KINDS.map(function (k) { return '<option value="' + k[0] + '"' + (k[0] === q.kind ? ' selected' : '') + '>' + E(k[1]) + '</option>'; }).join('') + '</select>')
+        + '<label><input type="checkbox" data-w365do="active" data-f="' + i + '"' + (q.active === false ? '' : ' checked') + dis + '> On the form</label>'
+        + '<label><input type="checkbox" data-w365do="required" data-f="' + i + '"' + (q.required ? ' checked' : '') + dis + '> Must be answered</label>'
+        + (can && !q.id ? '<button type="button" class="w365lk" data-w365do="delq" data-f="' + i + '">Remove this question</button>' : '') + '</div>'
+      + (list ? '<div class="w365os">' + (q.options || []).map(function (o, oi) {
+          return '<div class="w365o"><input type="text" maxlength="80" value="' + E(o.en || '') + '" placeholder="Choice, in English" data-w365i="' + i + '.' + oi + '.en"' + dis + ' aria-label="Choice in English">'
+            + '<input type="text" maxlength="100" value="' + E(o.fr || '') + '" placeholder="En français" data-w365i="' + i + '.' + oi + '.fr"' + dis + ' aria-label="Choice in French">'
+            + (can && (o._new || !q.id) ? '<button type="button" class="w365x" data-w365do="delopt" data-f="' + i + '" data-o="' + oi + '" aria-label="Remove this choice">×</button>' : '<span></span>') + '</div>';
+        }).join('') + '</div>' + (can && (q.options || []).length < 12 ? '<button type="button" class="w365lk" data-w365do="addopt" data-f="' + i + '">+ Add a choice</button>' : '') : '')
+      + '</div>';
+  }
+  function svHtml(k) {
+    var s = st(k), rows = s.edit.rows || [], can = !!(s.data && s.data.can);
+    var h = '<p class="w365m">' + (k === 'debrief' ? 'What a community lead answers on their own page once the serving is over.' : 'What each volunteer answers on their own page after a serving: the questions for every role first, then the ones for their role.')
+      + ' A question that already has answers keeps its choices: reword them or add one, and switch a question off to stop asking it.</p>';
+    var groups = k === 'debrief' ? [['community_debrief', '']] : ROLES;
+    h += groups.map(function (g) {
+      var mine = rows.map(function (q, i) { return [q, i]; }).filter(function (x) { return x[0].role === g[0]; });
+      return '<div class="w365g">' + (g[1] ? '<h4>' + E(g[1]) + ' <span>' + plural(mine.filter(function (x) { return x[0].active !== false; }).length, 'question on', 'questions on') + '</span></h4>' : '')
+        + mine.map(function (x) { return svRow(x[0], x[1], can); }).join('')
+        + (can ? '<button type="button" class="w365b" data-w365do="addq" data-role="' + E(g[0]) + '">+ Add a question' + (g[1] ? ' for ' + E(g[1].toLowerCase()) : '') + '</button>' : '') + '</div>';
+    }).join('');
+    return h + foot(k, can, '');
+  }
+  function foot(k, can, extra) {
+    var s = st(k), d = s.data || {};
+    return can ? '<div class="w365ft">' + extra + '<button type="button" class="w365b pri" data-w365do="save"' + (s.busy ? ' disabled' : '') + '>' + (s.busy ? 'Saving…' : 'Save the form') + '</button>'
+        + '<span class="w365m w365st">' + (s.dirty ? 'Not saved yet.' : d.updated_at ? 'Last saved ' + E(dayOf(d.updated_at)) + (d.updated_by && !/^w(ave|a)\d/.test(d.updated_by) ? ' by ' + E(d.updated_by) : '') + '.' : '') + '</span></div>'
+      : '<p class="w365m">The Program Development team, leads and admins change this form.</p>';
+  }
+  function edHtml(k) {
+    var s = st(k), m = meta(k);
+    if (!s.edit) return '<p class="w365m">' + (s.err ? 'Could not load the form: ' + E(s.err) : 'Loading the questions…') + '</p>';
+    return m.src === 'pb' ? pbHtml(k) : svHtml(k);
+  }
+  function redraw(k) {
+    document.querySelectorAll('[data-w365ed="' + k + '"]').forEach(function (el) {
+      var y = el.closest('#w365sheet .w365sb'), top = y ? y.scrollTop : null;
+      el.innerHTML = edHtml(k); if (y && top != null) y.scrollTop = top;
+    });
+  }
+  function edOf(t) { var el = t && t.closest ? t.closest('[data-w365ed]') : null; return el ? el.getAttribute('data-w365ed') : ''; }
+  function touch(k) { var s = st(k); if (!s.dirty) { s.dirty = true; document.querySelectorAll('[data-w365ed="' + k + '"] .w365st').forEach(function (el) { el.textContent = 'Not saved yet.'; }); } }
+
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.getAttribute || !t.hasAttribute('data-w365i')) return;
+    var k = edOf(t), s = k && st(k); if (!s || !s.edit) return;
+    var p = t.getAttribute('data-w365i').split('.'), pb = meta(k).src === 'pb', q = pb ? s.edit.fields[Number(p[0])] : s.edit.rows[Number(p[0])]; if (!q) return;
+    if (p.length === 2) q[p[1]] = t.value;
+    else { var os = pb ? q.o : q.options; if (os && os[Number(p[1])]) os[Number(p[1])][p[2]] = t.value; }
+    touch(k);
+  });
+  async function act(t) {
+    var a = t.getAttribute('data-w365do'), k = edOf(t), s = k && st(k); if (!s || !s.edit) return;
+    var pb = meta(k).src === 'pb', list = pb ? s.edit.fields : s.edit.rows, fi = Number(t.getAttribute('data-f')), q = list[fi];
+    var opts = function (x) { return pb ? x.o : (x.options = x.options || []); };
+    if (a === 'active' && q) { q.active = t.checked; touch(k); redraw(k); return; }
+    if (a === 'multi' && q) { q.m = t.checked; touch(k); return; }
+    if (a === 'required' && q) { q.required = t.checked; touch(k); return; }
+    if (a === 'kind' && q && !q.id) { q.kind = t.value; if ((q.kind === 'choice' || q.kind === 'multi') && !(q.options || []).length) q.options = [{ v: '', en: '', fr: '', _new: 1 }, { v: '', en: '', fr: '', _new: 1 }]; touch(k); redraw(k); return; }
+    if (a === 'addopt' && q) { opts(q).push(pb ? { v: '', en: '', fr: '', active: true, _new: 1 } : { v: '', en: '', fr: '', _new: 1 }); touch(k); redraw(k); focusLast(k, fi); return; }
+    if (a === 'delopt' && q) { var os = opts(q), oi = Number(t.getAttribute('data-o')); if (os.length <= 1) { say('A question needs at least one choice.'); return; } if (os[oi] && (os[oi]._new || q._new || (!pb && !q.id))) os.splice(oi, 1); touch(k); redraw(k); return; }
+    if (a === 'delq' && q && (pb ? q._new : !q.id)) { list.splice(fi, 1); touch(k); redraw(k); return; }
+    if (a === 'addq') {
+      if (pb) list.push({ k: '', core: false, active: true, m: false, en: '', fr: '', _new: 1, o: [{ v: '', en: '', fr: '', active: true, _new: 1 }, { v: '', en: '', fr: '', active: true, _new: 1 }] });
+      else { var role = t.getAttribute('data-role') || 'community_debrief'; list.push({ role: role, qkey: '', kind: 'choice', label_en: '', label_fr: '', help_en: '', help_fr: '', required: false, active: true, _n: ++seq, options: [{ v: '', en: '', fr: '', _new: 1 }, { v: '', en: '', fr: '', _new: 1 }] }); }
+      touch(k); redraw(k);
+      var all = document.querySelectorAll('[data-w365ed="' + k + '"] input[data-w365i="' + (list.length - 1) + '.' + (pb ? 'en' : 'label_en') + '"]'); if (all.length) all[all.length - 1].focus();
+      return;
+    }
+    if (a === 'save') { await save(k); return; }
+  }
+  function focusLast(k, fi) {
+    var ins = document.querySelectorAll('[data-w365ed="' + k + '"] input[data-w365i^="' + fi + '."][data-w365i$=".en"]'); if (ins.length) ins[ins.length - 1].focus();
+  }
+  async function save(k) {
+    var s = st(k), pb = meta(k).src === 'pb'; if (s.busy || !s.edit) return;
+    var bad = '', r;
+    if (pb) {
+      var out = clone(s.edit), keys = out.fields.map(function (x) { return x.k; }).filter(Boolean);
+      out.fields.forEach(function (x) {
+        if (!String(x.en || '').trim()) bad = bad || 'Every question needs its English words.';
+        if (!x.k) { x.k = slug(x.en, keys); keys.push(x.k); }
+        var vs = x.o.map(function (o) { return o.v; }).filter(Boolean);
+        x.o.forEach(function (o) { if (!String(o.en || '').trim()) bad = bad || 'Every choice needs its English words.'; if (!o.v) { o.v = slug(o.en, vs); vs.push(o.v); } delete o._new; });
+        delete x._new;
+      });
+      if (bad) { say(bad); return; }
+      s.busy = true; redraw(k);
+      try { r = await db.rpc('pb_form_save', { p_key: k, p_def: out }); if (r && r.error) throw r.error; s.data = r.data; s.edit = clone(s.data.def); s.dirty = false; say(meta(k).t + ' is saved'); OV = null; }
+      catch (e) { say('Could not save: ' + msgOf(e)); }
+    } else {
+      var rows = clone(s.edit.rows), taken = rows.map(function (x) { return x.qkey; }).filter(Boolean);
+      rows.forEach(function (x) {
+        if (!String(x.label_en || '').trim()) bad = bad || 'Every question needs its English words.';
+        if (!x.id && !x.qkey) { x.qkey = slug(x.label_en, taken, 22); taken.push(x.qkey); }
+        var lst = x.kind === 'choice' || x.kind === 'multi'; if (!lst) { if (!x.id) x.options = []; return; }
+        var vs = (x.options || []).map(function (o) { return o.v; }).filter(Boolean);
+        if (!x.id && (x.options || []).length < 2) bad = bad || 'A question with a list needs at least two choices.';
+        (x.options || []).forEach(function (o) { if (!String(o.en || '').trim()) bad = bad || 'Every choice needs its English words.'; if (!o.v) { o.v = slug(o.en, vs, 22); vs.push(o.v); } delete o._new; });
+        delete x._n;
+      });
+      if (bad) { say(bad); return; }
+      s.busy = true; redraw(k);
+      try { r = await db.rpc('pb_survey_save', { p_group: k, p_rows: rows }); if (r && r.error) throw r.error; s.data = r.data; s.edit = { rows: clone(s.data.rows || []) }; s.dirty = false; say('The ' + meta(k).t.toLowerCase() + ' is saved'); OV = null; }
+      catch (e) { say('Could not save: ' + msgOf(e)); }
+    }
+    s.busy = false; redraw(k);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button[data-w365do]') : null;
+    if (t) { e.preventDefault(); act(t); return; }
+    t = e.target && e.target.closest ? e.target.closest('[data-w365pick]') : null;
+    if (t) { e.preventDefault(); pick(t.getAttribute('data-w365pick')); return; }
+    t = e.target && e.target.closest ? e.target.closest('[data-w365open]') : null;
+    if (t) { e.preventDefault(); openSheet(t.getAttribute('data-w365open')); return; }
+    t = e.target && e.target.closest ? e.target.closest('[data-w365close]') : null;
+    if (t) { e.preventDefault(); closeSheet(t.getAttribute('data-w365close') === 'sure'); return; }
+    if (SHEET && e.target && e.target.id === 'w365sheet') closeSheet(false);
+  });
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.matches && t.matches('input[type="checkbox"][data-w365do], select[data-w365do]')) act(t); });
+  document.addEventListener('keydown', function (e) { if (SHEET && e.key === 'Escape') closeSheet(false); });
+  window.addEventListener('beforeunload', function (e) { if (Object.keys(ST).some(function (k) { return ST[k].dirty; }) && (SHEET || onForms())) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ---------- Program Builder, Forms: four forms in one place ---------- */
+  function pills() {
+    return '<div class="w365pills" role="tablist" aria-label="Forms">' + FORMS.map(function (f) {
+      return '<button type="button" role="tab" class="w365pill' + (SEL === f.k ? ' on' : '') + '" aria-selected="' + (SEL === f.k) + '" data-w365pick="' + f.k + '">' + E(f.t) + (st(f.k).dirty ? ' <i aria-label="not saved"></i>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function card(k) {
+    var m = meta(k), o = ovOf(k);
+    return '<section class="w365c"><h3>' + E(m.t) + ': its questions</h3><p class="w365m"><b>Who fills it:</b> ' + E(m.who) + '.' + (o.n != null ? ' ' + plural(Number(o.n) || 0, 'answer', 'answers') + ' so far' + (o.last ? ', the last on ' + E(dayOf(o.last)) : '') + '.' : '') + '</p>'
+      + '<div data-w365ed="' + k + '">' + edHtml(k) + '</div></section>';
+  }
+  function pbTab() {
+    css();
+    var body = SEL === 'count' && orig ? String(orig.html()).replace(/<section class="w347c quiet">[\s\S]*?<\/section>/, '') : card(SEL);
+    return '<div class="w365">' + pills() + body + '</div>';
+  }
+  async function pick(k) {
+    if (!meta(k) || meta(k).k !== k) return;
+    SEL = k;
+    var el = document.getElementById('pbBody');
+    if (el && onForms()) el.innerHTML = pbTab();
+    if (k !== 'count') { await Promise.all([loadForm(k), loadOverview()]); el = document.getElementById('pbBody'); if (el && onForms() && SEL === k) el.innerHTML = pbTab(); }
+  }
+  function hook() {
+    if (orig || !window.w347 || !w347.html) return !!orig;
+    orig = { html: w347.html, load: w347.load };
+    w347.html = pbTab;
+    w347.load = async function () { await orig.load(); if (SEL !== 'count') await Promise.all([loadForm(SEL), loadOverview()]); };
+    return true;
+  }
+
+  /* ---------- CRM, Forms: the same four, and the same editor in a sheet ---------- */
+  function crmRow(f) {
+    var o = ovOf(f.k);
+    return '<div class="w156row" role="listitem"><div class="w156nm"><button class="w155cn" data-w365open="' + f.k + '"><b>' + E(f.t) + '</b></button>'
+      + '<span class="m">' + E(f.who) + '</span><span class="m w156lk">In place of ' + E(f.was) + ' (Google Forms)</span></div>'
+      + '<div class="w156st"></div>'
+      + '<div class="w156meta">' + (o.n == null ? '' : plural(Number(o.n) || 0, 'answer', 'answers')) + (o.q != null ? '<span class="m"> · ' + plural(Number(o.q) || 0, 'question', 'questions') + '</span>' : '') + '</div>'
+      + '<div class="w155ra"><button class="w152btn sm ghost" data-w365open="' + f.k + '">Open</button><a class="w152btn sm ghost" href="' + f.ans + '">Answers</a></div></div>';
+  }
+  function crmSection() {
+    return '<h4 class="w156h4 w261h"><i style="background:#2A8C7A"></i>Program surveys <span class="w155sub">4 forms · filled on the volunteers’ own pages, read in Program Builder</span></h4>'
+      + '<div class="w155rows" role="list">' + FORMS.map(crmRow).join('') + '</div>';
+  }
+  var painting = false;
+  function crmPaint() {
+    if (painting) return;
+    var chips = document.querySelector('.w261chips'); var have = document.getElementById('w365crm');
+    if (!chips) { if (have) have.remove(); return; }
+    var allOn = chips.querySelector('[data-w261grp=""]'); allOn = !allOn || allOn.classList.contains('on');
+    if (!allOn) { if (have) have.remove(); return; }
+    var sig = JSON.stringify((OV && OV.forms) || 0);
+    if (have && have.parentNode === chips.parentNode && have.getAttribute('data-sig') === sig) return;
+    painting = true;
+    try {
+      css(); if (have) have.remove();
+      var sec = document.createElement('section'); sec.className = 'w261sec w365crm'; sec.id = 'w365crm'; sec.setAttribute('data-sig', sig); sec.innerHTML = crmSection();
+      var secs = chips.parentNode.querySelectorAll(':scope > .w261sec'), last = secs.length ? secs[secs.length - 1] : chips;
+      last.parentNode.insertBefore(sec, last.nextSibling);
+    } finally { painting = false; }
+    if (!OV) loadOverview().then(crmPaint);
+  }
+  async function openSheet(k) {
+    if (!meta(k) || meta(k).k !== k) return;
+    css(); ASKCLOSE = false;
+    if (SHEET) SHEET.remove();
+    SHEET = document.createElement('div'); SHEET.id = 'w365sheet'; SHEET.setAttribute('role', 'dialog'); SHEET.setAttribute('aria-modal', 'true'); SHEET.setAttribute('aria-label', meta(k).t);
+    SHEET.setAttribute('data-k', k); document.body.appendChild(SHEET); sheetPaint();
+    await Promise.all([loadForm(k), loadOverview()]);
+    if (SHEET && SHEET.getAttribute('data-k') === k) sheetPaint();
+  }
+  function sheetPaint() {
+    if (!SHEET) return; var k = SHEET.getAttribute('data-k'), m = meta(k), o = ovOf(k);
+    SHEET.innerHTML = '<div class="w365sh w365"><div class="w365shh"><div><h3>' + E(m.t) + '</h3><p class="w365m">' + E(m.who) + '.' + (o.n != null ? ' ' + plural(Number(o.n) || 0, 'answer', 'answers') + ' so far.' : '') + ' <a href="#programs/forms" data-w365close="go">Open it in Program Builder</a></p></div>'
+      + '<button type="button" class="w365x big" data-w365close="ask" aria-label="Close">×</button></div>'
+      + (ASKCLOSE ? '<div class="w365ask">Your changes are not saved yet. <button type="button" class="w365b" data-w365close="stay">Keep editing</button><button type="button" class="w365b" data-w365close="sure">Close without saving</button></div>' : '')
+      + '<div class="w365sb"><div data-w365ed="' + k + '">' + edHtml(k) + '</div></div></div>';
+  }
+  function closeSheet(sure) {
+    if (!SHEET) return; var k = SHEET.getAttribute('data-k'), s = st(k);
+    var mode = arguments.length && typeof sure === 'string' ? sure : '';
+    if (s.dirty && sure !== true) { ASKCLOSE = true; sheetPaint(); return; }
+    if (sure === true && s.dirty) { s.dirty = false; s.data = null; s.edit = null; }
+    SHEET.remove(); SHEET = null; ASKCLOSE = false; crmPaint(); return mode;
+  }
+  /* the sheet's own close buttons: ask, stay, sure, go */
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('#w365sheet [data-w365close]') : null; if (!t) return;
+    var a = t.getAttribute('data-w365close');
+    if (a === 'stay') { e.preventDefault(); e.stopImmediatePropagation(); ASKCLOSE = false; sheetPaint(); }
+    else if (a === 'go') { var k = SHEET && SHEET.getAttribute('data-k'); if (k && st(k).dirty) { e.preventDefault(); e.stopImmediatePropagation(); ASKCLOSE = true; sheetPaint(); return; } e.stopImmediatePropagation(); if (k) SEL = k; SHEET.remove(); SHEET = null; }
+  }, true);
+
+  var done = false;
+  function css() {
+    if (done) return; done = true;
+    var G = '#103F39', MUT = '#5a6663', LINE = 'rgba(16,63,57,.10)', P = '.w365 ';
+    var s = document.createElement('style'); s.id = 'wa365css';
+    s.textContent = '.w365pills{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;}'
+      + '.w365pill{font:600 13.5px/1 inherit;font-family:inherit;padding:10px 15px;border-radius:999px;border:1px solid rgba(16,63,57,.22);background:#fff;color:' + G + ';cursor:pointer;touch-action:manipulation;transition:transform .12s cubic-bezier(.23,1,.32,1);}'
+      + '.w365pill.on{background:' + G + ';color:#fff;border-color:' + G + ';}.w365pill:active{transform:scale(.97);}.w365pill i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#E0A526;margin-left:4px;vertical-align:middle;}'
+      + P + '.w365c{background:#fff;border:1px solid ' + LINE + ';border-radius:14px;padding:18px 20px;margin:0 0 14px;}'
+      + P + '.w365c h3{margin:0 0 10px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:' + G + ';}'
+      + P + '.w365m{margin:6px 0;font-size:13px;line-height:1.5;color:' + MUT + ';}' + P + '.w365m a{color:' + G + ';font-weight:600;}'
+      + P + '.w365g{margin:18px 0 0;}' + P + '.w365g h4{margin:0 0 2px;font:700 17px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:' + G + ';}' + P + '.w365g h4 span{font:500 12px/1 inherit;font-family:inherit;letter-spacing:0;text-transform:none;color:' + MUT + ';margin-left:6px;}'
+      + P + '.w365f{padding:14px 0;border-top:1px solid ' + LINE + ';}' + P + '.w365f.off{opacity:.55;}'
+      + P + '.w365two,' + P + '.w365o{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;gap:8px;align-items:center;margin:0 0 6px;}'
+      + P + '.w365two input{font-weight:600;}' + P + '.w365two.sm input{font-weight:400;font-size:13px;min-height:34px;color:' + MUT + ';}' + P + '.w365os{margin:8px 0 2px 16px;}'
+      + P + 'input[type="text"],' + P + 'select{min-height:40px;padding:7px 10px;border:1px solid rgba(16,63,57,.22);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#1F201E;min-width:0;width:100%;box-sizing:border-box;}'
+      + P + 'select{width:auto;min-height:34px;font-size:13px;}' + P + 'input[disabled]{background:rgba(16,63,57,.04);}'
+      + P + '.w365n{margin:2px 0 4px;font-size:12px;color:' + MUT + ';}' + P + '.w365k{font-size:12px;font-weight:600;color:' + MUT + ';padding:4px 10px;border-radius:999px;background:rgba(16,63,57,.07);}'
+      + P + '.w365fo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:13px;margin:4px 0;}' + P + '.w365fo label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;min-height:32px;}' + P + '.w365fo input[type="checkbox"]{width:17px;height:17px;accent-color:' + G + ';}'
+      + '.w365x{width:32px;height:32px;border:0;border-radius:50%;background:none;color:' + MUT + ';font-size:18px;line-height:1;cursor:pointer;}.w365x.big{width:40px;height:40px;font-size:24px;flex:none;}'
+      + P + '.w365lk{border:0;background:none;padding:6px 0;font:600 13px/1.3 inherit;font-family:inherit;color:' + G + ';cursor:pointer;text-decoration:underline;text-underline-offset:3px;}'
+      + P + '.w365ft{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px;padding-top:14px;border-top:1px solid ' + LINE + ';position:sticky;bottom:0;background:#fff;padding-bottom:10px;}'
+      + '.w365b{font:600 13.5px/1 inherit;font-family:inherit;padding:11px 16px;border-radius:999px;border:1px solid rgba(16,63,57,.25);background:#fff;color:' + G + ';cursor:pointer;touch-action:manipulation;transition:transform .12s cubic-bezier(.23,1,.32,1);}'
+      + '.w365b.pri{background:' + G + ';color:#fff;border-color:' + G + ';}.w365b:active{transform:scale(.97);}.w365b[disabled]{opacity:.55;cursor:default;}' + P + '.w365g>.w365b{margin-top:6px;}'
+      + '#w365sheet{position:fixed;inset:0;z-index:9000;background:rgba(16,32,29,.42);display:flex;justify-content:flex-end;}'
+      + '#w365sheet .w365sh{width:min(760px,100%);height:100%;background:#FBF8F1;display:flex;flex-direction:column;box-shadow:-18px 0 50px rgba(0,0,0,.18);animation:w365in .22s cubic-bezier(.23,1,.32,1);}'
+      + '#w365sheet .w365shh{display:flex;justify-content:space-between;gap:12px;padding:18px 20px 10px;border-bottom:1px solid ' + LINE + ';}#w365sheet .w365shh h3{margin:0;font:700 26px/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;color:' + G + ';}'
+      + '#w365sheet .w365sb{flex:1;overflow:auto;padding:6px 20px 0;background:#fff;}#w365sheet .w365ask{padding:10px 20px;background:#FFF3D6;font-size:13.5px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;}'
+      + '.w365crm .w156lk{font-size:12px;}'
+      + '@keyframes w365in{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}'
+      + '@media (prefers-reduced-motion:reduce){#w365sheet .w365sh{animation:none;}.w365pill,.w365b{transition:none;}}'
+      + '@media (hover:hover) and (pointer:fine){.w365x:hover{background:rgba(179,64,47,.1);color:#B3402F;}}'
+      + '@media (max-width:640px){' + P + '.w365two,' + P + '.w365o{grid-template-columns:minmax(0,1fr) 32px;}' + P + '.w365two input:nth-child(2),' + P + '.w365o input:nth-child(2){grid-column:1;}' + P + '.w365os{margin-left:0;}}'
+      + '@media (pointer:coarse){' + P + 'input[type="text"],' + P + 'select{font-size:16px;}}';
+    document.head.appendChild(s);
+  }
+  /* the CRM draws its Forms list itself, so this group is added beside it once it is on the page (and again after each redraw) */
+  var tick = 0;
+  function soon() { if (tick) return; tick = setTimeout(function () { tick = 0; hook(); crmPaint(); }, 120); }
+  try { new MutationObserver(function () { if (!painting) soon(); }).observe(document.body, { childList: true, subtree: true }); } catch (e) { setInterval(soon, 1500); }
+  window.addEventListener('hashchange', soon);
+  hook(); soon();
+  window.w365 = { pick: pick, open: openSheet, close: closeSheet, forms: FORMS, state: function () { return { sel: SEL, st: ST, ov: OV, hooked: !!orig }; } };
+})();
+</script>
+<script>
+/* wave362: HR centre tabs folded. Recruitment, Onboarding and People stay in view; the rest sit one click away under More. Nothing is removed. */
+(function () {
+  if (window.__w362) return; window.__w362 = 1;
+  var MAIN = { recruitment: 1, onboarding: 1, people: 1 }, open = false;
+  try { open = localStorage.getItem('w362open') === '1'; } catch (e) {}
+  function css() {
+    if (document.getElementById('w362css')) return;
+    var s = document.createElement('style'); s.id = 'w362css';
+    s.textContent = '.w47tab.w362x{display:none!important}'
+      + '.w362m{font:inherit;font-size:13px;border:0;background:transparent;color:#6B6966;cursor:pointer;padding:6px 10px;border-radius:8px;transition:transform 140ms cubic-bezier(.23,1,.32,1),background-color 160ms ease}'
+      + '.w362m:active{transform:scale(.97)}'
+      + '@media (hover:hover) and (pointer:fine){.w362m:hover{background:#ECEBE3;color:#103F39}}'
+      + '@media (prefers-reduced-motion:reduce){.w362m{transition:none}}';
+    document.head.appendChild(s);
+  }
+  function fold() {
+    var h = String(location.hash || ''); if (h.indexOf('#hrcentre') !== 0) return;
+    var bar = document.querySelector('.w47tabs'); if (!bar) return;
+    var tabs = bar.querySelectorAll('.w47tab[data-w47v]'), extra = 0, route = (h.split('/')[1] || '');
+    if (!tabs.length) return;
+    css();
+    for (var i = 0; i < tabs.length; i++) {
+      var k = tabs[i].getAttribute('data-w47v'), keep = MAIN[k] || open || tabs[i].classList.contains('on') || k === route;
+      if (!MAIN[k]) extra++;
+      if (tabs[i].classList.contains('w362x') === !!keep) tabs[i].classList.toggle('w362x', !keep);
+    }
+    var m = bar.querySelector('.w362m');
+    if (!extra) { if (m) bar.removeChild(m); return; }
+    if (!m) {
+      m = document.createElement('button'); m.type = 'button'; m.className = 'w362m';
+      m.addEventListener('click', function () { open = !open; try { localStorage.setItem('w362open', open ? '1' : '0'); } catch (e) {} fold(); });
+    }
+    if (bar.lastElementChild !== m) bar.appendChild(m);
+    var label = open ? 'Less' : 'More (' + extra + ')';
+    if (m.textContent !== label) { m.textContent = label; m.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  }
+  setInterval(fold, 900);
+  window.addEventListener('hashchange', function () { setTimeout(fold, 250); });
+  setTimeout(fold, 700);
+})();

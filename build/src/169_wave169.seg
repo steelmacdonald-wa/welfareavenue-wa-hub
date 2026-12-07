@@ -25,7 +25,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa169) return; window.__wa169 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#797773', FLAG = '#B3402F', TEAL = '#2A8C7A', LINE = '#E7E2D6', CREAM = '#FFFAF2', PURPLE = '#6F64AB', INK = '#1F201E';
+  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#585B57', FLAG = '#B3402F', TEAL = '#2A8C7A', LINE = '#E7E2D6', CREAM = '#FFFAF2', PURPLE = '#6F64AB', INK = '#1F201E';
   var HEAD = '"Barlow Condensed", "Arial Narrow", sans-serif';
   var PSTORE = 'https://zwnmulmnvopclzcvytce.supabase.co/storage/v1/object/public/content-images/';
   var BR = { star: PSTORE + 'brand/doodle-star-gold.png', e: PSTORE + 'brand/e-large-gold-600.png', heart: PSTORE + 'brand/doodle-heart-purple.png', ast: PSTORE + 'brand/doodle-asterisk-cream.png' };

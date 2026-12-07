@@ -23,7 +23,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa194) return; window.__wa194 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', CREAM = '#FFFAF2', PURPLE = '#6F64AB', INK = '#1F201E', MUTED = '#797773';
+  var GREEN = '#103F39', GOLD = '#DCA527', CREAM = '#FFFAF2', PURPLE = '#6F64AB', INK = '#1F201E', MUTED = '#585B57';
   var DISP = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var SF = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   var BR = 'https://zwnmulmnvopclzcvytce.supabase.co/storage/v1/object/public/content-images/brand/';

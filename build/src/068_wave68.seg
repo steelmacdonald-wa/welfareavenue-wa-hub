@@ -33,18 +33,18 @@
     '.w68pdept h4{margin:0 0 8px;font-size:13px;}' +
     '.w68proj{background:#FFFAF2;border:1px solid var(--wa-line);border-left:4px solid #ccc;border-radius:12px;padding:11px 13px;}' +
     '.w68proj b{font-size:13px;color:#103F39;display:block;margin-bottom:3px;}' +
-    '.w68proj .d{font-size:12px;color:#797773;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px;}' +
+    '.w68proj .d{font-size:12px;color:#585B57;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:6px;}' +
     '.w68pill{display:inline-block;border-radius:999px;padding:1px 9px;font-size:10px;font-weight:800;margin:0 4px 4px 0;background:#ECEBE3;color:#1F201E;}' +
     '.w68pill.goal{background:rgba(220,165,39,.15);color:#8a6414;}' +
-    '.w68pill.none{background:#f2f2f0;color:#797773;}' +
+    '.w68pill.none{background:#f2f2f0;color:#585B57;}' +
     '.w68open{font-size:11.5px;color:#103F39;font-weight:700;cursor:pointer;}' +
     '#w68map{position:relative;}' +
     '#w68map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}' +
     '.w68cols{position:relative;display:grid;grid-template-columns:1fr 1fr 1fr;gap:70px;z-index:1;}' +
     '.w68col h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:#103F39;}' +
-    '.w68col .hint{font-size:11px;color:#797773;margin:0 0 10px;}' +
+    '.w68col .hint{font-size:11px;color:#585B57;margin:0 0 10px;}' +
     '.w68node{background:#FFFAF2;border:1px solid var(--wa-line);border-left:4px solid #ccc;border-radius:10px;padding:7px 10px;font-size:12px;color:#103F39;margin:0 0 8px;cursor:default;line-height:1.35;}' +
-    '.w68node .m{font-size:10.5px;color:#797773;}' +
+    '.w68node .m{font-size:10.5px;color:#585B57;}' +
     '.w68node.hl{box-shadow:0 0 0 2px rgba(16,63,57,.55);}' +
     '.w68node.dim{opacity:.32;}' +
     'path.w68e{fill:none;stroke:#c9d4cf;stroke-width:1.6;}' +
@@ -54,7 +54,7 @@
   document.head.appendChild(st);
 
   var WA68 = { view: 'dept', edges: [], projects: null };
-  function w68Col(d) { return (typeof DEPT_COLOR !== 'undefined' && DEPT_COLOR[d]) || '#797773'; }
+  function w68Col(d) { return (typeof DEPT_COLOR !== 'undefined' && DEPT_COLOR[d]) || '#585B57'; }
   function w68Lab(d) { return (typeof DEPT_LABEL !== 'undefined' && DEPT_LABEL[d]) || d || ''; }
 
   async function w68Projects() {

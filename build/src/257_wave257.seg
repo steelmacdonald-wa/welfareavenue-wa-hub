@@ -24,11 +24,11 @@
      them confirm at once), texts once (kind signup; 9 am to 7 pm; STOP) and emails once (volunteer_assigned). */
 (function () {
   'use strict';
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', INK = '#1F201E', MUTED = '#797773';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', INK = '#1F201E', MUTED = '#585B57';
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif", HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var ROLES = [['server', 'Server'], ['cook', 'Cook'], ['driver', 'Driver'], ['dishwasher', 'Dishwasher'], ['team_leader', 'Team leader'], ['community_debrief', 'Community lead'], ['photographer', 'Photographer'], ['videographer', 'Videographer']];
   var U = { at: 0, by: null, evs: [], loading: null, filter: '' };
-  var A = { p: null, app: null, opt: null, picked: {}, role: '', roles: {}, text: true, email: true, welcome: true, prev: null, prevT: null, busy: false, seq: 0 };
+  var A = { p: null, app: null, opt: null, picked: {}, role: '', roles: {}, text: false, email: false, welcome: true, prev: null, prevT: null, busy: false, seq: 0 };
 
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function T(m) { try { if (typeof toast === 'function') toast(m); } catch (e) { /* fine */ } }
@@ -153,7 +153,7 @@
     var m = sec.querySelector('.w118mast');
     if (m && mode) {
       var h1 = m.querySelector('h1'), p = m.querySelector(':scope > p');
-      var want = mode === 'cal' ? ['Calendar', 'Every serving, month by month. Click one to open it.'] : ['Servings', 'This week and every upcoming serving'];
+      var want = ['Events', 'Programs and fundraisers that need volunteers, in Montreal'];   /* WA v342: one Events page, the calendar on it */
       if (h1 && h1.textContent !== want[0]) h1.textContent = want[0];
       if (p && p.textContent !== want[1]) p.textContent = want[1];
     }
@@ -161,7 +161,7 @@
     var sub = sec.querySelector('.vl-sub');
     if (sub && !sub.querySelector('[data-w257cal]')) {
       var c0 = sub.querySelector('[data-vl="calendar"]');
-      if (c0) { c0.textContent = 'Servings'; c0.classList.toggle('on', mode === 'home'); c0.insertAdjacentHTML('afterend', '<a class="fchip' + (mode === 'cal' ? ' on' : '') + '" data-w257cal="1" href="#volunteering/calendar">Calendar</a>'); }
+      if (c0) { c0.textContent = 'Events'; c0.classList.toggle('on', !!mode); }   /* WA v342: no separate Calendar chip */
     }
     if (mode === 'cal') calChips();
   }
@@ -193,7 +193,7 @@
     (A.opt.servings || []).forEach(function (s) {
       if (s.mine && !/^(confirmed)$/i.test(s.mine.status || '') && lower(s.mine.cs) !== 'confirmed' && !/^unavailable$/i.test(s.mine.status || '')) A.picked[s.id] = true;
     });
-    A.text = !!A.opt.can_tell && !!pr.phone; A.email = !!A.opt.can_tell && !!pr.email;
+    A.text = false; A.email = false; /* wave308 (11/11/26, Ahmed): Tell them starts unticked; the team ticks it to message */
     paintAssign(); schedPreview();
   }
   function openOf(s, role) {

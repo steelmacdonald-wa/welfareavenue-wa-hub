@@ -1,0 +1,695 @@
+/* =====================================================================
+   WA v309 Applicant stages, better filters, a calmer Volunteers page, and fundraiser events (11/11/26)
+   =====================================================================
+   Steel (11/11/26): "For new applicant's section there should be some more filtering like the volunteer's the applied
+   event date, and anything else you think would be useful." "I'm trying to understand what the welcome, contacted, not a
+   fit or withdrawn statuses are." "The volunteer tab needs better filtering and UI." Then: stages New, Reached out,
+   Joined, Closed, moving by themselves, closed after 60 days without a reply with a tag; the fundraising team defines
+   each fundraiser's roles (with a description link and asset links), sees and uses everything in the Volunteer Manager;
+   wrapping and delivery dates TBD; existing drive applicants move into the drive, not confirmed; "build the option to
+   open a fundraising event which should link to form(s) like the example of the gift basket drive".
+
+   - New applicants: four stages (New, Reached out, Joined, Closed) with counts; the stage moves by itself (wa309_app_auto,
+     daily): Reached out once a message goes to them, Joined once they are placed, Closed (no reply) 60 days after
+     applying when we wrote and they never answered, tagged on their record. By hand: I reached out (a call), Not a fit,
+     No longer interested, Reopen. Filters: For (servings, fundraisers, each fundraiser), Role, Applied for (the serving
+     or shift they are on, or none), Applied (this week, this month, waiting over 14 days), Source, Organization,
+     Language, Branch; oldest first by default; active filters as chips with Clear. The role no longer shows twice.
+   - Volunteers: the table fits its box (no sideways scroll that hid the names); views (Everyone, Active in the last 90
+     days, New this month, Never came) beside wave307's Needs a check and Can't be reached, and a Role menu instead of
+     nine chips; Filters (Last served, Organization, Language); phones formatted; a record without a name shows its email
+     and "Name missing"; "Not on a serving yet" in grey; on a phone, each person is a card.
+   - Fundraisers (#volunteering/fundraisers, in the rail): open an event (an existing Fundraising event or a new one,
+     dates to be confirmed); its roles (name, what it involves, spots, a description link, labelled asset links; retire
+     and bring back); its forms (linked, link another, or make a volunteer form from the Gift Basket Drive's as a draft,
+     English or French, with the roles as the choices); its shifts once dates are known (date, time, place, spots per
+     role); its applicants with the tasks they ticked, Place on a shift (nobody is messaged).
+   Reads and writes through wa309_* (staff, checked inside). No timers on the menu; repaints only when the page paints.
+   ===================================================================== */
+(function () {
+  'use strict';
+  if (window.w309) return;
+  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#6D6A60', FLAG = '#B3402F';
+  var S = {
+    a: { stage: 'new', forv: null, date: '', when: '', org: '', lang: '', branch: '', sort: 'old' },
+    v: { view: '', role: '', last: '', org: '', lang: '', open: false },
+    facts: null, factsAt: 0, factsBusy: null, factsErr: false,
+    orgs: null, orgsBusy: null, places: null, placesAt: 0, placesBusy: null, funds: null, fundsBusy: null,
+    f: { list: null, id: null, d: null, busy: false, err: '', newOpen: false, roleEdit: null, shiftEdit: null, place: {} }
+  };
+  var STAGES = [['new', 'New', ['received']], ['out', 'Reached out', ['contacted']], ['joined', 'Joined', ['welcomed']], ['closed', 'Closed', ['not_fit', 'withdrawn', 'no_reply']], ['all', 'All', null]];
+  var CLOSED_WORD = { not_fit: 'not a fit', withdrawn: 'no longer interested', no_reply: 'no reply' };
+
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lower(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  function staff() { try { return typeof isStaff === 'function' && isStaff(); } catch (e) { return false; } }
+  function say(t) { try { if (typeof toast === 'function') toast(t); } catch (e) { /* fine */ } }
+  function msgOf(e) { return String((e && (e.message || e.details)) || e || '').replace(/^.*?ERROR:\s*/, '').slice(0, 160); }
+  function view() { try { return typeof WA_VOL_VIEW !== 'undefined' ? WA_VOL_VIEW : ''; } catch (e) { return ''; } }
+  function todayIso() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+  function dayTxt(iso, year) { if (!iso) return ''; try { return new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-CA', year ? { month: 'short', day: 'numeric', year: 'numeric' } : { weekday: 'short', month: 'short', day: 'numeric' }); } catch (e) { return String(iso); } }
+  function daysAgo(iso) { var t = new Date(iso).getTime(); return isNaN(t) ? 9999 : Math.floor((Date.now() - t) / 86400000); }
+  function btn(label, attrs, cls) { return '<button type="button" class="w197b ' + (cls || 'sm') + '" ' + (attrs || '') + '>' + E(label) + '</button>'; }
+  function opt(v, l, cur) { return '<option value="' + E(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + E(l) + '</option>'; }
+  function phone(s) {
+    var d = String(s || '').replace(/\D/g, '');
+    if (d.length === 11 && d.charAt(0) === '1') d = d.slice(1);
+    return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : String(s || '');
+  }
+  function myTeam() {
+    try {
+      var em = lower(USER && USER.email); var m = ((typeof DB_MEMBERS !== 'undefined' && DB_MEMBERS) || []).filter(function (x) { return lower(x.email) === em; })[0];
+      return lower(m && (m.department || m.team));
+    } catch (e) { return ''; }
+  }
+
+  /* ---------- css ---------- */
+  var cssDone = false;
+  function css() {
+    if (cssDone) return; cssDone = true;
+    var st = document.createElement('style'); st.id = 'w309css';
+    st.textContent = ''
+      /* applicants */
+      + '#w209v .w309lead{margin:0 0 12px;font-size:13px;color:' + MUTED + ';}'
+      + '#w209v .w309lead button{border:0;background:none;padding:0;color:' + GREEN + ';font:inherit;font-weight:600;text-decoration:underline;cursor:pointer;}'
+      + '#w209v .w309how{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:#F6F1E6;font-size:13px;line-height:1.5;}'
+      + '#w209v .w309how dt{font-weight:700;color:' + GREEN + ';}#w209v .w309how dd{margin:0 0 6px;}'
+      + '#w209v .w309f{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:0 0 10px;}'
+      + '#w209v .w309f input,#w209v .w309f select{width:100%;min-width:0;font:inherit;font-size:14px;padding:8px 10px;border:1px solid rgba(16,63,57,.25);border-radius:10px;background:#fff;color:#1F201E;}'
+      + '#w209v .w309f .q{grid-column:1/-1;}'
+      + '#w209v .w309on{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px;font-size:13px;color:' + MUTED + ';}'
+      + '#w209v .w309on button{font:inherit;font-size:12px;border:1px solid rgba(16,63,57,.25);background:#fff;color:' + GREEN + ';border-radius:999px;padding:3px 10px;cursor:pointer;}'
+      + '#w209v .w309on button.clr{border:0;text-decoration:underline;padding:3px 4px;}'
+      + '#w209v .w209st.no_reply{background:#ECE7DC;color:' + MUTED + ';}'
+      + '#w209v .w309age{font-weight:700;color:' + FLAG + ';}'
+      /* volunteers */
+      + '#volunteering .vl-tblwrap{overflow-x:visible;}'
+      + '#volunteering table.wa-tbl.w309t{table-layout:fixed;width:100%;}'
+      + '#volunteering table.wa-tbl.w309t th,#volunteering table.wa-tbl.w309t td{overflow-wrap:anywhere;vertical-align:top;}'
+      + '#volunteering table.w309t th:nth-child(1){width:26%;}#volunteering table.w309t th:nth-child(2){width:20%;}#volunteering table.w309t th:nth-child(3){width:13%;}'
+      + '#volunteering table.w309t th:last-child{width:96px;}'
+      + '#volunteering table.w309t td .w309notes{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:' + MUTED + ';font-size:12px;}'
+      + '#volunteering table.w309t td:nth-child(4){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal;}'
+      + '#volunteering table.w309t td:nth-child(2) .vl-bub{display:inline-block;margin:0 4px 4px 0;white-space:nowrap;}'
+      + '#volunteering tr.w309hide{display:none !important;}'
+      + '#volunteering .w257no{color:' + MUTED + ' !important;font-weight:500 !important;}'
+      + '#volunteering .w309nm{font-style:italic;color:' + MUTED + ';}#volunteering .w309miss{display:inline-block;margin-left:6px;font-size:11px;padding:1px 7px;border-radius:999px;background:#F6E4C0;color:#6B4F0E;font-style:normal;}'
+      + '#volunteering .w239bar .filters{display:none;}'
+      + '#volunteering .w309v{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;}'
+      + '#volunteering .w309v .vw{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 420px;}'
+      + '#volunteering .w309v select{font:inherit;font-size:14px;padding:7px 10px;border:1px solid rgba(16,63,57,.25);border-radius:10px;background:#fff;}'
+      + '#volunteering .w309v .fb{font:inherit;font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;border:1px solid ' + GREEN + ';background:#fff;color:' + GREEN + ';cursor:pointer;}'
+      + '#volunteering .w309v .fb[aria-expanded="true"],#volunteering .w309v .fb.on{background:' + GREEN + ';color:#FFFAF2;}'
+      + '#volunteering .w309p{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0 0 10px;padding:10px;border-radius:12px;background:#F6F1E6;}'
+      + '#volunteering .w309p label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:' + MUTED + ';}'
+      + '#volunteering .w309p select{font:inherit;font-size:14px;font-weight:400;padding:7px 9px;border:1px solid rgba(16,63,57,.25);border-radius:9px;background:#fff;color:#1F201E;}'
+      + '#volunteering .w309n{margin:0 0 8px;font-size:13px;color:' + MUTED + ';}#volunteering .w309n button{border:0;background:none;padding:0 0 0 6px;font:inherit;color:' + GREEN + ';text-decoration:underline;cursor:pointer;}'
+      + '#volunteering .vl-flag .w309show{margin-left:8px;font:inherit;font-weight:700;border:0;background:none;color:' + GREEN + ';text-decoration:underline;cursor:pointer;}'
+      + '@media (max-width:700px){'
+      + '#volunteering table.w309t thead{display:none;}#volunteering table.w309t,#volunteering table.w309t tbody{display:block;}'
+      + '#volunteering table.w309t tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px;margin:0 0 10px;border:1px solid rgba(16,63,57,.14);border-radius:12px;background:#fff;}'
+      + '#volunteering table.w309t td{display:block;padding:0;border:0;grid-column:1;}'
+      + '#volunteering table.w309t td:last-child{grid-column:2;grid-row:1/span 3;}'
+      + '#volunteering table.w309t td:empty{display:none;}'
+      + '#volunteering .w309v select,#volunteering .w309p select,#w209v .w309f input,#w209v .w309f select{font-size:16px;}'
+      + '}'
+      + '@media (hover:hover) and (pointer:fine){#volunteering .w309v .fb:hover{background:#F6F1E6;}}'
+      + '#volunteering .w309v .fb:active,#volunteering .w309fz button:active{transform:scale(.97);}'
+      /* fundraisers */
+      + '#volunteering .w309fz{display:block;}'
+      + '#volunteering .w309fz h3{font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;letter-spacing:.02em;color:' + GREEN + ';margin:18px 0 8px;font-size:20px;}'
+      + '#volunteering .w309fz .lead{margin:0 0 12px;color:' + MUTED + ';font-size:13px;}'
+      + '#volunteering .w309fz .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}'
+      + '#volunteering .w309fz .ev{display:block;width:100%;text-align:left;font:inherit;padding:12px 14px;border:1px solid rgba(16,63,57,.16);border-radius:12px;background:#fff;color:#1F201E;cursor:pointer;transition:transform 120ms ease-out;}'
+      + '#volunteering .w309fz .ev b{display:block;color:' + GREEN + ';font-size:15px;margin:0 0 3px;}'
+      + '#volunteering .w309fz .ev small{display:block;color:' + MUTED + ';font-size:12px;line-height:1.45;}'
+      + '#volunteering .w309fz .ev .n{color:' + FLAG + ';font-weight:700;}'
+      + '#volunteering .w309fz .box{border:1px solid rgba(16,63,57,.14);border-radius:12px;background:#fff;padding:12px 14px;margin:0 0 10px;}'
+      + '#volunteering .w309fz .row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;}'
+      + '#volunteering .w309fz .row > *{min-width:0;}'
+      + '#volunteering .w309fz .m{color:' + MUTED + ';font-size:12px;}'
+      + '#volunteering .w309fz input,#volunteering .w309fz select,#volunteering .w309fz textarea{font:inherit;font-size:14px;padding:7px 9px;border:1px solid rgba(16,63,57,.25);border-radius:9px;background:#fff;color:#1F201E;min-width:0;}'
+      + '#volunteering .w309fz textarea{width:100%;min-height:54px;}'
+      + '#volunteering .w309fz .fld{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:' + MUTED + ';flex:1 1 160px;}'
+      + '#volunteering .w309fz .chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:#EAF1EF;color:' + GREEN + ';margin:0 4px 4px 0;}'
+      + '#volunteering .w309fz .chip.off{background:#ECE7DC;color:' + MUTED + ';}'
+      + '#volunteering .w309fz .chip.gold{background:#F6E4C0;color:#6B4F0E;}'
+      + '#volunteering .w309fz a{color:' + GREEN + ';}'
+      + '#volunteering .w309fz .err{color:' + FLAG + ';font-weight:600;font-size:13px;}'
+      + '#volunteering .w309fz ul{list-style:none;margin:0;padding:0;}'
+      + '#volunteering .w309fz li{padding:8px 0;border-top:1px solid rgba(16,63,57,.08);}'
+      + '#volunteering .w309fz li:first-child{border-top:0;}'
+      + '@media (max-width:700px){#volunteering .w309fz input,#volunteering .w309fz select,#volunteering .w309fz textarea{font-size:16px;}}'
+      + '@media (prefers-reduced-motion:reduce){#volunteering .w309fz .ev{transition:none;}}';
+    document.head.appendChild(st);
+  }
+
+  /* ---------- shared data ---------- */
+  function loadOrgs() {
+    if (S.orgs) return Promise.resolve(S.orgs);
+    if (S.orgsBusy) return S.orgsBusy;
+    S.orgsBusy = Promise.resolve(db.from('volunteer_orgs').select('id,name,short,status')).then(function (r) {
+      var by = {}; ((r && r.data) || []).forEach(function (o) { by[String(o.id)] = o.short || o.name; }); S.orgs = by; S.orgsBusy = null; return by;
+    }).catch(function () { S.orgs = {}; S.orgsBusy = null; return S.orgs; });
+    return S.orgsBusy;
+  }
+  function loadFunds() {
+    if (S.funds) return Promise.resolve(S.funds);
+    if (S.fundsBusy) return S.fundsBusy;
+    S.fundsBusy = Promise.resolve(db.from('fund_events').select('id,title,status')).then(function (r) {
+      var by = {}; ((r && r.data) || []).forEach(function (e) { by[String(e.id)] = e.title; }); S.funds = by; S.fundsBusy = null; return by;
+    }).catch(function () { S.funds = {}; S.fundsBusy = null; return S.funds; });
+    return S.fundsBusy;
+  }
+  /* the upcoming servings and shifts, and who is on them: "Applied for" */
+  function loadPlaces(force) {
+    if (!force && S.places && Date.now() - S.placesAt < 60000) return Promise.resolve(S.places);
+    if (S.placesBusy) return S.placesBusy;
+    S.placesBusy = (async function () {
+      var out = { evs: [], by: {} };
+      try {
+        var q = await db.from('volunteer_events').select('id,code,title,event_date,kind,status').gte('event_date', todayIso()).order('event_date', { ascending: true });
+        out.evs = ((q && q.data) || []).filter(function (e) { return e.status !== 'cancelled' && e.status !== 'completed'; });
+        if (out.evs.length) {
+          var r = await db.from('event_roster').select('person_id,event_id,role,status').in('event_id', out.evs.map(function (e) { return e.id; })).limit(5000);
+          ((r && r.data) || []).forEach(function (x) {
+            if (!x.person_id || /cancel|unavail/i.test(x.status || '')) return;
+            (out.by[String(x.person_id)] = out.by[String(x.person_id)] || []).push(x.event_id);
+          });
+        }
+      } catch (e) { /* the filter stays empty */ }
+      S.places = out; S.placesAt = Date.now(); S.placesBusy = null; return out;
+    })();
+    return S.placesBusy;
+  }
+  function loadFacts(force) {
+    if (!force && S.facts && Date.now() - S.factsAt < 120000) return Promise.resolve(S.facts);
+    if (S.factsBusy) return S.factsBusy;
+    S.factsBusy = Promise.resolve(db.rpc('wa309_people_facts')).then(function (r) {
+      if (r && r.error) throw r.error;
+      var by = {}; ((r && r.data) || []).forEach(function (x) { by[String(x.id)] = x; });
+      S.facts = by; S.factsAt = Date.now(); S.factsErr = false; S.factsBusy = null; return by;
+    }).catch(function () { S.factsErr = true; S.factsBusy = null; S.factsAt = Date.now(); S.facts = S.facts || null; return S.facts; });
+    return S.factsBusy;
+  }
+  function evLabel(e) { return dayTxt(e.event_date) + ' \u00b7 ' + (e.kind === 'fundraiser' ? (e.title || 'Fundraiser shift') : (e.code || e.title || 'Serving')); }
+
+  /* =====================================================================
+     New applicants (wave209's page: its shown, page and card actions come here)
+     ===================================================================== */
+  function stageOf(a) { var s = a.status; for (var i = 0; i < STAGES.length - 1; i++) if (STAGES[i][2].indexOf(s) >= 0) return STAGES[i][0]; return 'new'; }
+  function forDefault() { return S.a.forv !== null ? S.a.forv : (myTeam() === 'fundraising' ? 'fund' : ''); }
+  function fundOf(a) {
+    if (a.fund_event_id) return String(a.fund_event_id);
+    return '';
+  }
+  function base(V, a) {   /* everything but the stage */
+    var q = lower(V.q), f = forDefault(), fd = fundOf(a);
+    if (f === 'serv' && fd) return false;
+    if (f === 'fund' && !fd) return false;
+    if (/^f:/.test(f) && fd !== f.slice(2)) return false;
+    if (V.role === '__mine') {
+      var mine = []; try { mine = (window.w258v && window.w258v.mine && window.w258v.mine()) || []; } catch (e) { mine = []; }
+      if (!(a.roles || []).some(function (r) { return mine.indexOf(r) >= 0; })) return false;
+    } else if (V.role && (a.roles || []).indexOf(V.role) < 0) return false;
+    if (V.src && a.source !== V.src) return false;
+    if (S.a.org && String(a.org_id || '') !== S.a.org) return false;
+    if (S.a.lang && (S.a.lang === 'none' ? a.language : a.language !== S.a.lang)) return false;
+    if (S.a.branch && lower(a.chapter) !== S.a.branch) return false;
+    if (S.a.when === 'week' && daysAgo(a.applied_at) > 7) return false;
+    if (S.a.when === 'month' && daysAgo(a.applied_at) > 31) return false;
+    if (S.a.when === 'late' && !(daysAgo(a.applied_at) > 14 && (a.status === 'received' || a.status === 'contacted'))) return false;
+    if (S.a.date) {
+      var on = (S.places && a.person_id && S.places.by[String(a.person_id)]) || [];
+      if (S.a.date === 'none' ? on.length : on.indexOf(Number(S.a.date)) < 0) return false;
+    }
+    if (q && lower([a.name, a.email, a.phone, a.role_text, a.message, a.org_text].join(' ')).indexOf(q) < 0) return false;
+    return true;
+  }
+  function appShown(V) {
+    var st = S.a.stage, list = (V.list || []).filter(function (a) { return base(V, a) && (st === 'all' || stageOf(a) === st); });
+    var dir = S.a.sort === 'new' ? -1 : 1;
+    return list.sort(function (x, y) { return dir * String(x.applied_at).localeCompare(String(y.applied_at)); });
+  }
+  function filtersOn(V) {
+    var on = [], f = forDefault();
+    if (f) on.push(['for', f === 'serv' ? 'Servings only' : f === 'fund' ? 'Fundraisers only' : (S.funds && S.funds[f.slice(2)]) || 'A fundraiser']);
+    if (V.role) on.push(['role', V.role === '__mine' ? 'My roles' : 'Role']);
+    if (S.a.date) on.push(['date', S.a.date === 'none' ? 'Not on a date yet' : 'Applied for a date']);
+    if (S.a.when) on.push(['when', S.a.when === 'week' ? 'This week' : S.a.when === 'month' ? 'This month' : 'Waiting over 14 days']);
+    if (V.src) on.push(['src', 'Source']);
+    if (S.a.org) on.push(['org', (S.orgs && S.orgs[S.a.org]) || 'Organization']);
+    if (S.a.lang) on.push(['lang', S.a.lang === 'fr' ? 'French' : S.a.lang === 'en' ? 'English' : 'No language']);
+    if (S.a.branch) on.push(['branch', S.a.branch.charAt(0).toUpperCase() + S.a.branch.slice(1)]);
+    if (V.q) on.push(['q', '\u201c' + V.q + '\u201d']);
+    return on;
+  }
+  function appPage(c) {
+    css();
+    var V = c.V, all = V.list || [];
+    if (!S.orgs) loadOrgs().then(c.paint);
+    if (!S.funds) loadFunds().then(c.paint);
+    if (!S.places) loadPlaces(false).then(c.paint);
+    var counts = {}; all.forEach(function (a) { if (!base(V, a)) return; var k = stageOf(a); counts[k] = (counts[k] || 0) + 1; counts.all = (counts.all || 0) + 1; });
+    var tabs = STAGES.map(function (t) { return '<button type="button" role="tab" aria-selected="' + (S.a.stage === t[0]) + '" class="' + (S.a.stage === t[0] ? 'on' : '') + '" data-w309stage="' + t[0] + '">' + E(t[1]) + ' <em>' + (counts[t[0]] || 0) + '</em></button>'; }).join('');
+    var roleN = {}; all.forEach(function (a) { (a.roles || []).forEach(function (r) { roleN[r] = (roleN[r] || 0) + 1; }); });
+    var roles = c.ROLES.filter(function (r) { return roleN[r[0]] || V.role === r[0]; });
+    var srcs = c.SOURCES.filter(function (s) { return all.some(function (a) { return a.source === s[0]; }); });
+    var orgIds = {}; all.forEach(function (a) { if (a.org_id) orgIds[String(a.org_id)] = (orgIds[String(a.org_id)] || 0) + 1; });
+    var orgOpts = Object.keys(orgIds).map(function (k) { return [k, ((S.orgs && S.orgs[k]) || 'Organization ' + k) + ' (' + orgIds[k] + ')']; }).sort(function (x, y) { return x[1].localeCompare(y[1]); });
+    var funds = {}; all.forEach(function (a) { var fd = fundOf(a); if (fd) funds[fd] = (funds[fd] || 0) + 1; });
+    var f = forDefault();
+    var forSel = '<select id="w309for" aria-label="Servings or fundraisers">' + opt('', 'Everything', f) + opt('serv', 'Servings', f) + opt('fund', 'Fundraisers', f)
+      + Object.keys(funds).map(function (k) { return opt('f:' + k, ((S.funds && S.funds[k]) || 'Fundraiser') + ' (' + funds[k] + ')', f); }).join('') + '</select>';
+    var evs = (S.places && S.places.evs) || [];
+    var dateSel = '<select id="w309date" aria-label="Applied for">' + opt('', 'Any date', S.a.date) + opt('none', 'Not on a date yet', S.a.date)
+      + evs.map(function (e) { return opt(String(e.id), evLabel(e), S.a.date); }).join('') + '</select>';
+    var branches = {}; all.forEach(function (a) { if (a.chapter) branches[lower(a.chapter)] = 1; });
+    var h = '<div id="w209v">'
+      + '<p class="w309lead">Stages move by themselves: <b>Reached out</b> when we write to them, <b>Joined</b> when they are placed, <b>Closed</b> after 60 days with no reply. <button type="button" data-w309how="1" aria-expanded="' + (!!S.a.how) + '">' + (S.a.how ? 'Hide' : 'How stages work') + '</button></p>'
+      + (S.a.how ? '<dl class="w309how"><dt>New</dt><dd>They applied and nobody has written to them yet. Reply within two weeks (CABM asks it); the ones waiting longer show in red.</dd>'
+        + '<dt>Reached out</dt><dd>A text or an email went to them from the Hub (the automatic form receipt does not count). Called them instead? Press <b>I reached out</b>.</dd>'
+        + '<dt>Joined</dt><dd>They are placed on a serving or a fundraiser shift (Assign to servings, or Place on a shift).</dd>'
+        + '<dt>Closed</dt><dd>Not a fit, or no longer interested (by hand), or no reply: 60 days after applying, when we wrote at least once and they never answered, the Hub closes it and tags their record \u201cno reply (60 days)\u201d. <b>Reopen</b> brings any of them back to New.</dd></dl>' : '')
+      + '<div class="w209bar"><div class="w209tabs" role="tablist" aria-label="Stages">' + tabs + '</div>' + c.btn('Add an applicant', 'data-w209a="add" data-ctx="volunteers"', 'sm pri') + '</div>'
+      + '<div class="w309f">'
+      + '<input class="q" type="search" id="w209q" placeholder="Search a name, email, phone or message" value="' + E(V.q) + '" aria-label="Search the applicants">'
+      + forSel
+      + '<select id="w209role" aria-label="Role"><option value="">Every role</option>' + c.mineOpt() + roles.map(function (r) { return opt(r[0], r[1] + ' (' + (roleN[r[0]] || 0) + ')', V.role); }).join('') + '</select>'
+      + dateSel
+      + '<select id="w309when" aria-label="When they applied">' + opt('', 'Applied any time', S.a.when) + opt('week', 'This week', S.a.when) + opt('month', 'This month', S.a.when) + opt('late', 'Waiting over 14 days', S.a.when) + '</select>'
+      + '<select id="w209src" aria-label="Where they applied"><option value="">Every source</option>' + srcs.map(function (s) { return opt(s[0], s[1], V.src); }).join('') + '</select>'
+      + (orgOpts.length ? '<select id="w309org" aria-label="Organization">' + opt('', 'Every organization', S.a.org) + orgOpts.map(function (o) { return opt(o[0], o[1], S.a.org); }).join('') + '</select>' : '')
+      + '<select id="w309lang" aria-label="Language">' + opt('', 'Any language', S.a.lang) + opt('en', 'English', S.a.lang) + opt('fr', 'French', S.a.lang) + '</select>'
+      + (Object.keys(branches).length > 1 ? '<select id="w309branch" aria-label="Branch">' + opt('', 'Every branch', S.a.branch) + Object.keys(branches).sort().map(function (b) { return opt(b, b.charAt(0).toUpperCase() + b.slice(1), S.a.branch); }).join('') + '</select>' : '')
+      + '<select id="w309sort" aria-label="Order">' + opt('old', 'Waiting longest first', S.a.sort) + opt('new', 'Newest first', S.a.sort) + '</select>'
+      + '</div>';
+    var on = filtersOn(V);
+    var list = V.list ? appShown(V) : null;
+    if (on.length) h += '<div class="w309on" aria-live="polite">' + (list ? list.length : 0) + ' shown \u00b7 ' + on.map(function (x) { return '<button type="button" data-w309off="' + x[0] + '" aria-label="Remove the filter ' + E(x[1]) + '">' + E(x[1]) + ' \u00d7</button>'; }).join('') + '<button type="button" class="clr" data-w309off="all">Clear all</button></div>';
+    h += (list === null ? '<p class="w197note">Loading the applicants\u2026</p>' : (list.length ? '<ul class="w209list">' + list.map(c.cardHtml).join('') + '</ul>'
+      : '<p class="w197note">' + (S.a.stage === 'new' && !on.length ? 'Nobody waits for an answer.' : 'No one here with these filters.') + '</p>')) + '</div>';
+    return h;
+  }
+  /* a card's buttons: the stage moves by itself; by hand only these */
+  function actions(a, btn) {
+    var id = a.id, open = a.status === 'received' || a.status === 'contacted', h = '';
+    if (a.status === 'received') h += btn('I reached out', 'data-w209st="' + id + '" data-s="contacted" title="A call or a message outside the Hub"', 'sm');
+    if (open) h += btn('Not a fit', 'data-w209st="' + id + '" data-s="not_fit"', 'sm') + btn('No longer interested', 'data-w209st="' + id + '" data-s="withdrawn"', 'sm');
+    else h += btn('Reopen', 'data-w209st="' + id + '" data-s="received"', 'sm link');
+    return h;
+  }
+  /* the line under the applied date: how long they have waited, in red after two weeks */
+  function waitHtml(a) {
+    if (a.status !== 'received') return '';
+    var d = daysAgo(a.applied_at); return d > 14 ? ' \u00b7 <span class="w309age">waiting ' + d + ' days</span>' : '';
+  }
+  function paintApps() { try { if (window.w209 && window.w209.paint) window.w209.paint(); } catch (e) { /* fine */ } }
+
+  /* =====================================================================
+     Volunteers
+     ===================================================================== */
+  var VIEWS = [['', 'Everyone'], ['active', 'Active (90 days)'], ['new', 'New this month'], ['never', 'Never came']];   /* Needs a check is wave307's quick filter */
+  function people() { try { return (typeof WA_VOL_PEOPLE !== 'undefined' && WA_VOL_PEOPLE) || []; } catch (e) { return []; } }
+  function factOf(p) { return (S.facts && S.facts[String(p.id)]) || null; }
+  function inView(p, v) {
+    var f = factOf(p);
+    if (v === 'review') return !!p.needs_review;
+    if (v === 'new') return daysAgo(p.created_at || (f && f.created_at)) <= 31;
+    if (!f) return v === '';
+    if (v === 'active') return !!f.last_served && daysAgo(f.last_served) <= 90 || (f.upcoming || 0) > 0;
+    if (v === 'never') return !(f.served > 0) && !(f.upcoming > 0);
+    return true;
+  }
+  function keep(p) {
+    var v = S.v, f = factOf(p);
+    if (!inView(p, v.view)) return false;
+    if (v.last && f) {
+      var d = f.last_served ? daysAgo(f.last_served) : null;
+      if (v.last === 'never' && d !== null) return false;
+      if (v.last === '30' && !(d !== null && d <= 30)) return false;
+      if (v.last === '90' && !(d !== null && d <= 90)) return false;
+      if (v.last === '180' && !(d !== null && d > 180)) return false;
+    }
+    if (v.org && (!f || (f.org || '') !== v.org)) return false;
+    if (v.lang && (!f || (v.lang === 'none' ? f.language : f.language !== v.lang))) return false;
+    return true;
+  }
+  function roleOptions() {
+    var counts = {}, order = ['team_leader', 'cook', 'driver', 'server', 'dishwasher', 'photographer', 'videographer', 'community_debrief'];
+    var chips = document.querySelectorAll('#volunteering .w239bar .filters [data-vlrole]');
+    var out = [];
+    chips.forEach(function (c) { var k = c.getAttribute('data-vlrole'); out.push([k, c.textContent.trim(), c.classList.contains('on')]); });
+    return out.length ? out : order.map(function (k) { return [k, k, false]; }).concat(counts && []);
+  }
+  function decorateVol() {
+    if (view() !== 'people') return;
+    var sec = document.getElementById('volunteering'); if (!sec) return;
+    var tbl = sec.querySelector('.vl-tblwrap table.wa-tbl'); if (!tbl) return;
+    css();
+    tbl.classList.add('w309t');
+    if (!S.facts && !S.factsBusy && !S.factsErr) loadFacts(false).then(decorateVol);
+    /* the bar: views, role, filters */
+    var ps = people(), vc = {};
+    VIEWS.forEach(function (v) { vc[v[0]] = ps.filter(function (p) { return inView(p, v[0]); }).length; });
+    var roles = roleOptions();
+    var orgs = {}, langs = {};
+    ps.forEach(function (p) { var f = factOf(p); if (f && f.org) orgs[f.org] = (orgs[f.org] || 0) + 1; if (f && f.language) langs[f.language] = 1; });
+    var nOn = (S.v.last ? 1 : 0) + (S.v.org ? 1 : 0) + (S.v.lang ? 1 : 0);
+    var bar = '<div class="vw" role="group" aria-label="Views">' + VIEWS.filter(function (v) { return (v[0] !== 'active' && v[0] !== 'never') || S.facts; }).map(function (v) {
+      return '<span class="fchip' + (S.v.view === v[0] ? ' on' : '') + '" role="button" tabindex="0" aria-pressed="' + (S.v.view === v[0]) + '" data-w309view="' + v[0] + '">' + E(v[1]) + ' (' + vc[v[0]] + ')</span>';
+    }).join('') + '</div>'
+      + '<select id="w309role" aria-label="Role">' + roles.map(function (r) { return '<option value="' + E(r[0]) + '"' + (r[2] ? ' selected' : '') + '>' + E(r[0] ? r[1] : 'Every role') + '</option>'; }).join('') + '</select>'
+      + (S.facts ? '<button type="button" class="fb' + (nOn ? ' on' : '') + '" data-w309filters="1" aria-expanded="' + S.v.open + '" aria-controls="w309panel">Filters' + (nOn ? ' (' + nOn + ')' : '') + '</button>' : '');
+    var wrap = sec.querySelector('.w309v');
+    if (!wrap) {
+      var anchor = sec.querySelector('.w239bar'); if (!anchor) return;
+      wrap = document.createElement('div'); wrap.className = 'w309v'; anchor.insertAdjacentElement('beforebegin', wrap);
+    }
+    if (wrap.__h !== bar) { wrap.innerHTML = bar; wrap.__h = bar; }
+    var panel = sec.querySelector('#w309panel');
+    var ph = !S.v.open || !S.facts ? '' : '<label>Last served<select id="w309last">' + opt('', 'Any time', S.v.last) + opt('30', 'In the last 30 days', S.v.last) + opt('90', 'In the last 90 days', S.v.last) + opt('180', 'Over 6 months ago', S.v.last) + opt('never', 'Never', S.v.last) + '</select></label>'
+      + '<label>Organization<select id="w309vorg">' + opt('', 'Any', S.v.org) + Object.keys(orgs).sort().map(function (o) { return opt(o, o + ' (' + orgs[o] + ')', S.v.org); }).join('') + '</select></label>'
+      + '<label>Language<select id="w309vlang">' + opt('', 'Any', S.v.lang) + opt('en', 'English', S.v.lang) + opt('fr', 'French', S.v.lang) + opt('none', 'Not known', S.v.lang) + '</select></label>';
+    if (ph && !panel) { panel = document.createElement('div'); panel.id = 'w309panel'; panel.className = 'w309p'; wrap.insertAdjacentElement('afterend', panel); }
+    if (panel) { if (!ph) panel.remove(); else if (panel.__h !== ph) { panel.innerHTML = ph; panel.__h = ph; } }
+    /* the rows */
+    var byId = {}; ps.forEach(function (p) { byId[String(p.id)] = p; });
+    var shownN = 0;
+    sec.querySelectorAll('tr[data-p26]').forEach(function (tr) {
+      var p = byId[tr.getAttribute('data-p26')];
+      var hide = p ? !keep(p) : false;
+      tr.classList.toggle('w309hide', hide);
+      if (!hide && tr.style.display !== 'none' && !tr.classList.contains('w257hide')) shownN++;
+      if (tr.getAttribute('data-w309') === '1' || !p) return;
+      tr.setAttribute('data-w309', '1');
+      var cells = tr.cells;
+      var b = cells[0] && cells[0].querySelector('b');
+      if (b && (!p.full_name || /^\(no name\)$/i.test(p.full_name.trim()))) {
+        var em = (p.emails || [])[0] || '';
+        b.innerHTML = '<span class="w309nm">' + E(em ? em.split('@')[0] : 'No name') + '</span><span class="w309miss">Name missing</span>';
+      }
+      if (cells[2] && cells[2].textContent && !/\(/.test(cells[2].textContent)) cells[2].textContent = (p.phones || []).map(phone).join(', ');
+      if (cells[3] && cells[3].textContent) cells[3].title = cells[3].textContent;
+    });
+    var n = sec.querySelector('.w309n');
+    var anyOn = S.v.view || nOn;
+    var nh = anyOn ? shownN + ' of ' + ps.length + ' shown <button type="button" data-w309vclear="1">Clear</button>' : '';
+    if (!n) { n = document.createElement('p'); n.className = 'w309n'; n.setAttribute('aria-live', 'polite'); var tw = sec.querySelector('.vl-tblwrap'); if (tw) tw.insertAdjacentElement('beforebegin', n); }
+    if (n.__h !== nh) { n.innerHTML = nh; n.__h = nh; }
+  }
+
+  /* =====================================================================
+     Fundraisers (#volunteering/fundraisers)
+     ===================================================================== */
+  function fundFrom() { var m = String(location.hash || '').match(/^#volunteering\/fundraisers\/(\d+)/); return m ? Number(m[1]) : null; }
+  async function fundLoad(id) {
+    S.f.busy = true; S.f.err = '';
+    try {
+      var r = await db.rpc('wa309_fund_get', { p_id: id || null }); if (r && r.error) throw r.error;
+      if (id) { S.f.d = r.data; S.f.id = id; } else S.f.list = (r.data && r.data.events) || [];
+    } catch (e) { S.f.err = 'Could not load: ' + msgOf(e); }
+    S.f.busy = false; fundPaint();
+  }
+  function fundPaint() {
+    if (view() !== 'fundraisers' && !/^#volunteering\/fundraisers/.test(location.hash || '')) return;
+    try { if (typeof waVolPaint === 'function') waVolPaint(fundHtml()); } catch (e) { /* fine */ }
+    mast();
+  }
+  function mast() {
+    var sec = document.getElementById('volunteering'); if (!sec) return;
+    var m = sec.querySelector('.w118mast'); if (!m) return;
+    var h1 = m.querySelector('h1'), p = m.querySelector(':scope > p');
+    if (h1 && h1.textContent !== 'Fundraisers') h1.textContent = 'Fundraisers';
+    var sub = 'Volunteers for fundraising events: roles, forms, shifts and who applied';
+    if (p && p.textContent !== sub) p.textContent = sub;
+  }
+  function when(ev) {
+    if (!ev) return '';
+    if (ev.start_date) return dayTxt(ev.start_date, true) + (ev.end_date && ev.end_date !== ev.start_date ? ' to ' + dayTxt(ev.end_date, true) : '');
+    return ev.timing || 'Dates to be confirmed';
+  }
+  function fundListHtml() {
+    var L = S.f.list;
+    if (L === null) return '<p class="m">Loading the fundraisers\u2026</p>';
+    var on = L.filter(function (e) { return e.volunteer_on; }), off = L.filter(function (e) { return !e.volunteer_on && e.status !== 'done'; });
+    var h = '<p class="lead">Each fundraiser here takes volunteers: its roles, the forms people sign up with, its shifts once the dates are set, and who applied. Applicants from its forms also show in New applicants (For: Fundraisers).</p>';
+    h += on.length ? '<div class="grid">' + on.map(function (e) {
+      return '<button type="button" class="ev" data-w309open="' + e.id + '"><b>' + E(e.title) + '</b><small>' + E(e.sd ? dayTxt(e.sd, true) : (e.timing || 'Dates to be confirmed')) + (e.lead ? ' \u00b7 ' + E(e.lead) : '') + '</small>'
+        + '<small>' + e.roles + ' role' + (e.roles === 1 ? '' : 's') + ' \u00b7 ' + e.forms + ' form' + (e.forms === 1 ? '' : 's') + ' \u00b7 ' + e.shifts + ' shift' + (e.shifts === 1 ? '' : 's') + ' \u00b7 ' + e.applied + ' applied'
+        + (e.waiting ? ' \u00b7 <span class="n">' + e.waiting + ' waiting</span>' : '') + '</small></button>';
+    }).join('') + '</div>' : '<p class="m">No fundraiser takes volunteers yet.</p>';
+    h += '<h3>Open a fundraiser for volunteers</h3><div class="box"><div class="row">'
+      + '<label class="fld">A Fundraising event<select id="w309pick">' + opt('', 'Pick one\u2026', '') + off.map(function (e) { return opt(String(e.id), e.title + (e.sd ? ' (' + dayTxt(e.sd, true) + ')' : ''), ''); }).join('') + '</select></label>'
+      + '<span class="m">or</span><label class="fld">A new event<input id="w309newt" maxlength="120" placeholder="Its name, e.g. Golf Tournament 2027"></label>'
+      + btn(S.f.saving ? 'Opening\u2026' : 'Open it', 'data-w309fopen="1"' + (S.f.saving ? ' disabled' : ''), 'sm pri') + '</div>'
+      + '<p class="m">A new event starts with its dates to be confirmed; it shows in the Fundraising app\u2019s Events too.</p></div>';
+    return h;
+  }
+  function roleHtml(r) {
+    var ed = S.f.roleEdit && String(S.f.roleEdit.id) === String(r.id);
+    if (ed) return '<li>' + roleForm(r) + '</li>';
+    return '<li><div class="row"><b>' + E(r.name) + '</b>' + (r.spots ? '<span class="chip">' + r.spots + ' spots</span>' : '') + (r.retired_at ? '<span class="chip off">Retired</span>' : '')
+      + '<span style="flex:1"></span>' + btn('Edit', 'data-w309redit="' + r.id + '"', 'sm link') + btn(r.retired_at ? 'Bring back' : 'Retire', 'data-w309rret="' + r.id + '" data-on="' + (r.retired_at ? '0' : '1') + '"', 'sm link') + '</div>'
+      + (r.description ? '<p class="m" style="margin:2px 0 0">' + E(r.description) + '</p>' : '')
+      + ((r.desc_url || (r.assets || []).length) ? '<div class="row" style="margin-top:4px">' + (r.desc_url ? '<a href="' + E(r.desc_url) + '" target="_blank" rel="noopener">Role description</a>' : '')
+        + (r.assets || []).map(function (a) { return '<a href="' + E(a.url) + '" target="_blank" rel="noopener">' + E(a.label) + '</a>'; }).join('') + '</div>' : '') + '</li>';
+  }
+  function roleForm(r) {
+    r = r || {}; var as = (r.assets || []).slice(); while (as.length < 3) as.push({ label: '', url: '' });
+    return '<div class="w309rf" data-w309rf="' + E(r.id || 'new') + '"><div class="row">'
+      + '<label class="fld">Role name<input data-k="name" maxlength="80" value="' + E(r.name || '') + '" placeholder="e.g. Gift wrapping"></label>'
+      + '<label class="fld" style="flex:0 1 110px">Spots<input data-k="spots" type="number" min="0" max="500" inputmode="numeric" value="' + E(r.spots == null ? '' : r.spots) + '"></label></div>'
+      + '<label class="fld">What it involves<textarea data-k="description" maxlength="400" placeholder="One or two lines volunteers will read">' + E(r.description || '') + '</textarea></label>'
+      + '<label class="fld">Role description (a link)<input data-k="desc_url" type="url" inputmode="url" value="' + E(r.desc_url || '') + '" placeholder="https://docs.google.com/..."></label>'
+      + '<p class="m" style="margin:8px 0 4px">Other things the role needs (a guide, a checklist, a map)</p>'
+      + as.map(function (a, i) { return '<div class="row" data-asset="' + i + '"><input data-k="label" maxlength="60" value="' + E(a.label) + '" placeholder="Label" style="flex:0 1 160px"><input data-k="url" type="url" inputmode="url" value="' + E(a.url) + '" placeholder="https://..." style="flex:1 1 220px"></div>'; }).join('')
+      + btn('Add another link', 'data-w309rmore="1"', 'sm link')
+      + '<div class="row" style="margin-top:8px">' + btn(S.f.saving ? 'Saving\u2026' : 'Save the role', 'data-w309rsave="1"' + (S.f.saving ? ' disabled' : ''), 'sm pri') + btn('Cancel', 'data-w309rcancel="1"', 'sm link')
+      + (S.f.err ? '<span class="err">' + E(S.f.err) + '</span>' : '') + '</div></div>';
+  }
+  function shiftForm(s, roles) {
+    s = s || {}; var sc = s.spot_counts || {};
+    return '<div class="w309sf" data-w309sf="' + E(s.id || 'new') + '"><div class="row">'
+      + '<label class="fld">Date<input data-k="event_date" type="date" value="' + E(s.event_date || '') + '"></label>'
+      + '<label class="fld">Starts<input data-k="start_time" type="time" value="' + E(String(s.start_time || '').slice(0, 5)) + '"></label>'
+      + '<label class="fld">Name<input data-k="title" maxlength="120" value="' + E(s.title || '') + '" placeholder="e.g. Wrapping, day 1"></label>'
+      + '<label class="fld">Place<input data-k="location" maxlength="160" value="' + E(s.location || '') + '" placeholder="Address or venue"></label></div>'
+      + '<p class="m" style="margin:8px 0 4px">People needed per role</p><div class="row">'
+      + roles.map(function (r) { return '<label class="fld" style="flex:0 1 150px">' + E(r.name) + '<input data-spot="' + E(r.key) + '" type="number" min="0" max="500" inputmode="numeric" value="' + E(sc[r.key] == null ? '' : sc[r.key]) + '"></label>'; }).join('') + '</div>'
+      + '<label class="fld">Notes for the team<textarea data-k="notes" maxlength="600">' + E(s.notes || '') + '</textarea></label>'
+      + '<div class="row" style="margin-top:8px">' + btn(S.f.saving ? 'Saving\u2026' : 'Save the shift', 'data-w309ssave="1"' + (S.f.saving ? ' disabled' : ''), 'sm pri') + btn('Cancel', 'data-w309scancel="1"', 'sm link')
+      + (S.f.err ? '<span class="err">' + E(S.f.err) + '</span>' : '') + '</div></div>';
+  }
+  function fundDetailHtml() {
+    var d = S.f.d; if (!d || !d.event) return S.f.busy ? '<p class="m">Loading\u2026</p>' : '<p class="err">' + E(S.f.err || 'This fundraiser could not be found.') + '</p>';
+    var ev = d.event, roles = d.roles || [], live = roles.filter(function (r) { return !r.retired_at; });
+    var rname = {}; roles.forEach(function (r) { rname[r.key] = r.name; });
+    var h = '<p><a href="#volunteering/fundraisers">\u2190 All fundraisers</a></p>'
+      + '<div class="box"><div class="row"><b style="font-size:18px;color:' + GREEN + '">' + E(ev.title) + '</b><span class="chip gold">' + E(when(ev)) + '</span>' + (ev.lead ? '<span class="m">Lead: ' + E(ev.lead) + '</span>' : '') + '</div>'
+      + '<p class="m" style="margin:6px 0 0"><a href="#fund">The Fundraising app</a> keeps its money, gifts and plan.</p></div>';
+    /* roles */
+    h += '<h3>Roles</h3><div class="box">' + (roles.length ? '<ul>' + roles.map(roleHtml).join('') + '</ul>' : '<p class="m">No roles yet. Add the jobs volunteers can do at this event; they become the choices on its volunteer form.</p>')
+      + (S.f.roleEdit && S.f.roleEdit.id === 'new' ? roleForm(null) : '<div class="row" style="margin-top:6px">' + btn('Add a role', 'data-w309radd="1"', 'sm pri') + '</div>') + '</div>';
+    /* forms */
+    var forms = d.forms || [];
+    h += '<h3>Forms</h3><div class="box">' + (forms.length ? '<ul>' + forms.map(function (f) {
+      return '<li><div class="row"><b>' + E(f.title) + '</b><span class="chip' + (f.status === 'published' ? '' : ' off') + '">' + E(f.status === 'published' ? 'Live' : f.status === 'draft' ? 'Draft' : f.status) + '</span><span class="m">' + E(String(f.lang || '').toUpperCase()) + ' \u00b7 ' + E(f.purpose || f.kind || '') + ' \u00b7 ' + f.n + ' answer' + (f.n === 1 ? '' : 's') + '</span>'
+        + '<span style="flex:1"></span><a href="#crm/forms">Open in the CRM</a>' + btn('Unlink', 'data-w309funlink="' + f.id + '"', 'sm link') + '</div></li>';
+    }).join('') + '</ul>' : '<p class="m">No form yet. Applicants come in through the event\u2019s forms, like the Gift Basket Drive\u2019s.</p>')
+      + '<div class="row" style="margin-top:8px">' + btn('Make a volunteer form (English)', 'data-w309fnew="en"' + (live.length ? '' : ' disabled title="Add the roles first"'), 'sm pri') + btn('In French', 'data-w309fnew="fr"' + (live.length ? '' : ' disabled'), 'sm')
+      + ((d.other_forms || []).length ? '<label class="fld" style="flex:0 1 280px">Or link a form<select id="w309flink">' + opt('', 'Pick a form\u2026', '') + d.other_forms.map(function (f) { return opt(String(f.id), f.title + ' (' + String(f.lang || '').toUpperCase() + ', ' + f.status + ')', ''); }).join('') + '</select></label>' : '') + '</div>'
+      + '<p class="m">A new form starts as a draft, modelled on the Gift Basket Drive\u2019s, with this event\u2019s roles as its choices. Check it and publish it in the CRM, Forms; the website or a link then brings sign-ups here.</p></div>';
+    /* shifts */
+    var shifts = d.shifts || [];
+    h += '<h3>Shifts</h3><div class="box">' + (shifts.length ? '<ul>' + shifts.map(function (s) {
+      if (S.f.shiftEdit && String(S.f.shiftEdit) === String(s.id)) return '<li>' + shiftForm(s, live) + '</li>';
+      var sc = s.spot_counts || {}, by = {}; (s.roster || []).forEach(function (x) { if (!/cancel|unavail/i.test(x.status || '')) by[x.role] = (by[x.role] || 0) + 1; });
+      var roleKeys = Object.keys(sc).concat(Object.keys(by)).filter(function (k, i, a) { return a.indexOf(k) === i; });
+      return '<li><div class="row"><b>' + E(dayTxt(s.event_date, true)) + (s.start_time ? ', ' + E(String(s.start_time).slice(0, 5)) : '') + '</b><span>' + E(s.title || '') + '</span>' + (s.location ? '<span class="m">' + E(s.location) + '</span>' : '')
+        + '<span style="flex:1"></span><a href="#volunteering/e/' + s.id + '">Open</a>' + btn('Edit', 'data-w309sedit="' + s.id + '"', 'sm link') + '</div>'
+        + '<div class="row" style="margin-top:4px">' + roleKeys.map(function (k) { var need = Number(sc[k] || 0), have = by[k] || 0; return '<span class="chip' + (need && have < need ? ' gold' : '') + '">' + E(rname[k] || k) + ' ' + have + (need ? '/' + need : '') + '</span>'; }).join('') + '</div>'
+        + ((s.roster || []).length ? '<p class="m" style="margin:4px 0 0">' + s.roster.map(function (x) { return E(x.name) + ' (' + E(rname[x.role] || x.role) + ')'; }).join(', ') + '</p>' : '') + '</li>';
+    }).join('') + '</ul>' : '<p class="m">' + (ev.start_date ? 'No shifts yet.' : 'Dates to be confirmed. Add the shifts once they are set; until then applicants wait below.') + '</p>')
+      + (S.f.shiftEdit === 'new' ? shiftForm(null, live) : '<div class="row" style="margin-top:6px">' + btn('Add a shift', 'data-w309sadd="1"' + (live.length ? '' : ' disabled title="Add the roles first"'), 'sm pri') + '</div>') + '</div>';
+    /* applicants */
+    var apps = d.applicants || [];
+    var open = apps.filter(function (a) { return a.status === 'received' || a.status === 'contacted'; });
+    h += '<h3>Who applied <span class="m" style="font-family:inherit;text-transform:none">' + apps.length + ' \u00b7 ' + open.length + ' waiting</span></h3><div class="box">' + (apps.length ? '<ul>' + apps.map(function (a) {
+      var tasks = Array.isArray(a.tasks) ? a.tasks : (a.tasks ? [a.tasks] : []);
+      var stage = a.status === 'received' ? 'New' : a.status === 'contacted' ? 'Reached out' : a.status === 'welcomed' ? 'Joined' : 'Closed';
+      var pl = S.f.place[a.id] || {};
+      var canPlace = a.person_id && shifts.length && live.length && (a.status === 'received' || a.status === 'contacted');
+      var guess = pl.role || (tasks.filter(function (t) { return rname[t]; })[0]) || (live[0] && live[0].key) || '';
+      return '<li><div class="row"><b>' + E(a.name || a.email) + '</b><span class="chip' + (stage === 'Closed' ? ' off' : stage === 'New' ? ' gold' : '') + '">' + stage + '</span>'
+        + '<span class="m">Applied ' + E(dayTxt(a.applied_at, true)) + (a.language ? ' \u00b7 ' + (a.language === 'fr' ? 'French' : 'English') : '') + '</span>'
+        + (a.contact_id ? '<a href="#crm/c/' + E(a.contact_id) + '">In the CRM</a>' : '') + '</div>'
+        + (tasks.length ? '<div class="row" style="margin-top:3px">' + tasks.map(function (t) { return '<span class="chip">' + E(rname[t] || t) + '</span>'; }).join('') + '</div>' : (a.role_text ? '<p class="m" style="margin:2px 0 0">' + E(a.role_text) + '</p>' : ''))
+        + '<p class="m" style="margin:2px 0 0">' + E([a.email, phone(a.phone)].filter(Boolean).join(' \u00b7 ')) + '</p>'
+        + (canPlace ? '<div class="row" style="margin-top:6px"><select data-w309pshift="' + a.id + '" aria-label="Shift for ' + E(a.name) + '">' + shifts.map(function (s) { return opt(String(s.id), dayTxt(s.event_date) + ' \u00b7 ' + (s.title || ''), pl.shift || shifts[0].id); }).join('') + '</select>'
+          + '<select data-w309prole="' + a.id + '" aria-label="Role for ' + E(a.name) + '">' + live.map(function (r) { return opt(r.key, r.name, guess); }).join('') + '</select>'
+          + btn(pl.busy ? 'Placing\u2026' : 'Place on the shift', 'data-w309place="' + a.id + '"' + (pl.busy ? ' disabled' : ''), 'sm pri') + '<span class="m">Nobody is messaged.</span></div>' : '') + '</li>';
+    }).join('') + '</ul>' : '<p class="m">Nobody has applied through this event\u2019s forms yet.</p>') + '</div>';
+    return h;
+  }
+  function fundHtml() {
+    css();
+    var id = fundFrom();
+    var body = S.f.err && !S.f.d && !S.f.list ? '<p class="err">' + E(S.f.err) + '</p>' : id ? fundDetailHtml() : fundListHtml();
+    return '<div class="w309fz" id="w309fz">' + body + '</div>';
+  }
+  function fundRoute() {
+    var id = fundFrom();
+    if (id) { if (S.f.id !== id || !S.f.d) { S.f.d = null; S.f.roleEdit = null; S.f.shiftEdit = null; fundLoad(id); } }
+    else if (S.f.list === null || S.f.listStale) { S.f.listStale = false; fundLoad(null); }
+    fundPaint();
+    try { if (window.WA_APP && typeof WA_APP.renderRail === 'function') WA_APP.renderRail(); } catch (e) { /* fine */ }
+  }
+  function readRole(el) {
+    var p = {}; el.querySelectorAll('[data-k]').forEach(function (i) { if (!i.closest('[data-asset]')) p[i.getAttribute('data-k')] = i.value; });
+    p.assets = Array.prototype.map.call(el.querySelectorAll('[data-asset]'), function (r) { return { label: (r.querySelector('[data-k="label"]') || {}).value || '', url: (r.querySelector('[data-k="url"]') || {}).value || '' }; }).filter(function (a) { return a.url.trim(); });
+    return p;
+  }
+  async function call(fn, args, okMsg) {
+    S.f.saving = true; S.f.err = ''; fundPaint();
+    try { var r = await db.rpc(fn, args); if (r && r.error) throw r.error; S.f.saving = false; if (okMsg) say(okMsg); return (r && r.data) || {}; }
+    catch (e) { S.f.saving = false; S.f.err = msgOf(e) || 'Could not save'; fundPaint(); return null; }
+  }
+
+  /* ---------- wiring: the view, the rail, painting ---------- */
+  function arm() {
+    var ok = true;
+    if (typeof waVolRender === 'function' && !waVolRender.__w309) {
+      var vr = waVolRender;
+      waVolRender = async function () {
+        if (view() === 'fundraisers' || /^fundraisers\//.test(String(view()))) {
+          if (!staff()) { WA_VOL_VIEW = 'calendar'; try { history.replaceState(null, '', '#volunteering'); } catch (e) { /* fine */ } return await vr.apply(this, arguments); }
+          WA_VOL_VIEW = 'fundraisers'; fundRoute(); setTimeout(mast, 150); return;
+        }
+        return await vr.apply(this, arguments);
+      };
+      waVolRender.__w309 = true;
+    } else if (typeof waVolRender !== 'function') ok = false;
+    if (typeof waVolPaint === 'function' && !waVolPaint.__w309) {
+      var vp = waVolPaint;
+      waVolPaint = function (inner) { var r = vp.apply(this, arguments); try { if (view() === 'people') decorateVol(); } catch (e) { /* fine */ } return r; };
+      waVolPaint.__w309 = true;
+    } else if (typeof waVolPaint !== 'function') ok = false;
+    var A = window.WA_APP && window.WA_APP.apps;
+    if (A && A.volunteer && typeof A.volunteer.groups === 'function') {
+      if (!A.volunteer.__w309) {
+        var g0 = A.volunteer.groups;
+        A.volunteer.groups = function () {
+          var gs = g0.apply(this, arguments);
+          if (!staff()) return gs;
+          try {
+            var it = { h: '#volunteering/fundraisers', l: 'Fundraisers', ic: 'gift', page: 'volunteering' };
+            var all = [].concat.apply([], gs.map(function (g) { return g.items || []; }));
+            if (!all.some(function (x) { return x.h === it.h; })) {
+              var sv = gs.filter(function (g) { return /serving/i.test(g.label || ''); })[0];
+              if (sv) sv.items.push(it); else gs.splice(1, 0, { label: 'Fundraisers', items: [it] });
+            }
+          } catch (e) { /* fine */ }
+          return gs;
+        };
+        A.volunteer.__w309 = true;
+      }
+    } else ok = false;
+    return ok;
+  }
+  if (!arm()) { setTimeout(arm, 800); setTimeout(arm, 2500); setTimeout(arm, 6000); }
+  window.addEventListener('hashchange', function () { if (/^#volunteering\/fundraisers/.test(location.hash || '')) { try { WA_VOL_VIEW = 'fundraisers'; } catch (e) { /* fine */ } fundRoute(); } });
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-w309stage],[data-w309how],[data-w309off],[data-w309view],[data-w309filters],[data-w309vclear],[data-w309open],[data-w309fopen],[data-w309radd],[data-w309redit],[data-w309rret],[data-w309rsave],[data-w309rcancel],[data-w309rmore],[data-w309fnew],[data-w309funlink],[data-w309sadd],[data-w309sedit],[data-w309ssave],[data-w309scancel],[data-w309place]') : null;
+    if (!t) return;
+    var V = window.w209 && window.w209.state ? window.w209.state() : {};
+    if (t.hasAttribute('data-w309stage')) { S.a.stage = t.getAttribute('data-w309stage'); paintApps(); return; }
+    if (t.hasAttribute('data-w309how')) { S.a.how = !S.a.how; paintApps(); return; }
+    if (t.hasAttribute('data-w309off')) {
+      var k = t.getAttribute('data-w309off');
+      if (k === 'all' || k === 'for') S.a.forv = '';
+      if (k === 'all' || k === 'role') V.role = '';
+      if (k === 'all' || k === 'src') V.src = '';
+      if (k === 'all' || k === 'q') V.q = '';
+      ['date', 'when', 'org', 'lang', 'branch'].forEach(function (x) { if (k === 'all' || k === x) S.a[x] = ''; });
+      paintApps(); return;
+    }
+    if (t.hasAttribute('data-w309view')) { var v = t.getAttribute('data-w309view'); S.v.view = S.v.view === v && v ? '' : v; decorateVol(); return; }
+    if (t.hasAttribute('data-w309filters')) { S.v.open = !S.v.open; decorateVol(); return; }
+    if (t.hasAttribute('data-w309vclear')) { S.v.view = ''; S.v.last = ''; S.v.org = ''; S.v.lang = ''; decorateVol(); return; }
+    /* fundraisers */
+    var d = S.f.d, ev = d && d.event;
+    if (t.hasAttribute('data-w309open')) { location.hash = '#volunteering/fundraisers/' + t.getAttribute('data-w309open'); return; }
+    if (t.hasAttribute('data-w309fopen')) {
+      var pick = (document.getElementById('w309pick') || {}).value, nt = ((document.getElementById('w309newt') || {}).value || '').trim();
+      if (!pick && nt.length < 3) { S.f.err = 'Pick an event or give the new one a name.'; fundPaint(); return; }
+      call('wa309_fund_open', { p_id: pick ? Number(pick) : null, p_title: pick ? null : nt }, 'Open for volunteers').then(function (r) { if (r && r.id) { S.f.list = null; S.funds = null; location.hash = '#volunteering/fundraisers/' + r.id; } });
+      return;
+    }
+    if (t.hasAttribute('data-w309radd')) { S.f.roleEdit = { id: 'new' }; S.f.err = ''; fundPaint(); return; }
+    if (t.hasAttribute('data-w309redit')) { var rr = (d.roles || []).filter(function (x) { return String(x.id) === t.getAttribute('data-w309redit'); })[0]; S.f.roleEdit = rr || null; S.f.err = ''; fundPaint(); return; }
+    if (t.hasAttribute('data-w309rcancel')) { S.f.roleEdit = null; S.f.err = ''; fundPaint(); return; }
+    if (t.hasAttribute('data-w309rmore')) { var fm = t.closest('[data-w309rf]'); var n = fm.querySelectorAll('[data-asset]').length; if (n >= 12) return; t.insertAdjacentHTML('beforebegin', '<div class="row" data-asset="' + n + '"><input data-k="label" maxlength="60" placeholder="Label" style="flex:0 1 160px"><input data-k="url" type="url" inputmode="url" placeholder="https://..." style="flex:1 1 220px"></div>'); return; }
+    if (t.hasAttribute('data-w309rsave')) {
+      var el = t.closest('[data-w309rf]'), p = readRole(el), rid = el.getAttribute('data-w309rf');
+      p.fund_event_id = ev.id; if (rid !== 'new') p.id = Number(rid);
+      call('wa309_role_save', { p: p }, 'Role saved').then(function (r) { if (r) { S.f.roleEdit = null; fundLoad(ev.id); } });
+      return;
+    }
+    if (t.hasAttribute('data-w309rret')) { call('wa309_role_retire', { p_id: Number(t.getAttribute('data-w309rret')), p_retire: t.getAttribute('data-on') === '1' }, t.getAttribute('data-on') === '1' ? 'Role retired' : 'Role back').then(function (r) { if (r) fundLoad(ev.id); }); return; }
+    if (t.hasAttribute('data-w309fnew')) {
+      call('wa309_form_create', { p_event: ev.id, p_lang: t.getAttribute('data-w309fnew') }, 'Draft form made: check it and publish it in the CRM, Forms').then(function (r) { if (r) fundLoad(ev.id); });
+      return;
+    }
+    if (t.hasAttribute('data-w309funlink')) {
+      if (!window.confirm('Unlink this form? Its new sign-ups will no longer file under this event. Nothing is deleted.')) return;
+      call('wa309_form_link', { p_form: Number(t.getAttribute('data-w309funlink')), p_event: null }, 'Form unlinked').then(function (r) { if (r) fundLoad(ev.id); });
+      return;
+    }
+    if (t.hasAttribute('data-w309sadd')) { S.f.shiftEdit = 'new'; S.f.err = ''; fundPaint(); return; }
+    if (t.hasAttribute('data-w309sedit')) { S.f.shiftEdit = t.getAttribute('data-w309sedit'); S.f.err = ''; fundPaint(); return; }
+    if (t.hasAttribute('data-w309scancel')) { S.f.shiftEdit = null; S.f.err = ''; fundPaint(); return; }
+    if (t.hasAttribute('data-w309ssave')) {
+      var sf = t.closest('[data-w309sf]'), sp = { fund_event_id: ev.id, spot_counts: {} }, sid = sf.getAttribute('data-w309sf');
+      sf.querySelectorAll('[data-k]').forEach(function (i) { sp[i.getAttribute('data-k')] = i.value; });
+      sf.querySelectorAll('[data-spot]').forEach(function (i) { if (i.value !== '') sp.spot_counts[i.getAttribute('data-spot')] = Number(i.value); });
+      if (sid !== 'new') sp.id = Number(sid);
+      call('wa309_shift_save', { p: sp }, 'Shift saved').then(function (r) { if (r) { S.f.shiftEdit = null; fundLoad(ev.id); } });
+      return;
+    }
+    if (t.hasAttribute('data-w309place')) {
+      var aid = t.getAttribute('data-w309place'), a = (d.applicants || []).filter(function (x) { return String(x.id) === aid; })[0]; if (!a) return;
+      var sh = (document.querySelector('[data-w309pshift="' + aid + '"]') || {}).value, ro = (document.querySelector('[data-w309prole="' + aid + '"]') || {}).value;
+      S.f.place[aid] = { shift: sh, role: ro, busy: true }; fundPaint();
+      call('wa309_shift_place', { p_shift: Number(sh), p_person: Number(a.person_id), p_role: ro, p_app: Number(aid) }, (a.name || 'They') + ' placed: nobody was messaged').then(function (r) { S.f.place[aid] = { shift: sh, role: ro }; if (r) { try { window.w209 && window.w209.load && window.w209.load(true); } catch (e2) { /* fine */ } fundLoad(ev.id); } else fundPaint(); });
+      return;
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-w309view')) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.id) return;
+    var map = { w309for: 'forv', w309date: 'date', w309when: 'when', w309org: 'org', w309lang: 'lang', w309branch: 'branch', w309sort: 'sort' };
+    if (map[t.id]) { S.a[map[t.id]] = t.value; paintApps(); return; }
+    var vmap = { w309last: 'last', w309vorg: 'org', w309vlang: 'lang' };
+    if (vmap[t.id]) { S.v[vmap[t.id]] = t.value; decorateVol(); return; }
+    if (t.id === 'w309role') {   /* the existing role chips do the filtering */
+      var chip = document.querySelector('#volunteering .w239bar .filters [data-vlrole="' + (window.CSS && CSS.escape ? CSS.escape(t.value) : t.value) + '"]');
+      if (chip) chip.click();
+      return;
+    }
+    if (t.id === 'w309flink' && t.value && S.f.d) {
+      var ev = S.f.d.event;
+      call('wa309_form_link', { p_form: Number(t.value), p_event: ev.id }, 'Form linked: its sign-ups now file under this event').then(function (r) { if (r) fundLoad(ev.id); });
+    }
+  });
+  /* the search box of Volunteers hides rows itself; recount after it */
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'w26q') setTimeout(decorateVol, 0); });
+
+  window.w309 = { appShown: appShown, appPage: appPage, actions: actions, waitHtml: waitHtml, decorateVol: decorateVol, fundRoute: fundRoute, state: function () { return S; }, phone: phone };
+})();
+

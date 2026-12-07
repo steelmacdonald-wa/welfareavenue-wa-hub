@@ -1,0 +1,453 @@
+/* =====================================================================
+   WA v300 Board & Governance on one page, one menu (08/11/26)
+   =====================================================================
+   Steel (08/11/26), before the 12 November board meeting: the board should see the overview, the three
+   jobs, the committees and the directors "in the same page. So I don't know why it's two tabs on its own";
+   "the team page brings it back to overview ... Tasks brings it to [another page] ... there's like two
+   different [menus]. Navigation really needs to improve here." He wants directors to open the next
+   meeting's agenda in the Hub.
+
+   - One page (#governance) with five sections in this order: Overview (the next meeting, its agenda and
+     the three jobs), Committees, Directors, Board tasks, Meetings. wave126 still draws every card and owns
+     every editor; this wave lays its two pages out as one (#w126gov is display:contents, #w126com moves in)
+     and adds the next-meeting hero, the board tasks and the meetings list.
+   - One menu everywhere: the page's section bar, the Board & Governance row in the side menu and the
+     Board group for directors all name the same five sections. Committees is a section, not a page:
+     #committees and #committees/<key> land on #governance/committees. The team workspace (task board,
+     agenda builder, transcripts) stays one click away as "Board workspace", and its tab strip gets one
+     way back instead of a second Overview.
+   - Nothing restricted is added: the hero and lists read board_home() through wave126, as before.
+   ===================================================================== */
+(function () {
+  if (window.__wa300) return; window.__wa300 = true;
+  var G = '#103F39', CR = '#FFFAF2', GO = '#DCA527', PU = '#6F64AB', INK = '#1F201E', FLAG = '#B3402F';
+  var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
+  var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
+  var OUT = 'cubic-bezier(.23,1,.32,1)';
+  var SECS = [['overview', 'Overview'], ['committees', 'Committees'], ['directors', 'Directors'], ['tasks', 'Board tasks'], ['meetings', 'Meetings']];
+  var ANCHOR = { overview: 'w300hero', committees: 'w300h-com', directors: 'w126dirs', tasks: 'w300tasks', meetings: 'w300meetings' };
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  function E(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function W() { return window.w126 && typeof window.w126.state === 'function' ? window.w126 : null; }
+  function D() { var w = W(); var b = w ? w.state() : null; return b && b.data ? b.data : null; }
+  function boardMode() { try { return typeof MODE !== 'undefined' && MODE === 'board'; } catch (e) { return false; } }
+  function tabOk(id) { try { return typeof wa40Allowed !== 'function' || (wa40Allowed() || []).indexOf(id) >= 0; } catch (e) { return false; } }
+  function staffWs() { return !boardMode() && tabOk('board'); }
+  function onGov() { var a = document.querySelector('.panel.active'); return !!(a && a.id === 'governance'); }
+  function reduce() { try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function tz(iso, o) { try { return new Date(iso).toLocaleString('en-CA', Object.assign({ timeZone: 'America/Toronto' }, o)); } catch (e) { return ''; } }
+  function dayKey(iso) { try { return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }); } catch (e) { return ''; } }
+  function niceTime(iso) { return tz(iso, { hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(/\s?([ap])\.?m\.?/i, function (x, p) { return p.toLowerCase() + 'm'; }); }
+  function niceDay(iso, yr) { var d = new Date(iso); if (isNaN(d.getTime())) return ''; return tz(iso, { weekday: 'long' }) + ', ' + tz(iso, { month: 'long' }) + ' ' + tz(iso, { day: 'numeric' }) + (yr ? ', ' + tz(iso, { year: 'numeric' }) : ''); }
+  function shortDay(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return ''; return tz(iso, { month: 'short' }) + ' ' + tz(iso, { day: 'numeric' }) + ', ' + tz(iso, { year: 'numeric' }); }
+  function daysTo(iso) { var a = dayKey(new Date().toISOString()), b = dayKey(iso); if (!a || !b) return null; return Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000); }
+  function ico(p) { return '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+  var IC = {
+    doc: '<path d="M6.5 3.5h7L18 8v12.5h-11.5z"/><path d="M13.5 3.5V8H18M9 12.5h6M9 16h6"/>',
+    deck: '<rect x="3.5" y="4.5" width="17" height="12" rx="2"/><path d="M12 16.5v3.5M8.5 20h7"/>',
+    pen: '<path d="m4 20 1.2-4.6L15.8 4.8a2.3 2.3 0 0 1 3.3 3.3L8.6 18.8z"/>',
+    video: '<rect x="3" y="6.5" width="12.5" height="11" rx="2.2"/><path d="m15.5 10.5 5-3v9l-5-3"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.2h7a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>'
+  };
+
+  /* ---------- styles ---------- */
+  var css = document.createElement('style');
+  css.id = 'wa300css';
+  css.textContent = ''
+    + '#governance.panel.active{display:flex;flex-direction:column;}#governance > *,#governance #w126gov > *{min-width:0;max-width:100%;}'
+    + '#governance #w126gov{display:contents;}'
+    + '#governance .w126seg,#governance .w126meet{display:none !important;}'
+    + '#governance.w300own .w143pack{display:none !important;}'
+    + '#governance > .w118mast{order:0;}'
+    + '#w300nav{order:1;}#w300hero{order:2;}#governance .w143pack{order:3;}'
+    + '#governance #w126gov > .w126sec:not(#w126dirs){order:10;}#governance .w126jobs{order:11;}'
+    + '#w300h-com{order:19;}#governance > #w126com{order:20;}'
+    + '#governance #w126dirs{order:30;}#governance .w126dirs{order:31;}#governance .w126others{order:32;}'
+    + '#w300tasks{order:40;}#w300meetings{order:50;}'
+    + '#w300hero,#w300h-com,#w126dirs,#w300tasks,#w300meetings{scroll-margin-top:76px;}'
+    /* the section bar */
+    + '#w300nav{position:sticky;top:0;z-index:6;margin:0 0 18px;padding:8px 0;background:linear-gradient(var(--wa-bg,' + CR + ') 78%,rgba(255,250,242,0));}'
+    + '#w300nav .in{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-family:' + BODY + ';}'
+    + '#w300nav .seg{position:relative;display:inline-flex;gap:2px;padding:4px;border-radius:14px;background:rgba(16,63,57,.07);max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}#w300nav .seg::-webkit-scrollbar{display:none;}'
+    + '#w300nav .seg a{position:relative;z-index:1;padding:8px 14px;border-radius:10px;font-size:13.5px;font-weight:700;color:#4a4d48;cursor:pointer;text-decoration:none;user-select:none;white-space:nowrap;flex:0 0 auto;transition:color 160ms ease,transform 160ms ' + OUT + ';}'
+    + '#w300nav .seg a.on{color:' + CR + ';}'
+    + '#w300nav .seg a:active{transform:scale(.97);}'
+    + '#w300nav .thumb{position:absolute;z-index:0;top:4px;left:0;height:calc(100% - 8px);border-radius:10px;background:' + G + ';box-shadow:0 1px 2px rgba(16,63,57,.2);transition:transform 260ms ' + OUT + ',width 260ms ' + OUT + ';}'
+    + '#w300nav .sp{flex:1;}'
+    + '#w300nav .x{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;color:' + G + ';cursor:pointer;text-decoration:none;border:1px solid rgba(16,63,57,.16);background:#fff;transition:background-color 160ms ease,transform 160ms ' + OUT + ';}'
+    + '#w300nav .x:active{transform:scale(.97);}'
+    + '@media (hover:hover) and (pointer:fine){#w300nav .seg a:not(.on):hover{color:' + G + ';}#w300nav .x:hover{background:rgba(16,63,57,.05);}}'
+    /* the hero */
+    + '#w300hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:0;border-radius:20px;overflow:hidden;background:' + G + ';color:' + CR + ';box-shadow:0 1px 2px rgba(16,63,57,.08),0 18px 40px rgba(16,63,57,.14);margin:0 0 8px;font-family:' + BODY + ';}'
+    + '#w300hero .l{padding:26px 28px;position:relative;}'
+    + '#w300hero .k{font-size:11.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:' + GO + ';display:flex;align-items:center;gap:10px;}'
+    + '#w300hero .cd{font-size:11.5px;letter-spacing:1px;padding:4px 10px;border-radius:999px;background:rgba(220,165,39,.18);color:' + GO + ';}'
+    + '#w300hero .cd.live{background:' + GO + ';color:' + G + ';}'
+    + '#w300hero h2{font-family:' + HEAD + ';font-weight:500;text-transform:uppercase;font-size:44px;line-height:1;margin:12px 0 8px;letter-spacing:.3px;color:' + CR + ';}'
+    + '#w300hero .when{font-size:16px;opacity:.92;margin:0 0 18px;}'
+    + '#w300hero .acts{display:flex;flex-wrap:wrap;gap:8px;}'
+    + '#w300hero .b{display:inline-flex;align-items:center;gap:7px;padding:10px 14px;border-radius:10px;font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer;color:' + CR + ';border:1px solid rgba(255,250,242,.28);transition:background-color 160ms ease,transform 160ms ' + OUT + ';}'
+    + '#w300hero .b.p{background:' + GO + ';border-color:' + GO + ';color:' + G + ';}'
+    + '#w300hero .b:active{transform:scale(.97);}'
+    + '@media (hover:hover) and (pointer:fine){#w300hero .b:not(.p):hover{background:rgba(255,250,242,.1);}#w300hero .b.p:hover{background:#e6b33c;}}'
+    + '#w300hero .mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,250,242,.14);}'
+    + '#w300hero .mini small{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgba(255,250,242,.62);margin-bottom:4px;}'
+    + '#w300hero .mini b{display:block;font-size:14px;}#w300hero .mini a{color:' + GO + ';cursor:pointer;}'
+    + '#w300hero .r{background:' + CR + ';color:' + INK + ';padding:22px 24px;}'
+    + '#w300hero .r h3{margin:0 0 10px;font-family:' + HEAD + ';font-weight:500;font-size:22px;text-transform:uppercase;color:' + G + ';display:flex;align-items:center;gap:8px;}'
+    + '#w300hero .r h3 span{font-family:' + BODY + ';font-size:12px;text-transform:none;color:#6b6e68;font-weight:500;}'
+    + '#w300hero ol{list-style:none;margin:0;padding:0;}'
+    + '#w300hero li{display:grid;grid-template-columns:42px 1fr auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid rgba(16,63,57,.08);font-size:13.5px;}'
+    + '#w300hero li:last-child{border-bottom:0;}'
+    + '#w300hero li .t{font-weight:700;color:' + PU + ';font-variant-numeric:tabular-nums;}'
+    + '#w300hero li b{font-weight:700;color:' + G + ';}#w300hero li em{font-style:normal;font-size:12px;color:#6b6e68;white-space:nowrap;}'
+    + '#w300hero .empty{font-size:14px;color:#6b6e68;line-height:1.5;}'
+    + '@media (max-width:900px){#w300hero{grid-template-columns:1fr;}#w300hero h2{font-size:36px;}#w300hero .mini{grid-template-columns:1fr 1fr;}}'
+    /* section heads, tasks, meetings */
+    + '.w300sec{display:flex;align-items:flex-end;gap:12px;margin:30px 0 12px;flex-wrap:wrap;font-family:' + BODY + ';}'
+    + '.w300sec h2{margin:0;font-family:' + HEAD + ';font-weight:500;font-size:30px;text-transform:uppercase;color:' + G + ';letter-spacing:.3px;}'
+    + '.w300sec span{font-size:13.5px;color:#5c5f59;padding-bottom:4px;}'
+    + '.w300card{background:#fff;border:1px solid rgba(16,63,57,.1);border-radius:16px;box-shadow:0 1px 2px rgba(16,63,57,.05),0 8px 24px rgba(16,63,57,.05);font-family:' + BODY + ';}'
+    + '.w300row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:13px 18px;border-bottom:1px solid rgba(16,63,57,.07);font-size:14px;transition:background-color 160ms ease;}'
+    + '.w300row:last-child{border-bottom:0;}.w300row b{color:' + G + ';font-weight:700;}'
+    + '.w300row .m{font-size:12.5px;color:#6b6e68;white-space:nowrap;}.w300row .m.late{color:' + FLAG + ';font-weight:700;}'
+    + '.w300row[data-w300task]{cursor:pointer;}'
+    + '@media (hover:hover) and (pointer:fine){.w300row[data-w300task]:hover{background:rgba(16,63,57,.035);}}'
+    + '.w300chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;}'
+    + '.w300lk{display:inline-flex;gap:12px;flex-wrap:wrap;}.w300lk a{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:' + G + ';cursor:pointer;text-decoration:none;}'
+    + '@media (hover:hover) and (pointer:fine){.w300lk a:hover{text-decoration:underline;}}'
+    + '.w300foot{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 18px;border-top:1px solid rgba(16,63,57,.07);font-size:13px;color:#6b6e68;}'
+    + '.w300foot a{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:rgba(16,63,57,.07);font-weight:700;color:' + G + ';cursor:pointer;text-decoration:none;transition:transform 160ms ' + OUT + ';}'
+    + '.w300foot a:active{transform:scale(.97);}.w300foot .sp{flex:1;}'
+    + '.w300empty{padding:16px 18px;font-size:14px;color:#6b6e68;}'
+    + '@media (max-width:700px){.w300row{grid-template-columns:minmax(0,1fr);gap:4px;}.w300row .m{white-space:normal;}#w300nav .x span{display:none;}#w300nav .in{flex-wrap:nowrap;}#w300nav .sp{display:none;}#w300nav .seg{flex:1 1 auto;min-width:0;}}'
+    /* entrance: once per visit, short, from 98% not from nothing */
+    + '@keyframes w300in{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}'
+    + '#governance.w300enter #w300hero,#governance.w300enter .w126jobs,#governance.w300enter #w126com{animation:w300in 380ms ' + OUT + ' both;}'
+    + '#governance.w300enter .w126jobs{animation-delay:60ms;}#governance.w300enter #w126com{animation-delay:120ms;}'
+    + '@media (prefers-reduced-motion:reduce){#w300nav .thumb,#w300nav .seg a,#w300hero .b{transition:none;}#governance.w300enter #w300hero,#governance.w300enter .w126jobs,#governance.w300enter #w126com{animation:none;}}'
+    /* the menus: one Board & Governance everywhere */
+    + '#tabBar .tab[data-tab="committees"]{display:none !important;}'
+    + '#tabBar .w42d.w300b .w42sub a[data-w116^="#team/board"],#tabBar .w42d.w300b .w42sub a[data-w42d="board"]{display:none !important;}'
+    + '#tabBar .w300fly{display:block;}#tabBar .w300fly.on{background:rgba(16,63,57,.1);color:' + G + ';font-weight:700;}'
+    + '#tabBar .w300fly.ws{margin-top:4px;border-top:1px solid rgba(16,63,57,.08);padding-top:9px;}'
+    + '#team .w116seg a[data-w126go="#committees"]{display:none !important;}';
+  document.head.appendChild(css);
+
+  /* ---------- the next meeting ---------- */
+  function meetings() { var d = D(); return d && Array.isArray(d.meetings) ? d.meetings : []; }
+  function nextMeeting() {
+    var now = Date.now(), best = null;
+    meetings().forEach(function (m) {
+      if (!m.meets_at || m.kind === 'strategy' || m.status === 'cancelled' || m.status === 'held') return;
+      var t = Date.parse(m.meets_at); if (isNaN(t) || t < now - 4 * 3600000) return;
+      if (!best || t < Date.parse(best.meets_at)) best = m;
+    });
+    return best;
+  }
+  function lastMeeting() {
+    var best = null;
+    meetings().forEach(function (m) { if (m.status !== 'held' || !m.meets_at) return; if (!best || Date.parse(m.meets_at) > Date.parse(best.meets_at)) best = m; });
+    return best;
+  }
+  function strategy() { return meetings().filter(function (m) { return m.kind === 'strategy' && m.status !== 'held' && m.status !== 'cancelled'; })[0] || null; }
+  function canEditMeet() { var b = W() ? W().state() : null; var me = (b && b.me) || {}; var d = D(); var dm = (d && d.me) || {}; return !!(me.leader || me.admin || dm.leader || dm.admin); }
+  function heroHtml() {
+    var n = nextMeeting(), l = lastMeeting(), s = strategy(), p = (n && n.pack) || {};
+    var agenda = n && (n.agenda_url || p.agenda_url), deck = n && (n.deck_url || p.deck_url), notes = n && (n.notes_url || p.notes_url), meet = p.meet_url, folder = p.folder_url;
+    var left = n ? daysTo(n.meets_at) : null, live = false;
+    if (n) { var st = Date.parse(n.meets_at), en = p.ends_at ? Date.parse(p.ends_at) : st + 2 * 3600000; live = Date.now() >= st - 15 * 60000 && Date.now() <= en; }
+    var cd = !n ? '' : live ? 'Happening now' : left === 0 ? 'Today' : left === 1 ? 'Tomorrow' : left != null && left > 1 ? 'In ' + left + ' days' : '';
+    var when = n ? niceDay(n.meets_at) + ' \u00b7 ' + niceTime(n.meets_at) + (p.ends_at ? ' to ' + niceTime(p.ends_at) : '') + ' ET' + (n.status === 'tentative' ? ' (tentative)' : '') : '';
+    var acts = n ? [
+      agenda ? '<a class="b p" href="' + E(agenda) + '" target="_blank" rel="noopener">' + ico(IC.doc) + 'Open the agenda</a>' : '',
+      deck ? '<a class="b" href="' + E(deck) + '" target="_blank" rel="noopener">' + ico(IC.deck) + 'The deck</a>' : '',
+      notes ? '<a class="b" href="' + E(notes) + '" target="_blank" rel="noopener">' + ico(IC.pen) + 'Meeting notes</a>' : '',
+      meet ? '<a class="b" href="' + E(meet) + '" target="_blank" rel="noopener">' + ico(IC.video) + 'Join on Google Meet</a>' : '',
+      folder ? '<a class="b" href="' + E(folder) + '" target="_blank" rel="noopener">' + ico(IC.folder) + 'Folder</a>' : '',
+      canEditMeet() ? '<a class="b" data-w300meet="' + n.id + '">Edit</a>' : ''
+    ].join('') : (canEditMeet() ? '<a class="b p" data-w300meet="new">Schedule the next meeting</a>' : '');
+    var due = n ? new Date(Date.parse(n.meets_at) - 7 * 86400000).toISOString() : null;
+    var items = Array.isArray(p.items) ? p.items : [];
+    var right = items.length
+      ? '<h3>The agenda <span>' + items.length + ' items' + (n ? ', ' + E(niceTime(n.meets_at)) + ' start' : '') + '</span></h3><ol>' + items.map(function (it) {
+          return '<li><span class="t">' + E(it.t || it.n) + '</span><div><b>' + E(it.title) + '</b>' + (it.who ? '<div style="font-size:12px;color:#6b6e68;margin-top:2px">' + E(it.who) + '</div>' : '') + '</div><em>' + E(it.for || (it.mins ? it.mins + ' min' : '')) + '</em></li>';
+        }).join('') + '</ol>'
+      : '<h3>The agenda</h3><p class="empty">' + (n ? (agenda ? 'The agenda is in the Google Doc. Open it from the button on the left.' : 'The agenda will be posted here once it is ready.') : 'Four board meetings a year, plus an AGM. The next one appears here, with its agenda, as soon as it is scheduled.') + '</p>';
+    return '<div class="l"><div class="k">Next board meeting' + (cd ? '<span class="cd' + (live ? ' live' : '') + '">' + E(cd) + '</span>' : '') + '</div>'
+      + '<h2>' + E(n ? n.title : 'Not scheduled yet') + '</h2>'
+      + (n ? '<p class="when">' + E(when) + '</p>' : '<p class="when">Directors and the co-executive directors meet four times a year.</p>')
+      + '<div class="acts">' + acts + '</div>'
+      + '<div class="mini">'
+      + '<div><small>Committees meet by</small><b>' + (due ? E(tz(due, { month: 'long' }) + ' ' + tz(due, { day: 'numeric' })) : 'A week before') + '</b></div>'
+      + '<div><small>Last meeting</small><b>' + (l ? E(shortDay(l.meets_at)) + (l.notes_url ? ' \u00b7 <a href="' + E(l.notes_url) + '" target="_blank" rel="noopener">minutes</a>' : '') : 'None yet') + '</b></div>'
+      + '<div><small>Strategy session</small><b>' + (s ? (s.meets_at ? E(shortDay(s.meets_at)) : 'To schedule') : 'Every year') + '</b></div>'
+      + '</div></div><div class="r">' + right + '</div>';
+  }
+
+  /* ---------- board tasks ---------- */
+  function tasksHtml() {
+    var d = D(), ts = d && Array.isArray(d.tasks) ? d.tasks : [];
+    var open = ts.filter(function (t) { return !t.done; }), done = ts.filter(function (t) { return t.done; });
+    var today = dayKey(new Date().toISOString());
+    var rows = open.map(function (t) {
+      var late = t.due_date && t.due_date < today;
+      return '<div class="w300row"' + (staffWs() ? ' data-w300task="' + E(t.id) + '" role="button" tabindex="0"' : '') + '><div><b>' + E(t.title) + '</b></div><span class="m">' + E(t.owner || '') + '</span><span class="m' + (late ? ' late' : '') + '">' + (t.due_date ? (late ? 'Overdue \u00b7 ' : 'Due ') + E(shortDay(t.due_date + 'T12:00:00Z')) : (t.status || 'Open')) + '</span></div>';
+    }).join('');
+    return '<div class="w300card">' + (rows || '<p class="w300empty">No open board tasks.</p>')
+      + '<div class="w300foot"><span>' + open.length + ' open \u00b7 ' + done.length + ' done</span><span class="sp"></span>'
+      + (staffWs() ? '<a data-w300go="#team/board/tasks">' + ico(IC.arrow) + 'Open the task board</a>' : '') + '</div></div>';
+  }
+
+  /* ---------- meetings ---------- */
+  function meetingsHtml() {
+    var ms = meetings().slice().sort(function (a, b) { var x = a.meets_at ? Date.parse(a.meets_at) : 9e15, y = b.meets_at ? Date.parse(b.meets_at) : 9e15; return y - x; });
+    var CH = { held: ['Held', 'rgba(16,63,57,.1)', G], scheduled: ['Scheduled', 'rgba(111,100,171,.15)', '#4a4180'], tentative: ['Tentative', 'rgba(220,165,39,.2)', '#6b4d05'], 'to schedule': ['To schedule', 'rgba(220,165,39,.2)', '#6b4d05'], cancelled: ['Not held', 'rgba(121,119,115,.14)', '#5c5a56'] };
+    var rows = ms.map(function (m) {
+      var c = CH[m.status] || CH.scheduled, p = m.pack || {};
+      var links = [['Agenda', m.agenda_url || p.agenda_url], [m.status === 'held' ? 'Minutes' : 'Notes', m.notes_url || p.notes_url], ['Deck', m.deck_url || p.deck_url]].filter(function (x) { return x[1] && m.status !== 'cancelled'; });
+      return '<div class="w300row"><div><b>' + E(m.title) + '</b><div class="m" style="margin-top:3px">' + (m.meets_at ? E(shortDay(m.meets_at)) : 'Date to set') + (m.note ? ' \u00b7 ' + E(String(m.note).slice(0, 110)) : '') + '</div></div>'
+        + '<span class="w300chip" style="background:' + c[1] + ';color:' + c[2] + '">' + c[0] + '</span>'
+        + '<span class="w300lk">' + links.map(function (x) { return '<a href="' + E(x[1]) + '" target="_blank" rel="noopener">' + E(x[0]) + '</a>'; }).join('') + '</span></div>';
+    }).join('');
+    return '<div class="w300card">' + (rows || '<p class="w300empty">No board meetings recorded yet.</p>')
+      + (staffWs() ? '<div class="w300foot"><span>Board meeting files live in the Board of Directors shared drive.</span><span class="sp"></span><a data-w300go="#team/board/agenda">' + ico(IC.doc) + 'Agenda builder</a></div>' : '') + '</div>';
+  }
+
+  /* ---------- the section bar ---------- */
+  function navHtml() {
+    var secs = SECS.filter(function (s) { return s[0] !== 'directors' || document.getElementById('w126dirs'); });
+    var x = '';
+    if (tabOk('overview')) x += '<a class="x" data-w300tab="overview">' + ico('<path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/>') + '<span>Executive dashboard</span></a>';
+    if (tabOk('finances')) x += '<a class="x" data-w300tab="finances">' + ico('<rect x="3" y="6.5" width="18" height="11" rx="2"/><circle cx="12" cy="12" r="2.6"/>') + '<span>Finance</span></a>';
+    if (staffWs()) x += '<a class="x" data-w300go="#team/board">' + ico(IC.folder) + '<span>Board workspace</span></a>';
+    return '<div class="in"><div class="seg" role="tablist"><span class="thumb" aria-hidden="true"></span>' + secs.map(function (s) { return '<a role="tab" data-w300sec="' + s[0] + '">' + E(s[1]) + '</a>'; }).join('') + '</div><span class="sp"></span>' + x + '</div>';
+  }
+  var CUR = 'overview';
+  function mark(sec) {
+    CUR = sec || CUR;
+    var nav = document.getElementById('w300nav');
+    if (nav) {
+      var on = null;
+      nav.querySelectorAll('.seg a').forEach(function (a) { var y = a.getAttribute('data-w300sec') === CUR; a.classList.toggle('on', y); a.setAttribute('aria-selected', y ? 'true' : 'false'); if (y) on = a; });
+      var th = nav.querySelector('.thumb');
+      if (th && on) { th.style.width = on.offsetWidth + 'px'; th.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+        var sg = nav.querySelector('.seg'); if (sg && sg.scrollWidth > sg.clientWidth) { var l = on.offsetLeft - 8, r = on.offsetLeft + on.offsetWidth + 8; if (l < sg.scrollLeft) sg.scrollLeft = l; else if (r > sg.scrollLeft + sg.clientWidth) sg.scrollLeft = r - sg.clientWidth; } }
+    }
+    document.querySelectorAll('#tabBar .w300fly[data-w300sec]').forEach(function (a) { a.classList.toggle('on', onGov() && a.getAttribute('data-w300sec') === CUR); });
+  }
+  function goSec(sec, smooth) {
+    var el = document.getElementById(ANCHOR[sec] || 'w300hero'); if (!el) return;
+    try { el.scrollIntoView({ block: 'start', behavior: smooth && !reduce() ? 'smooth' : 'auto' }); } catch (e) { el.scrollIntoView(); }
+    LOCK = Date.now() + 700; mark(sec);
+    try { history.replaceState(null, '', '#governance' + (sec && sec !== 'overview' ? '/' + sec : '')); } catch (e) { /* fine */ }
+  }
+
+  /* ---------- building the page ---------- */
+  function ensure() {
+    var sec = document.getElementById('governance'); if (!sec) return false;
+    if (!document.getElementById('w126gov')) return false;
+    var nav = document.getElementById('w300nav');
+    if (!nav) { nav = document.createElement('nav'); nav.id = 'w300nav'; nav.setAttribute('aria-label', 'Board & Governance'); sec.appendChild(nav); }
+    var html = navHtml(); if (nav.__h !== html) { nav.innerHTML = html; nav.__h = html; mark(); }
+    var hero = document.getElementById('w300hero');
+    if (!hero) { hero = document.createElement('section'); hero.id = 'w300hero'; hero.setAttribute('aria-label', 'Next board meeting'); sec.appendChild(hero); }
+    var hc = document.getElementById('w300h-com');
+    if (!hc) { hc = document.createElement('div'); hc.id = 'w300h-com'; hc.className = 'w126sec'; hc.innerHTML = '<h2>Committees</h2><span>Four working committees, each chaired by a director: meet the team, bring in an outside professional, and arrive at the board with a recommendation.</span>'; sec.appendChild(hc); }
+    var com = document.getElementById('w126com');
+    if (!com) { com = document.createElement('div'); com.id = 'w126com'; sec.appendChild(com); }
+    else if (com.parentNode !== sec) sec.appendChild(com);
+    ['w300tasks', 'w300meetings'].forEach(function (id) {
+      if (document.getElementById(id)) return;
+      var w = document.createElement('section'); w.id = id;
+      w.innerHTML = '<div class="w126sec"><h2>' + (id === 'w300tasks' ? 'Board tasks' : 'Meetings') + '</h2><span>' + (id === 'w300tasks' ? 'What the board has committed to, from its meetings and its committees.' : 'Every board meeting: the agenda, the minutes and the deck.') + '</span></div><div class="b"></div>';
+      sec.appendChild(w);
+    });
+    return true;
+  }
+  var LAST = { data: null, hero: '', tasks: '', meets: '' };
+  function paint() {
+    if (!ensure()) return;
+    var d = D(), sec = document.getElementById('governance');
+    var n = nextMeeting(); sec.classList.toggle('w300own', !!(n && n.pack && Array.isArray(n.pack.items) && n.pack.items.length));
+    var h = d ? heroHtml() : '<div class="l"><div class="k">Next board meeting</div><h2>Loading\u2026</h2></div><div class="r"></div>';
+    var hero = document.getElementById('w300hero'); if (LAST.hero !== h) { hero.innerHTML = h; LAST.hero = h; }
+    var t = d ? tasksHtml() : '', m = d ? meetingsHtml() : '';
+    var tb = document.querySelector('#w300tasks > .b'); if (tb && LAST.tasks !== t) { tb.innerHTML = t; LAST.tasks = t; }
+    var mb = document.querySelector('#w300meetings > .b'); if (mb && LAST.meets !== m) { mb.innerHTML = m; LAST.meets = m; }
+    var com = document.getElementById('w126com');
+    if (d && W() && com && (LAST.data !== d || !com.children.length)) { LAST.data = d; try { W().com(); } catch (e) { /* fine */ } }
+    var ms = document.querySelector('#governance > .w118mast');
+    if (ms) { var h1 = ms.querySelector('h1'), cr = ms.querySelector('.crumb'), pp = ms.querySelector('p');
+      if (h1 && h1.textContent !== 'Board & Governance') h1.textContent = 'Board & Governance';
+      if (cr && cr.textContent !== 'The board') cr.textContent = 'The board';
+      var bl = 'The next meeting and its agenda, the three jobs of the board, the committees and each director, in one place.';
+      if (pp && pp.textContent !== bl) pp.textContent = bl; }
+    var nav = document.getElementById('w300nav'); if (nav) { var nh = navHtml(); if (nav.__h !== nh) { nav.innerHTML = nh; nav.__h = nh; } mark(); }
+  }
+  var T = null;
+  function soon(ms) { clearTimeout(T); T = setTimeout(function () { try { if (onGov()) paint(); } catch (e) { console.warn('wave300', e); } }, ms == null ? 60 : ms); }
+  function watchPage() {
+    var sec = document.getElementById('governance'); if (!sec || sec.__w300obs) return;
+    sec.__w300obs = true;
+    try { new MutationObserver(function () { soon(80); }).observe(sec, { childList: true }); } catch (e) { /* fine */ }
+    var g = document.getElementById('w126gov');
+    if (g && !g.__w300obs) { g.__w300obs = true; try { new MutationObserver(function () { soon(80); }).observe(g, { childList: true }); } catch (e) { /* fine */ } }
+  }
+  /* the section in view lights in the bar (and in the side menu) */
+  var LOCK = 0, IO = null;
+  function spy() {
+    if (IO || !('IntersectionObserver' in window)) return;
+    IO = new IntersectionObserver(function (ents) {
+      if (Date.now() < LOCK || !onGov()) return;
+      var best = null;
+      ents.forEach(function (e) { if (e.isIntersecting && (!best || e.boundingClientRect.top < best.boundingClientRect.top)) best = e; });
+      if (!best) return;
+      var id = best.target.id; Object.keys(ANCHOR).forEach(function (k) { if (ANCHOR[k] === id) mark(k); });
+    }, { rootMargin: '-80px 0px -60% 0px', threshold: 0 });
+  }
+  function observeAnchors() { spy(); if (!IO) return; Object.keys(ANCHOR).forEach(function (k) { var el = document.getElementById(ANCHOR[k]); if (el && !el.__w300io) { el.__w300io = true; IO.observe(el); } }); }
+
+  /* ---------- the side menu: the same five sections ---------- */
+  function fly() {
+    try {
+      var bar = document.getElementById('tabBar'); if (!bar) return;
+      var gv = bar.querySelector('.tab[data-tab="governance"]'); if (!gv) return;
+      var br = bar.querySelector('.tab[data-tab="board"]'), row = br && br.closest ? br.closest('.w42d') : null, sub = row ? row.querySelector('.w42sub') : null;
+      var inRow = !!(sub && gv.parentNode === sub);
+      var label = inRow ? 'Overview' : 'Board & Governance';
+      var dot = gv.querySelector('.tabdot');
+      if (gv.textContent.trim() !== label) gv.innerHTML = (dot ? dot.outerHTML : '') + E(label);
+      if (!inRow) return;
+      row.classList.add('w300b');
+      if (!sub.__w300obs) { sub.__w300obs = true; try { new MutationObserver(function () { clearTimeout(sub.__w300t); sub.__w300t = setTimeout(fly, 60); }).observe(sub, { childList: true }); } catch (e) { /* fine */ } }
+      var want = SECS.slice(1).map(function (s) { return '<a class="w300fly" data-w300sec="' + s[0] + '">' + E(s[1]) + '</a>'; }).join('') + (staffWs() ? '<a class="w300fly ws" data-w300go="#team/board">Board workspace</a>' : '');
+      var sig = function (root) { return Array.prototype.slice.call(root.querySelectorAll('.w300fly')).map(function (a) { return (a.getAttribute('data-w300sec') || a.getAttribute('data-w300go')) + ':' + a.textContent; }).join('|'); };
+      var tmp0 = document.createElement('div'); tmp0.innerHTML = want;
+      var after = gv.nextElementSibling && gv.nextElementSibling.classList.contains('w300fly');
+      if (sig(sub) === sig(tmp0) && after) return;
+      sub.querySelectorAll('.w300fly').forEach(function (a) { a.parentNode.removeChild(a); });
+      var tmp = document.createElement('div'); tmp.innerHTML = want;
+      var ref = gv.nextSibling;
+      Array.prototype.slice.call(tmp.children).forEach(function (a) { sub.insertBefore(a, ref); });
+      mark();
+    } catch (e) { /* fine */ }
+  }
+  /* the board workspace's tab strip: one way back, not a second Overview */
+  function teamBack() {
+    try {
+      if ((location.hash || '').indexOf('#team/board') !== 0) return;
+      var a = document.querySelector('#team .w116seg a[data-w126go="#governance"]');
+      if (a && a.textContent !== '\u2039 Board & Governance') a.textContent = '\u2039 Board & Governance';
+    } catch (e) { /* fine */ }
+  }
+
+  /* ---------- routes ---------- */
+  function subOf() { var h = decodeURIComponent(location.hash || '').replace(/^#/, ''); var p = h.split('/'); return p[0] === 'governance' ? (p[1] || '') : ''; }
+  if (typeof applyHash === 'function') {
+    var __ah300 = applyHash;
+    applyHash = function () {
+      try {
+        var h = decodeURIComponent(location.hash || '').replace(/^#/, ''), p = h.split('/');
+        if (p[0] === 'committees') { history.replaceState(null, '', '#governance/committees'); PEND = 'committees'; }
+      } catch (e) { /* fine */ }
+      return __ah300.apply(this, arguments);
+    };
+  }
+  var PEND = '';
+  function arrive() {
+    var s = PEND || subOf(); PEND = '';
+    if (s === 'committees' || s === 'tasks' || s === 'meetings') {
+      var tries = 0;
+      (function wait() { var el = document.getElementById(ANCHOR[s]); var ok = el && D() && (s !== 'committees' || (document.getElementById('w126com') || {}).children && document.getElementById('w126com').children.length); if (ok) { goSec(s, false); return; } if (++tries < 40) setTimeout(wait, 100); })();
+    } else if (s === 'directors') { mark('directors'); }
+    else { mark('overview'); }
+  }
+  if (typeof showPanel === 'function') {
+    var __sp300 = showPanel;
+    showPanel = function (id) {
+      if (id === 'committees') { id = 'governance'; arguments[0] = 'governance'; try { history.replaceState(null, '', '#governance/committees'); } catch (e) { /* fine */ } PEND = 'committees'; }
+      var out = __sp300.apply(this, arguments);
+      try {
+        if (id === 'governance') {
+          var sec = document.getElementById('governance');
+          if (sec && !sec.__w300seen) { sec.__w300seen = true; if (!reduce()) { sec.classList.add('w300enter'); setTimeout(function () { sec.classList.remove('w300enter'); }, 700); } }
+          watchPage(); paint(); [250, 900, 2000].forEach(function (ms) { setTimeout(function () { if (onGov()) { paint(); observeAnchors(); } }, ms); });
+          arrive();
+          if (W() && W().com && !(document.getElementById('w126com') || {}).childElementCount) { Promise.resolve(W().load && W().load()).then(function () { soon(0); }); }
+        }
+        if (id === 'team') setTimeout(teamBack, 200);
+        setTimeout(fly, 0); setTimeout(mark, 0);
+      } catch (e) { console.warn('wave300', e); }
+      return out;
+    };
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var el;
+    if ((el = t.closest('[data-w300sec]'))) {
+      e.preventDefault();
+      var s = el.getAttribute('data-w300sec');
+      document.body.classList.remove('wa-mob-open');
+      if (onGov()) goSec(s, true); else { PEND = s; location.hash = '#governance' + (s === 'overview' ? '' : '/' + s); }
+      return;
+    }
+    if ((el = t.closest('[data-w300go]'))) { e.preventDefault(); e.stopPropagation(); document.body.classList.remove('wa-mob-open'); location.hash = el.getAttribute('data-w300go'); return; }
+    if ((el = t.closest('[data-w300tab]'))) { e.preventDefault(); var b = document.querySelector('#tabBar .tab[data-tab="' + el.getAttribute('data-w300tab') + '"]'); if (b) b.click(); else location.hash = '#' + el.getAttribute('data-w300tab'); return; }
+    if ((el = t.closest('[data-w300meet]'))) {
+      e.preventDefault();
+      var id = el.getAttribute('data-w300meet');
+      var p = document.querySelector('#w126gov [data-w126meet="' + id + '"]') || document.querySelector('#w126gov [data-w126meet]');
+      if (p) p.click();
+      return;
+    }
+    if ((el = t.closest('[data-w300task]'))) {
+      var tid = el.getAttribute('data-w300task');
+      if (window.w116Board && typeof window.w116Board.open === 'function') { try { window.w116Board.open(tid); return; } catch (x) { /* fine */ } }
+      location.hash = '#team/board/tasks';
+    }
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.matches && e.target.matches('[data-w300task]')) { e.preventDefault(); e.target.click(); }
+  });
+  window.addEventListener('resize', function () { if (onGov()) mark(); });
+  window.addEventListener('hashchange', function () { setTimeout(teamBack, 250); if (onGov()) setTimeout(arrive, 0); });
+
+  /* ---------- the page tour learns the new layout ---------- */
+  function tours() {
+    try {
+      var W2 = window.w122; if (!W2 || !W2.tours || !W2.tours.governance || W2.tours.governance.__w300) return;
+      var g = W2.tours.governance; var OPT = { opt: 1 };
+      var S = function (sel, t, p, o) { var x = { s: sel, t: t, p: p }; if (o) Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; };
+      var keep = (g.steps || []).filter(function (s) { return !/w126seg|w126meet/.test(s.s); });
+      var first = keep.shift();
+      g.steps = [first,
+        S('#w300nav', 'One page, five sections', 'Overview, Committees, Directors, Board tasks and Meetings. The side menu names the same five, so you always know where you are.', OPT),
+        S('#w300hero', 'The next board meeting', 'The date and the countdown, the agenda, the deck, the meeting notes and the Google Meet link. The agenda\u2019s items are listed on the right.', OPT)]
+        .concat(keep.filter(function (s) { return s.s !== '#w126dirs'; }))
+        .concat([S('#w300h-com', 'The committees', 'Each committee\u2019s chair, directors and leads, its four steps this cycle and its log. Log a touchpoint right from the card.', OPT)])
+        .concat(keep.filter(function (s) { return s.s === '#w126dirs'; }))
+        .concat([S('#w300tasks', 'Board tasks', 'What the board has committed to. Open a task to see or update it.', OPT), S('#w300meetings', 'Meetings', 'Every board meeting with its agenda, minutes and deck.', OPT)]);
+      g.__w300 = true;
+    } catch (e) { /* fine */ }
+  }
+
+  if (typeof startApp === 'function') {
+    var __sa300 = startApp;
+    startApp = async function () {
+      var out = await __sa300.apply(this, arguments);
+      try {
+        fly(); tours();
+        [400, 1500, 3500].forEach(function (ms) { setTimeout(function () { fly(); tours(); }, ms); });
+        var root = decodeURIComponent(location.hash || '').replace(/^#/, '').split('/')[0];
+        if (root === 'committees') { try { history.replaceState(null, '', '#governance/committees'); } catch (e) { /* fine */ } PEND = 'committees'; showPanel('governance'); }
+      } catch (e) { console.warn('wave300 boot', e); }
+      return out;
+    };
+  }
+  window.w300 = { paint: paint, fly: fly, go: goSec, mark: mark, state: function () { return { cur: CUR, next: nextMeeting(), last: lastMeeting() }; } };
+})();
+

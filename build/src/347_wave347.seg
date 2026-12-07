@@ -1,0 +1,172 @@
+/* =====================================================================
+   WA v347 (15/11/26): Program Builder, Forms: the count, live and editable.
+   Steel (14/11/26): the community lead's forms "built through the hub that would be stored and editable in the program builder";
+   the count first (how many we serve, what we serve them, each person's demographics), taken by the community lead given The
+   count "and or it can be assigned to a server"; "when data comes through, the program builder will be updated in live time".
+   - #programs/forms: The count, live (the serving of the day: who counts, the total, each question's answers; refreshed every
+     10 seconds while the tab is open) and The questions (the words in English and French, added questions with their choices,
+     on or off). Age, sex, Indigenous and meal keep their list of choices: the dashboard and past reports are built on them.
+   - The form itself is on the counter's own page (c/index.html, wave298): it reads these questions (volunteer_tally_get).
+   Reads pb_form_get, pb_count_live; writes pb_form_save (the Program Development team, leads, admins).
+   ===================================================================== */
+(function () {
+  if (window.w347) return;
+  var F = { form: null, live: null, err: '', edit: null, busy: false, timer: 0, dirty: false };
+  var CORE = { age: 1, sex: 1, bg: 1, meal: 1 };
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(m) { try { if (typeof toast === 'function') toast(m); } catch (e) { /* fine */ } }
+  function msgOf(e) { return String((e && (e.message || e.details)) || e || '').replace(/^.*?ERROR:\s*/, '').slice(0, 220); }
+  function on() { return /^#programs\/forms/.test(String(location.hash || '')); }
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function slug(s, taken) {
+    var b = String(s || '').toLowerCase().normalize ? String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '') : String(s || '').toLowerCase();
+    b = b.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').replace(/^[^a-z]+/, '').slice(0, 20) || 'q';
+    var k = b, i = 2; while (taken.indexOf(k) >= 0) { k = b.slice(0, 18) + '_' + i; i++; } return k;
+  }
+  async function loadLive() {
+    try { var r = await db.rpc('pb_count_live', { p_event: null }); if (r && r.error) throw r.error; F.live = r.data || {}; } catch (e) { F.live = F.live || null; }
+  }
+  async function load() {
+    F.err = '';
+    try { var r = await db.rpc('pb_form_get', { p_key: 'count' }); if (r && r.error) throw r.error; F.form = r.data; if (!F.dirty) F.edit = F.form ? clone(F.form.def) : null; }
+    catch (e) { F.err = msgOf(e) || 'no answer'; }
+    await loadLive();
+    if (!F.timer) F.timer = setInterval(async function () {
+      if (!on()) { clearInterval(F.timer); F.timer = 0; return; }
+      if (document.hidden) return;
+      await loadLive(); var el = document.getElementById('w347live'); if (el) el.innerHTML = liveInner();
+    }, 10000);
+  }
+  function hm(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})/); if (!m) return ''; var h = Number(m[1]), ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12; return h + (m[2] === '00' ? '' : ':' + m[2]) + ' ' + ap; }
+  function dayTxt(iso) { try { return new Date(String(iso) + 'T12:00:00').toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' }); } catch (e) { return String(iso || ''); } }
+  function fieldsNow() { return (F.form && F.form.def && F.form.def.fields) || []; }
+  function bars(title, counts, opts, total) {
+    var rows = opts.map(function (o) { var n = Number(counts[o.v] || 0); return [o.en, n]; });
+    var known = opts.map(function (o) { return o.v; }), other = 0; Object.keys(counts || {}).forEach(function (k) { if (known.indexOf(k) < 0) other += Number(counts[k] || 0); });
+    if (other) rows.push(['Not noted', other]);
+    return '<div class="w347g"><h5>' + E(title) + '</h5>' + rows.map(function (r) {
+      var pct = total ? Math.round(100 * r[1] / total) : 0;
+      return '<div class="r"><span class="l">' + E(r[0]) + '</span><span class="b"><i style="width:' + pct + '%"></i></span><span class="n">' + r[1] + '</span></div>';
+    }).join('') + '</div>';
+  }
+  function liveInner() {
+    var L = F.live;
+    if (!L) return '<p class="w347m">Loading the count…</p>';
+    if (!L.event) return '<p class="w347m">No serving coming up. The count shows here on the day of a serving.</p>';
+    var ev = L.event, total = Number(L.total || 0), by = L.by || {}, ex = L.extra || {};
+    var who = (L.counters || []).map(function (c) { return E(c.name) + (c.given ? ' (has the count)' : c.role === 'team_leader' ? ' (team leader, backup)' : ''); });
+    var st = L.open ? '<span class="w347pill on">Open now</span>' : '<span class="w347pill">Opens an hour before the start (' + E(hm(ev.start)) + ')</span>';
+    var h = '<div class="w347ev"><div><b>' + E(dayTxt(ev.date)) + '</b>' + (ev.code ? ' · ' + E(ev.code) : '') + ' · ' + E(ev.city || '') + '</div>' + st + '</div>'
+      + '<p class="w347m">' + (who.length ? 'Counting: ' + who.join(', ') + '.' : '<b>Nobody can open the count yet.</b> It needs a team leader or a community lead on the event.')
+      + ' <a href="#volunteering/e/' + E(ev.id) + '">Who counts is set on the event’s Team tab</a>.</p>'
+      + '<div class="w347big"><b>' + total + '</b><span>' + (total === 1 ? 'person counted' : 'people counted') + (L.last_at ? ' · last one at ' + E(new Date(L.last_at).toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })) : '') + '</span></div>';
+    if (total) {
+      h += '<div class="w347gs">' + fieldsNow().filter(function (f) { return CORE[f.k] || ex[f.k]; }).map(function (f) {
+        return bars(f.en, CORE[f.k] ? (by[f.k] || {}) : (ex[f.k] || {}), f.o || [], total);
+      }).join('') + '</div>';
+      var bc = L.by_counter || {}, ks = Object.keys(bc);
+      if (ks.length > 1) h += '<p class="w347m">' + ks.map(function (k) { return E(k) + ': ' + bc[k]; }).join(' · ') + '</p>';
+    }
+    h += '<p class="w347m">' + (L.preview ? '<a href="' + E(L.preview) + '" target="_blank" rel="noopener">See the form as the counter sees it</a> (a preview: nothing is saved). ' : '') + 'This card refreshes every 10 seconds.</p>';
+    return h;
+  }
+  function optRow(f, fi, o, oi, can) {
+    return '<div class="w347o' + (o.active === false ? ' off' : '') + '"><input type="text" maxlength="40" value="' + E(o.en || '') + '" placeholder="Choice, in English" data-w347i="' + fi + '.' + oi + '.en"' + (can ? '' : ' disabled') + ' aria-label="Choice in English">'
+      + '<input type="text" maxlength="40" value="' + E(o.fr || '') + '" placeholder="En français" data-w347i="' + fi + '.' + oi + '.fr"' + (can ? '' : ' disabled') + ' aria-label="Choice in French">'
+      + (can && !f.core ? '<button type="button" class="w347x" data-w347do="delopt" data-f="' + fi + '" data-o="' + oi + '" aria-label="Remove this choice">×</button>' : '') + '</div>';
+  }
+  function editorHtml() {
+    var d = F.edit, can = !!(F.form && F.form.can);
+    if (!d) return '<p class="w347m">' + (F.err ? 'Could not load the form: ' + E(F.err) : 'Loading the questions…') + '</p>';
+    var h = '<p class="w347m">These are the taps the counter sees for each person, in this order. Change the words here and the form on their phone follows the next time it opens.</p>';
+    h += (d.fields || []).map(function (f, fi) {
+      return '<div class="w347f' + (f.active === false ? ' off' : '') + '"><div class="w347fh"><input type="text" maxlength="60" value="' + E(f.en || '') + '" placeholder="Question, in English" data-w347i="' + fi + '.en"' + (can ? '' : ' disabled') + ' aria-label="Question in English">'
+        + '<input type="text" maxlength="60" value="' + E(f.fr || '') + '" placeholder="En français" data-w347i="' + fi + '.fr"' + (can ? '' : ' disabled') + ' aria-label="Question in French"></div>'
+        + (f.core ? '<p class="w347n">On every count. The list of choices is fixed (the dashboard and past reports are built on it); the words can change.</p>'
+          : '<div class="w347fo"><label><input type="checkbox" data-w347do="active" data-f="' + fi + '"' + (f.active === false ? '' : ' checked') + (can ? '' : ' disabled') + '> On the form</label>'
+            + '<label><input type="checkbox" data-w347do="multi" data-f="' + fi + '"' + (f.m ? ' checked' : '') + (can ? '' : ' disabled') + '> Several choices can be tapped</label>'
+            + (can ? '<button type="button" class="w347lk" data-w347do="delq" data-f="' + fi + '">Remove this question</button>' : '') + '</div>')
+        + '<div class="w347os">' + (f.o || []).map(function (o, oi) { return optRow(f, fi, o, oi, can); }).join('') + '</div>'
+        + (can && !f.core && (f.o || []).length < 8 ? '<button type="button" class="w347lk" data-w347do="addopt" data-f="' + fi + '">+ Add a choice</button>' : '') + '</div>';
+    }).join('');
+    h += can ? '<div class="w347ft">' + ((d.fields || []).length < 12 ? '<button type="button" class="w347b" data-w347do="addq">+ Add a question</button>' : '')
+        + '<button type="button" class="w347b pri" data-w347do="save"' + (F.busy ? ' disabled' : '') + '>Save the form</button>' + (F.dirty ? '<span class="w347m">Not saved yet.</span>' : (F.form.updated_at ? '<span class="w347m">Last saved ' + E(String(F.form.updated_at).slice(0, 10)) + (F.form.updated_by && F.form.updated_by !== 'wave347' ? ' by ' + E(F.form.updated_by) : '') + '.</span>' : '')) + '</div>'
+      : '<p class="w347m">The Program Development team, leads and admins change this form.</p>';
+    return h;
+  }
+  function html() {
+    css();
+    return '<section class="w347c"><h3>The count, live</h3><div id="w347live">' + liveInner() + '</div></section>'
+      + '<section class="w347c"><h3>The count: its questions</h3><div id="w347ed">' + editorHtml() + '</div></section>'
+      + '<section class="w347c quiet"><h3>Where the other answers are</h3><p class="w347m">The volunteers’ survey and the community leads’ debrief are on each person’s own page after a serving; their questions are in Volunteer Manager, Settings, Text settings. Their answers are on the Dashboard tab.</p></section>';
+  }
+  function redraw() { var el = document.getElementById('w347ed'); if (el) el.innerHTML = editorHtml(); }
+  document.addEventListener('input', function (e) {
+    var t = e.target; if (!t || !t.getAttribute || !t.hasAttribute('data-w347i') || !F.edit) return;
+    var p = t.getAttribute('data-w347i').split('.'), f = F.edit.fields[Number(p[0])]; if (!f) return;
+    if (p.length === 2) f[p[1]] = t.value; else if (f.o && f.o[Number(p[1])]) f.o[Number(p[1])][p[2]] = t.value;
+    if (!F.dirty) { F.dirty = true; var ft = document.querySelector('#w347ed .w347ft .w347m'); if (ft) ft.textContent = 'Not saved yet.'; }
+  });
+  async function act(t) {
+    var a = t.getAttribute('data-w347do'), d = F.edit; if (!d) return;
+    var fi = Number(t.getAttribute('data-f')), f = d.fields[fi];
+    if (a === 'active' && f) { f.active = t.checked; F.dirty = true; redraw(); return; }
+    if (a === 'multi' && f) { f.m = t.checked; F.dirty = true; redraw(); return; }
+    if (a === 'addopt' && f) { f.o.push({ v: '', en: '', fr: '', active: true }); F.dirty = true; redraw(); var ins = document.querySelectorAll('#w347ed .w347f')[fi]; if (ins) { var l = ins.querySelectorAll('.w347o input[data-w347i$=".en"]'); if (l.length) l[l.length - 1].focus(); } return; }
+    if (a === 'delopt' && f) { if (f.o.length <= 1) { say('A question needs at least one choice.'); return; } f.o.splice(Number(t.getAttribute('data-o')), 1); F.dirty = true; redraw(); return; }
+    if (a === 'delq' && f && !f.core) { d.fields.splice(fi, 1); F.dirty = true; redraw(); return; }
+    if (a === 'addq') { d.fields.push({ k: '', core: false, active: true, m: false, en: '', fr: '', o: [{ v: '', en: '', fr: '', active: true }, { v: '', en: '', fr: '', active: true }] }); F.dirty = true; redraw(); var qs = document.querySelectorAll('#w347ed .w347f'); if (qs.length) { var q = qs[qs.length - 1].querySelector('input'); if (q) q.focus(); } return; }
+    if (a === 'save') {
+      if (F.busy) return;
+      var out = clone(d), keys = out.fields.map(function (x) { return x.k; }).filter(Boolean), bad = '';
+      out.fields.forEach(function (x) {
+        if (!String(x.en || '').trim()) bad = bad || 'Every question needs its English words.';
+        if (!x.k) { x.k = slug(x.en, keys); keys.push(x.k); }
+        var vs = x.o.map(function (o) { return o.v; }).filter(Boolean);
+        x.o.forEach(function (o) { if (!String(o.en || '').trim()) bad = bad || 'Every choice needs its English words.'; if (!o.v) { o.v = slug(o.en, vs); vs.push(o.v); } });
+      });
+      if (bad) { say(bad); return; }
+      F.busy = true; redraw();
+      try { var r = await db.rpc('pb_form_save', { p_key: 'count', p_def: out }); if (r && r.error) throw r.error; F.form = r.data; F.edit = clone(F.form.def); F.dirty = false; say('The count form is saved'); }
+      catch (e) { say('Could not save: ' + msgOf(e)); }
+      F.busy = false; redraw(); var lv = document.getElementById('w347live'); if (lv) lv.innerHTML = liveInner();
+    }
+  }
+  document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('#programs button[data-w347do]') : null; if (t) { e.preventDefault(); act(t); } });
+  document.addEventListener('change', function (e) { var t = e.target; if (t && t.matches && t.matches('#programs input[type="checkbox"][data-w347do]')) act(t); });
+  window.addEventListener('beforeunload', function (e) { if (F.dirty && on()) { e.preventDefault(); e.returnValue = ''; } });
+  var done = false;
+  function css() {
+    if (done) return; done = true;
+    var G = '#103F39', MUT = '#5a6663', LINE = 'rgba(16,63,57,.10)', P = '#programs ';
+    var st = document.createElement('style'); st.id = 'wa347css';
+    st.textContent = P + '.w347c{background:#fff;border:1px solid ' + LINE + ';border-radius:14px;padding:18px 20px;margin:0 0 14px;}'
+      + P + '.w347c h3{margin:0 0 10px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:' + G + ';}'
+      + P + '.w347c.quiet{background:transparent;}' + P + '.w347m{margin:6px 0;font-size:13px;line-height:1.5;color:' + MUT + ';}' + P + '.w347m a{color:' + G + ';font-weight:600;}'
+      + P + '.w347ev{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;font-size:14.5px;color:#1F201E;}'
+      + P + '.w347pill{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(16,63,57,.07);font-size:12px;font-weight:600;color:' + MUT + ';}' + P + '.w347pill.on{background:rgba(42,140,122,.16);color:#1c6b5d;}'
+      + P + '.w347big{display:flex;align-items:baseline;gap:10px;margin:12px 0 6px;}' + P + '.w347big b{font:700 54px/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:' + G + ';font-variant-numeric:tabular-nums;}' + P + '.w347big span{font-size:13.5px;color:' + MUT + ';}'
+      + P + '.w347gs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px 24px;margin:12px 0 6px;}'
+      + P + '.w347g h5{margin:0 0 6px;font-size:12.5px;font-weight:700;color:' + G + ';}'
+      + P + '.w347g .r{display:grid;grid-template-columns:minmax(0,1fr) 84px 30px;align-items:center;gap:8px;font-size:13px;padding:2px 0;}'
+      + P + '.w347g .l{overflow-wrap:anywhere;}' + P + '.w347g .b{height:6px;border-radius:6px;background:rgba(16,63,57,.08);overflow:hidden;}' + P + '.w347g .b i{display:block;height:100%;background:#2A8C7A;border-radius:6px;}'
+      + P + '.w347g .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;}'
+      + P + '.w347f{padding:14px 0;border-top:1px solid ' + LINE + ';}' + P + '.w347f.off{opacity:.6;}'
+      + P + '.w347fh,' + P + '.w347o{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px;gap:8px;align-items:center;margin:0 0 6px;}'
+      + P + '.w347fh input{font-weight:600;}' + P + '.w347os{margin:8px 0 2px 16px;}'
+      + P + '.w347c input[type="text"]{min-height:40px;padding:7px 10px;border:1px solid rgba(16,63,57,.22);border-radius:10px;background:#fff;font:inherit;font-size:14px;color:#1F201E;min-width:0;width:100%;box-sizing:border-box;}'
+      + P + '.w347n{margin:2px 0 4px;font-size:12px;color:' + MUT + ';}'
+      + P + '.w347fo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:13px;margin:4px 0;}' + P + '.w347fo label{display:inline-flex;align-items:center;gap:7px;cursor:pointer;min-height:32px;}' + P + '.w347fo input{width:17px;height:17px;accent-color:' + G + ';}'
+      + P + '.w347x{width:32px;height:32px;border:0;border-radius:50%;background:none;color:' + MUT + ';font-size:18px;line-height:1;cursor:pointer;}'
+      + P + '.w347lk{border:0;background:none;padding:6px 0;font:600 13px/1.3 inherit;font-family:inherit;color:' + G + ';cursor:pointer;text-decoration:underline;text-underline-offset:3px;}'
+      + P + '.w347ft{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px;padding-top:14px;border-top:1px solid ' + LINE + ';}'
+      + P + '.w347b{font:600 13.5px/1 inherit;font-family:inherit;padding:11px 16px;border-radius:999px;border:1px solid rgba(16,63,57,.25);background:#fff;color:' + G + ';cursor:pointer;touch-action:manipulation;transition:transform .12s cubic-bezier(.23,1,.32,1);}'
+      + P + '.w347b.pri{background:' + G + ';color:#fff;border-color:' + G + ';}' + P + '.w347b:active{transform:scale(.97);}' + P + '.w347b[disabled]{opacity:.55;cursor:default;}'
+      + '@media (hover:hover) and (pointer:fine){' + P + '.w347x:hover{background:rgba(179,64,47,.1);color:#B3402F;}}'
+      + '@media (max-width:640px){' + P + '.w347fh,' + P + '.w347o{grid-template-columns:minmax(0,1fr) 32px;}' + P + '.w347fh input:nth-child(2),' + P + '.w347o input:nth-child(2){grid-column:1;}' + P + '.w347os{margin-left:0;}}'
+      + '@media (pointer:coarse){' + P + '.w347c input[type="text"]{font-size:16px;}}';
+    document.head.appendChild(st);
+  }
+  window.w347 = { html: html, load: load, state: function () { return F; } };
+})();
+

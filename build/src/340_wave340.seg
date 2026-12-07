@@ -1,0 +1,236 @@
+/* =====================================================================
+   WA v340 Email beside every text, each person's link, the words they got (13/11/26)
+   =====================================================================
+   Steel (13/11/26): "Could the team be able to see what link they should send to each volunteer because they can't see
+   what each person gets on their end, only the answers if it's automatically sent by text. Also for every text option
+   there should be an email option as well." Automatic volunteer messages were paused the night before (12/11/26) and the
+   ops team now sends each round itself (the round tasks, wa340_round_tick).
+   - Messages and links (was the Text log, on each serving): under each person, their own link (Copy their link, See
+     their page with ?test=1, which saves nothing; Make their link when they have none), and every message is a button
+     that shows its exact words with Copy the words. Emails show too: the ones sent instead of a text, the confirmation
+     emails and the itinerary emails.
+   - Send by Email, Text or Both (email first, Steel's rule of 11/11/26) on Ask to confirm (was Text to confirm),
+     Message volunteers (was Text volunteers), Still in?, Find volunteers and the replies in a conversation. The choice
+     is remembered for this visit only. Emails go through wa340_email_drain (every minute) from welfareavenue.com, in the
+     person's language, with their link as a button; replies come back to whoever sent it.
+   The database checks every call (wa256_can_text). No timers here. ASCII only.
+   ===================================================================== */
+(function () {
+  'use strict';
+  if (window.w340) return;
+  var GREEN = '#103F39', MUTED = '#585B57', FLAG = '#B3402F';
+  var S = { ch: {}, rows: {}, can: false, words: {} };
+  var CH = [['email', 'Email'], ['text', 'Text'], ['both', 'Both']];
+
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function T(m) { try { if (typeof toast === 'function') toast(m); } catch (e) { /* fine */ } }
+  function msgOf(e) { return String((e && (e.message || e.details)) || e || '').replace(/^.*?ERROR:\s*/, '').slice(0, 160); }
+
+  /* ---------- Send by: Email, Text or Both ---------- */
+  function ch(key, def) { var v = S.ch[key]; return v === 'text' || v === 'email' || v === 'both' ? v : (def || 'email'); }
+  function pick(key, def, compact) {
+    var cur = ch(key, def);
+    return '<div class="w340ch' + (compact ? ' sm' : '') + '" role="radiogroup" aria-label="Send by">' + (compact ? '' : '<span>Send by</span>')
+      + CH.map(function (c) {
+        return '<label><input type="radio" name="w340-' + key + '" value="' + c[0] + '" data-w340ch="' + key + '"' + (cur === c[0] ? ' checked' : '') + '> ' + c[1] + '</label>';
+      }).join('') + '</div>';
+  }
+  function recruitSel(R) {
+    var v = R.textThem === false ? 'none' : (R.ch && R.ch !== 'none' ? R.ch : 'email');
+    return '<select data-rtextch aria-label="How to reach them">' + [['email', 'Email them'], ['text', 'Text them'], ['both', 'Text and email them'], ['none', 'Just add them, no message']].map(function (o) {
+      return '<option value="' + o[0] + '"' + (v === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+    }).join('') + '</select>';
+  }
+
+  /* ---------- copy ---------- */
+  function fallbackCopy(t) {
+    var a = document.createElement('textarea'); a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.top = '0'; a.style.opacity = '0';
+    document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } a.remove(); return ok;
+  }
+  function copy(t, what) {
+    var done = function (ok) { T(ok ? what + ' copied' : 'Could not copy: select it and copy it yourself'); };
+    try {
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(function () { done(true); }, function () { done(fallbackCopy(t)); }); return; }
+    } catch (e) { /* fall through */ }
+    done(fallbackCopy(t));
+  }
+
+  /* ---------- Messages and links: under each person ---------- */
+  function shortLink(u) { return String(u || '').replace(/^https?:\/\//, ''); }
+  function logRow(r, L) {
+    if (!r) return '';
+    if (L && typeof L.can_text === 'boolean') S.can = L.can_text;
+    S.rows[String(r.id)] = r;
+    var h = '<div class="w340l" data-w340row="' + E(r.id) + '">';
+    if (r.link) {
+      h += '<span class="lb">Their link</span><code title="' + E(r.link) + '">' + E(shortLink(r.link)) + '</code>'
+        + '<button type="button" class="w340b" data-w340copy="' + E(r.link) + '">Copy their link</button>'
+        + '<a class="w340b" href="' + E(r.link) + '?test=1" target="_blank" rel="noopener" title="Opens their page as a preview: nothing you tap is saved">See their page</a>';
+    } else if (S.can) {
+      h += '<span class="lb">No link yet</span><button type="button" class="w340b" data-w340mk="' + E(r.id) + '">Make their link</button>';
+    }
+    if (r.email === false) h += '<span class="w340n">No email on file</span>';
+    return h + '<div class="w340w" data-w340w="' + E(r.id) + '" hidden></div></div>';
+  }
+  function kindName(x) {
+    var K = { confirm: 'Confirmation', reminder: 'Reminder', checkin: 'Check-in', signup: 'Sign-up message', recruit: 'Invitation', reconfirm: 'Still in?', itinerary: 'Itinerary', survey: 'Thank-you and survey', ack: 'Thank-you', manual: 'Message', reply: 'Reply' };
+    return (K[x.kind] || 'Message') + (x.ch === 'email' ? ', by email' : ', by text');
+  }
+  function showWords(rid, i, btn) {
+    var r = S.rows[String(rid)], x = r && r.texts && r.texts[i]; if (!x) return;
+    var box = document.querySelector('.w340w[data-w340w="' + rid + '"]'); if (!box) return;
+    var key = rid + ':' + i;
+    if (!box.hidden && box.getAttribute('data-w340k') === key) { box.hidden = true; box.innerHTML = ''; if (btn) btn.setAttribute('aria-expanded', 'false'); return; }
+    S.words[key] = String(x.body || '');
+    box.setAttribute('data-w340k', key);
+    box.innerHTML = '<p class="h">' + E(kindName(x)) + '</p><p class="tx">' + E(x.body || '').replace(/\n/g, '<br>') + '</p>'
+      + (x.error && x.status !== 'sent' ? '<p class="er">' + E(x.error) + '</p>' : '')
+      + '<button type="button" class="w340b" data-w340cw="' + E(key) + '">Copy the words</button>';
+    box.hidden = false;
+    document.querySelectorAll('.w340m[data-w340r="' + rid + '"]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+  }
+  async function makeLink(rid, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Making it…'; }
+    try {
+      var r = await db.rpc('wa340_roster_link', { p_roster: Number(rid) });
+      if (r && r.error) throw r.error;
+      var row = S.rows[String(rid)] || { id: rid }; row.link = r.data && r.data.url;
+      var el = document.querySelector('.w340l[data-w340row="' + rid + '"]');
+      if (el) { var t = document.createElement('div'); t.innerHTML = logRow(row); el.replaceWith(t.firstChild); }
+      T('Their link is ready');
+    } catch (e) { T('Could not make the link: ' + msgOf(e)); if (btn) { btn.disabled = false; btn.textContent = 'Make their link'; } }
+  }
+
+  /* ---------- Message volunteers: by email or both ---------- */
+  var P = { payload: null };
+  async function peopleFor(aud, stat) {
+    var ids = [];
+    try {
+      if (aud === 'roster' && typeof WA_VOL_DETAIL !== 'undefined' && WA_VOL_DETAIL) {
+        (WA_VOL_DETAIL.roster || []).forEach(function (r) {
+          if (stat && String(r.status || '').toLowerCase().indexOf(stat) !== 0) return;
+          if (r.person_id && ids.indexOf(r.person_id) < 0) ids.push(r.person_id);
+        });
+      } else {
+        if (typeof waVolLoadPeople === 'function') await waVolLoadPeople();
+        (WA_VOL_PEOPLE || []).forEach(function (p) {
+          if (aud === 'all' || (p.tags || []).indexOf(aud) >= 0 || (p.roles || []).indexOf(aud) >= 0) ids.push(p.id);
+        });
+      }
+    } catch (e) { /* none */ }
+    return ids.slice(0, 200);
+  }
+  function addOut(html) {
+    var out = document.getElementById('vtOut'); if (!out) return;
+    var d = document.createElement('div'); d.className = 'w340out'; d.innerHTML = html; out.appendChild(d);
+  }
+  async function sendEmails(pl) {
+    var r = await db.rpc('wa340_message_people', { p_people: pl.p_people, p_message: pl.p_message, p_event: pl.p_event, p_event_date: pl.p_event_date, p_role: pl.p_role, p_dry: false });
+    if (r && r.error) throw r.error;
+    return (r && r.data) || {};
+  }
+  function wrapCompose() {
+    if (typeof window.waTxtPreview !== 'function' || window.waTxtPreview.__w340) return;
+    var origPrev = window.waTxtPreview, origSend = window.waTxtSend;
+    var np = async function (ev, dateStr) {
+      var c = ch('vt', 'email'); P.payload = null;
+      if (c === 'text') return origPrev.apply(this, arguments);
+      var out = document.getElementById('vtOut');
+      var msg = ((document.getElementById('vtMsg') || {}).value || '').trim();
+      if (msg.length < 5) { T('Write the message first'); return; }
+      var aud = (document.getElementById('vtAud') || {}).value || 'all';
+      var stat = aud === 'roster' ? ((document.getElementById('vtStat') || {}).value || '') : '';
+      if (c === 'both') await origPrev.apply(this, arguments);
+      else if (out) out.innerHTML = '<p class="m-sub">Building the preview…</p>';
+      var ids = await peopleFor(aud, stat);
+      if (c === 'email' && out) out.innerHTML = '';
+      if (!ids.length) { addOut('<p class="m-sub">Nobody in that group to email.</p>'); return; }
+      var role = ['cook', 'driver', 'server', 'dishwasher', 'photographer'].indexOf(aud) >= 0 ? aud : null;
+      var r;
+      try { r = await db.rpc('wa340_message_people', { p_people: ids, p_message: msg, p_event: ev ? ev.id : null, p_event_date: dateStr || null, p_role: role, p_dry: true }); if (r && r.error) throw r.error; }
+      catch (e) { addOut('<p class="m-sub">The email preview did not load: ' + E(msgOf(e)) + '</p>'); return; }
+      var d = (r && r.data) || {}, n = d.recipients || 0;
+      P.payload = { p_people: ids, p_message: msg, p_event: d.event_id || (ev ? ev.id : null), p_event_date: dateStr || null, p_role: role, n: n };
+      var rows = (d.previews || []).slice(0, 6).map(function (p) {
+        return '<div class="w340pv"><b>' + E(p.name || '') + '</b> <span>' + E(p.email || '') + '</span><br>' + E(p.text || '') + '</div>';
+      }).join('');
+      var textBtn = document.getElementById('vtSend');
+      var h = '<h4>' + n + (n === 1 ? ' email ready' : ' emails ready') + '</h4>'
+        + (d.no_email ? '<p class="m-sub">' + d.no_email + ' in this group ' + (d.no_email === 1 ? 'has' : 'have') + ' no email on file' + (c === 'both' ? ' (they still get the text if they have a phone)' : (d.no_email === 1 ? ' and gets nothing' : ' and get nothing')) + '.</p>' : '')
+        + rows + (n > 6 ? '<p class="m-sub">plus ' + (n - 6) + ' more with the same wording.</p>' : '')
+        + '<p class="m-sub">From welfareavenue.com, within a minute or two. Replies come back to you.</p>';
+      if (c === 'email' || !textBtn) h += '<div class="m-actions"><button class="btn" id="vtSend340"' + (n ? '' : ' disabled') + '>Send ' + n + (n === 1 ? ' email' : ' emails') + '</button></div>';
+      addOut(h);
+      if (c === 'both' && textBtn && n) textBtn.textContent = textBtn.textContent + ' and ' + n + (n === 1 ? ' email' : ' emails');
+      var b = document.getElementById('vtSend340');
+      if (b) b.addEventListener('click', async function () {
+        if (!P.payload || b.disabled) return; b.disabled = true; b.textContent = 'Sending…';
+        try { var res = await sendEmails(P.payload); try { closeModal(); } catch (e) { /* fine */ } T((res.recipients || 0) + (res.recipients === 1 ? ' email' : ' emails') + ' on their way'); }
+        catch (e) { T('Could not send: ' + msgOf(e)); b.disabled = false; b.textContent = 'Send ' + n + ' emails'; }
+      });
+    };
+    np.__w340 = true;
+    window.waTxtPreview = np;
+    if (typeof origSend === 'function' && !origSend.__w340) {
+      var ns = async function () {
+        var pl = P.payload, c = ch('vt', 'email');
+        await origSend.apply(this, arguments);
+        if (c === 'both' && pl && pl.n) {
+          try { var res = await sendEmails(pl); T((res.recipients || 0) + (res.recipients === 1 ? ' email' : ' emails') + ' on their way too'); }
+          catch (e) { T('The texts went, but the emails did not: ' + msgOf(e)); }
+        }
+        P.payload = null;
+      };
+      ns.__w340 = true;
+      window.waTxtSend = ns;
+    }
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.getAttribute) return;
+    var k = t.getAttribute('data-w340ch'); if (k && t.checked) { S.ch[k] = t.value; }
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var el;
+    if ((el = t.closest('[data-w340copy]'))) { e.preventDefault(); copy(el.getAttribute('data-w340copy'), 'Their link'); return; }
+    if ((el = t.closest('[data-w340cw]'))) { e.preventDefault(); copy(S.words[el.getAttribute('data-w340cw')] || '', 'The words'); return; }
+    if ((el = t.closest('[data-w340mk]'))) { e.preventDefault(); makeLink(el.getAttribute('data-w340mk'), el); return; }
+    if ((el = t.closest('.w340m[data-w340r]'))) { e.preventDefault(); showWords(el.getAttribute('data-w340r'), Number(el.getAttribute('data-w340i')), el); return; }
+  });
+
+  /* ---------- styles ---------- */
+  function css() {
+    if (document.getElementById('w340css')) return;
+    var st = document.createElement('style'); st.id = 'w340css';
+    st.textContent = ''
+      + '.w340ch{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 10px;font-size:13px;}'
+      + '.w340ch>span{color:' + MUTED + ';margin-right:4px;}'
+      + '.w340ch label{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border:1px solid rgba(16,63,57,.22);border-radius:999px;background:#fff;color:' + GREEN + ';cursor:pointer;min-height:32px;transition:transform 160ms cubic-bezier(.23,1,.32,1);}'
+      + '.w340ch label:active{transform:scale(.97);}'
+      + '.w340ch label:has(input:checked){background:' + GREEN + ';border-color:' + GREEN + ';color:#fff;}'
+      + '.w340ch input{margin:0;accent-color:' + GREEN + ';}'
+      + '.w340ch.sm{margin:0 6px 0 0;}.w340ch.sm label{padding:3px 9px;min-height:28px;font-size:12px;}'
+      + '.w340l{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 2px;font-size:12px;width:100%;}'
+      + '.w340l .lb{color:' + MUTED + ';}'
+      + '.w340l code{font-size:12px;background:#F6F1E6;border-radius:6px;padding:2px 6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+      + '.w340b{font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid rgba(16,63,57,.22);background:#fff;color:' + GREEN + ';cursor:pointer;text-decoration:none;min-height:28px;display:inline-flex;align-items:center;transition:transform 160ms cubic-bezier(.23,1,.32,1);}'
+      + '.w340b:active{transform:scale(.97);}.w340b:disabled{opacity:.6;cursor:default;}'
+      + '.w340n{color:' + FLAG + ';}'
+      + 'button.w258t.w340m{font:inherit;cursor:pointer;border:0;text-decoration:underline dotted;text-underline-offset:2px;}'
+      + '.w340w{width:100%;background:#FBF8F1;border:1px solid rgba(16,63,57,.12);border-radius:10px;padding:8px 10px;margin-top:4px;}'
+      + '.w340w .h{margin:0 0 4px;font-weight:600;color:' + GREEN + ';}.w340w .tx{margin:0 0 6px;line-height:1.5;white-space:normal;overflow-wrap:anywhere;}.w340w .er{margin:0 0 6px;color:' + FLAG + ';}'
+      + '.w340out h4{margin:12px 0 4px;}.w340pv{border-top:1px solid rgba(127,127,127,.25);padding:6px 0;font-size:12px;overflow-wrap:anywhere;}.w340pv span{opacity:.6;}'
+      + '[data-rtextch]{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid rgba(16,63,57,.22);background:#fff;color:' + GREEN + ';}'
+      + '@media (max-width:640px){.w340ch label{min-height:36px;}.w340b{min-height:34px;}}';
+    document.head.appendChild(st);
+  }
+  css();
+  wrapCompose();
+  window.addEventListener('load', wrapCompose);
+
+  window.w340 = { ch: ch, pick: pick, recruitSel: recruitSel, logRow: logRow, wrapCompose: wrapCompose, state: function () { return S; } };
+})();
+

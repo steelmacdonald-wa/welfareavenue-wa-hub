@@ -34,7 +34,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa171) return; window.__wa171 = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', PURPLE = '#6F64AB', INK = '#1F201E', MUTED = '#797773';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', PURPLE = '#6F64AB', INK = '#1F201E', MUTED = '#585B57';
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var ST = 'https://zwnmulmnvopclzcvytce.supabase.co/storage/v1/object/public/content-images/';
@@ -272,6 +272,7 @@
   }
   function cardHtml(ev, D, cn) {
     var c = counts(D.roster, ev.id);
+    var q171 = [c.conf, c.list]; try { var q0 = window.w191 && w191.counts ? w191.counts(D) : null; if (q0 && q0.need) q171 = [q0.filled, q0.need + ' needed']; } catch (e) { /* fine */ }   /* WA v342: the same count as the header */
     var mode = S.mode || 'off';
     var up = ev.event_date > todayIso() && ev.status !== 'cancelled' && ev.status !== 'completed';
     var ad = autoDay(ev);
@@ -279,13 +280,14 @@
     if (!up) note = 'This serving is over, so no more confirmation texts go out.';
     else if (mode === 'off') note = 'Texts are off: nothing goes out until an admin switches them on in Text settings.';
     else if (mode === 'test') note = 'Test mode: only the test phone gets texts. Everyone else is held back.';
+    else if (window.w342 && !w342.auto()) note = 'Nothing goes out by itself: a person sends each round from Send now, above. Ask to confirm writes only to the people still waiting.';
     else note = (ad.day > todayIso() ? 'Confirmation texts go automatically on ' + fmtDay(ad.day, true) + ' at ' + ad.hour + ' am' : 'Confirmation texts go automatically, 9 am to 7 pm') + ' to everyone not yet confirmed. Anyone added later gets theirs right away; someone added more than 7 days out first gets a text saying they are signed up, with a link to add it to their calendar.' + ' The day before, confirmed volunteers get their itinerary; after the serving, their survey' + (String(S.cfg.sms_survey_roles || '*').trim() === '*' ? '' : ' (' + String(S.cfg.sms_survey_roles).split(',').map(function (x) { return one(x.trim()).toLowerCase(); }).join(', ') + ')') + '.';
     var reps = replies(ev.id).slice(0, 6);
     return '<h4>Texts <span class="mode ' + E(mode) + '">' + E(MODES[mode] || mode) + '</span></h4>'
-      + '<div class="w171nums"><div><b>' + c.conf + '</b><span>confirmed of ' + c.list + '</span></div><div><b>' + c.bytext + '</b><span>by text</span></div><div><b>' + c.waiting + '</b><span>waiting' + (c.texted ? ', ' + c.texted + ' texted' : '') + '</span></div><div><b>' + c.decl + '</b><span>can\u2019t make it</span></div></div>'
+      + '<div class="w171nums"><div><b>' + q171[0] + '</b><span>confirmed of ' + q171[1] + '</span></div><div><b>' + c.bytext + '</b><span>by text</span></div><div><b>' + c.waiting + '</b><span>waiting' + (c.texted ? ', ' + c.texted + ' texted' : '') + '</span></div><div><b>' + c.decl + '</b><span>can\u2019t make it</span></div></div>'
       + '<p class="w171note">' + E(note) + (c.nophone && up ? ' ' + c.nophone + ' on the list ' + (c.nophone === 1 ? 'has' : 'have') + ' no phone number.' : '') + '</p>'
       + '<div class="w171btns">'
-      + (cn.text && up ? '<button class="w171btn" data-w171send="1"' + (mode === 'off' ? ' disabled title="Texts are off"' : '') + '>Text to confirm</button>' : '')
+      + (cn.text && up ? '<button class="w171btn" data-w171send="1"' + (mode === 'off' ? ' disabled title="Texts are off"' : '') + '>Ask to confirm</button>' : '')
       + (cn.admin && up && (D.roster || []).length ? '<button class="w171btn ghost" data-w171test="1">Send me a test</button>' : '')
       + '<button class="w171btn ghost" data-w171set="1">Text settings</button></div>'
       + '<div class="w171h">Replies</div>' + (reps.length ? reps.map(function (m) { return repHtml(m, D); }).join('') : '<p class="w171note" style="margin:0">No texts back yet. YES and NO update the roster by themselves; anything else shows here for the team.</p>');
@@ -313,16 +315,16 @@
   function sendModal() {
     var ev = curEv(), D = curD(); if (!ev || !D) return;
     var rows = (D.roster || []).filter(function (r) { return !isOff(r) && !isConf(r) && !isDecl(r); });
-    var html = '<div class="w171m"><h3>Text to confirm</h3><p class="sub">' + E(fmtDay(ev.event_date, true)) + ' \u00b7 each person gets their own link to confirm their spot, from the ops line.</p>';
+    var html = '<div class="w171m"><h3>Ask to confirm</h3><p class="sub">' + E(fmtDay(ev.event_date, true)) + ' \u00b7 each person gets their own link to confirm their spot.</p>' + (window.w340 ? window.w340.pick('w171', 'email') : '');   /* wave340 */
     if (S.mode === 'test') html += '<div class="info">Test mode: only the test phone gets a text. The others are held back until texts are on.</div>';
     if (!rows.length) html += '<p>Everyone on this serving has answered. Nothing to send.</p>';
     rows.forEach(function (r) {
       var t = lastText(ev.id, r.id); var ph = phoneOf(r);
       var sent = t && (t.status === 'sent' || t.status === 'queued');
-      html += '<label class="row"><input type="checkbox" data-w171pick="' + r.id + '"' + (ph && !sent ? ' checked' : '') + (ph ? '' : ' disabled') + '><span class="who">' + E(r.person_name || 'Unnamed') + '<small>' + E(one(r.role)) + ' \u00b7 ' + (ph ? (sent ? 'texted ' + E(fmtWhen(t.sent_at || t.created_at)) + ' (not sent twice)' : 'not texted yet') : 'no phone number') + '</small></span></label>';
+      html += '<label class="row"><input type="checkbox" data-w171pick="' + r.id + '"' + (!sent ? ' checked' : '') + '><span class="who">' + E(r.person_name || 'Unnamed') + '<small>' + E(one(r.role)) + ' \u00b7 ' + (ph ? (sent ? 'texted ' + E(fmtWhen(t.sent_at || t.created_at)) + ' (not sent twice)' : 'not texted yet') : 'no phone: email only') + '</small></span></label>';
     });
     if (rows.length) html += '<div class="prev">Hi <first name>, it\u2019s Welfare Avenue! You\u2019re on the list as a <role> for our serving on ' + E(fmtDay(ev.event_date, true)) + '. Please confirm here: hub.welfareavenue.com/c/\u2026 (or reply YES or NO). Reply STOP to stop texts.</div><p class="w171note">Someone whose contact says French gets it in French. Anyone already texted for this serving is not texted again.</p>';
-    html += '<div class="foot"><button class="w171btn ghost" data-w171close="1">Cancel</button>' + (rows.length ? '<button class="w171btn" data-w171go="1">Send the texts</button>' : '') + '</div></div>';
+    html += '<div class="foot"><button class="w171btn ghost" data-w171close="1">Cancel</button>' + (rows.length ? '<button class="w171btn" data-w171go="1">Send</button>' : '') + '</div></div>';
     openModal(html);
   }
   async function sendGo(btn) {
@@ -331,11 +333,11 @@
     if (!ids.length) { T('Tick at least one person'); return; }
     S.busy = true; btn.disabled = true; btn.textContent = 'Sending\u2026';
     try {
-      var r = await db.rpc('wa171_text_to_confirm', { p_event: ev.id, p_roster: ids });
+      var r = await db.rpc('wa171_text_to_confirm', { p_event: ev.id, p_roster: ids, p_channel: (window.w340 ? window.w340.ch('w171', 'email') : 'text') });
       if (r.error) throw r.error;
       var d = r.data || {};
       var bits = [];
-      if (d.queued) bits.push(d.queued + ' text' + (d.queued === 1 ? '' : 's') + ' on the way');
+      if (d.queued) bits.push(d.queued + ' message' + (d.queued === 1 ? '' : 's') + ' on the way'); if (d.emailed) bits.push(d.emailed + ' confirmation email' + (d.emailed === 1 ? '' : 's') + ' sent');
       if (d.held_by_test_mode) bits.push(d.held_by_test_mode + ' held back by test mode');
       if (d.already_texted) bits.push(d.already_texted + ' already texted');
       if (d.no_phone) bits.push(d.no_phone + ' with no phone');
@@ -344,7 +346,7 @@
       T(bits.join(', ') || 'Nothing to send');
       closeModal();
       setTimeout(function () { loadMsgs(ev.id, true).then(paintCard); }, 2500);
-    } catch (e) { T('Could not send: ' + String((e && e.message) || e).slice(0, 90)); btn.disabled = false; btn.textContent = 'Send the texts'; }
+    } catch (e) { T('Could not send: ' + String((e && e.message) || e).slice(0, 90)); btn.disabled = false; btn.textContent = 'Send'; }
     S.busy = false;
   }
   /* ---------- Send me a test: as any role, as anyone on the list ----------
@@ -554,7 +556,7 @@
     return '<div class="w171h">Texts</div><div class="modes">'
       + opt('off', 'Off', 'Nothing is texted. Replies are still kept, and STOP is always honoured.')
       + opt('test', 'Test', 'Only the test phone gets texts; everyone else is held back. Use it to try the whole flow on yourself.')
-      + opt('live', 'On', 'Confirmation texts go to volunteers ' + (S.cfg.sms_confirm_days || 10) + ' days before each serving (then the Monday reminder and the Thursday check-in, see Setup), and YES, NO and STOP replies update the roster.')
+      + opt('live', 'On', 'Confirmation texts go to volunteers ' + (S.cfg.sms_confirm_days || 10) + ' days before each serving (then the Monday reminder and the Thursday check-in, see Settings), and YES, NO and STOP replies update the roster.')
       + '</div>' + (cn.admin ? '<div id="w171mconf"></div>' : '<p class="w171note">Only an admin can switch texts on or off.</p>');
   }
   async function settingsModal() {

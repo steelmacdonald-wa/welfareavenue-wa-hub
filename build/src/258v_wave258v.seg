@@ -26,7 +26,7 @@
 (function () {
   'use strict';
   if (window.__wa258v) return; window.__wa258v = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', MUTED = '#797773';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', MUTED = '#585B57';
   var S = { owners: null, ownersAt: 0, ownersBusy: null, mineOn: false, log: {}, logAt: {}, logBusy: {}, cont: {}, contAt: 0, contBusy: null, filter: 'all', checking: false };
   try { S.mineOn = localStorage.getItem('wa258mine') === '1'; } catch (e) { /* fine */ }
   var ROLES = [['team_leader', 'Team leader'], ['cook', 'Cook'], ['driver', 'Driver'], ['server', 'Server'], ['dishwasher', 'Dishwasher'], ['photographer', 'Photographer'], ['videographer', 'Videographer'], ['community_debrief', 'Community lead']];
@@ -94,7 +94,9 @@
     if (x.kind === 'manual' || x.kind === 'reply') k = (x.kind === 'reply' ? 'Reply' : 'Text') + (x.by && x.by.indexOf('@') > 0 ? ' from ' + nameOf(x.by) : x.by === 'Quo app' ? ' from the Quo app' : '');
     var st = x.status === 'queued' ? ['wait', 'waiting to send'] : x.status === 'failed' ? ['bad', 'failed' + (x.error ? ': ' + x.error : '')] : x.status === 'skipped' ? ['mute', 'skipped' + (x.error ? ': ' + x.error : '')]
       : x.delivery === 'delivered' ? ['ok', 'delivered'] : (x.delivery === 'undelivered' || x.delivery === 'failed') ? ['bad', 'not delivered'] : ['', 'sent'];
-    return { cls: st[0], txt: k + ': ' + st[1], at: whenTxt(x.at) };
+    if (x.ch === 'email' && x.status === 'sent') st = [x.delivery === 'email_failed' ? 'bad' : 'ok', (x.delivery === 'email340_pending' || x.delivery === 'email_pending') ? 'emailing' : 'emailed'];   /* wave340 */
+    if (x.ch === 'email') k = k.replace(/^Text\b/, 'Message');
+    return { cls: st[0], txt: k + (x.ch === 'email' ? ' (email)' : '') + ': ' + st[1], at: whenTxt(x.at) };
   }
   function lastAuto(lr) {
     var auto = (lr && lr.texts || []).filter(function (x) { return ['confirm', 'reminder', 'checkin', 'signup', 'recruit', 'reconfirm'].indexOf(x.kind) >= 0; });
@@ -109,7 +111,7 @@
     var n = 0; (L.rows || []).forEach(function (r) { (r.texts || []).forEach(function (x) { if (x.kind === s.kind && x.status === 'sent') n++; }); });
     var at = String(s.at || ''), d = at.slice(0, 10), t = at.slice(11, 16);
     var past = d < new Date().toISOString().slice(0, 10);
-    var state = !s.on ? 'off' : n ? n + ' sent' : s.kind === 'deadline' ? '' : past ? 'none sent' : 'planned';
+    var state = !s.on ? 'off' : n ? n + ' sent' : s.kind === 'deadline' ? '' : past ? 'none sent' : (window.w342 && !w342.auto() ? 'to send' : 'planned');
     return { label: s.label, when: dayTxt(d) + (t ? ', ' + hm(t) : ''), who: s.who, state: state, on: s.on, done: n > 0, kind: s.kind };
   }
 
@@ -117,12 +119,12 @@
   function stripHtml(L) {
     var sch = (L.schedule || []).map(function (s) { return schedLine(s, L); });
     var own = S.owners && S.owners.owners ? groupOwners(S.owners.owners) : '';
-    return '<div class="w258strip" data-w258="strip"><div class="hd"><b>Texts to volunteers</b><span>9 am to 7 pm, from the ops line. Each one once.</span></div>'
+    return '<div class="w258strip" data-w258="strip"><div class="hd"><b>The rounds for this event</b><span>' + (window.w342 && !w342.auto() ? 'A person sends each one from Messages to volunteers, below. Each goes once per person.' : 'They go out by themselves on these dates, once per person; texts between 9 am and 7 pm.') + '</span></div>'
       + '<ol class="sch">' + sch.map(function (x) {
         return '<li class="' + (x.kind === 'deadline' ? 'dl' : x.done ? 'done' : !x.on ? 'off' : '') + '" title="' + E(x.who) + '"><b>' + E(x.label) + '</b><span>' + E(x.when) + '</span>' + (x.state ? '<i>' + E(x.state) + '</i>' : '') + '</li>';
       }).join('') + '</ol>'
       + '<div class="ft">' + (own ? '<span class="own">' + own + '</span>' : '')
-      + '<span class="bt"><button type="button" class="w258b pri" data-w258go="log">Text log</button>'
+      + '<span class="bt"><button type="button" class="w258b pri" data-w258go="log">Messages and links</button>'
       + (mine().length ? '<button type="button" class="w258b' + (S.mineOn ? ' on' : '') + '" data-w258go="mine" aria-pressed="' + S.mineOn + '">My roles</button>' : '')
       + '<button type="button" class="w258b" data-w258go="owners">Role owners</button></span></div></div>';
   }
@@ -136,12 +138,12 @@
     function add(k, v) { if (v !== undefined && v !== null && String(v).trim() !== '') rows.push([k, String(v)]); }
     if (role === 'cook') {
       var loc = c.cook_location === 'home' ? 'Pick-up' : c.cook_location === 'drop off' ? 'Drop-off' : (d.pickup_dropoff && d.pickup_dropoff !== 'TBD' ? d.pickup_dropoff : '');
-      add('Food', loc);
-      if (loc === 'Pick-up') add('Address', [c.address || d.address, c.postal_code].filter(Boolean).join(', ') + (c.neighbourhood ? ' (' + c.neighbourhood + ')' : ''));
+      if (!window.w304) add('Food', loc);   /* wave304: editable on the card instead */
+      if (loc === 'Pick-up' && !window.w304) add('Address', [c.address || d.address, c.postal_code].filter(Boolean).join(', ') + (c.neighbourhood ? ' (' + c.neighbourhood + ')' : ''));
       var rc = (S.recipes || {})[String(r.recipe_id)]; add('Cooking', rc || d.type_of_food);
       var ing = c.ingredients === 'need' ? 'Needs them sent' : c.ingredients === 'own' ? 'Using their own' : d.ingredients_delivered === 'Yes' ? 'Needs them sent' : d.ingredients_delivered === 'No' ? 'Using their own' : '';
-      add('Ingredients', ing);
-      if (Array.isArray(c.delivery_windows) && c.delivery_windows.length) add('Delivery days', c.delivery_windows.map(function (k) { return { wed: 'Wed', thu: 'Thu', fri: 'Fri', sun: 'Sun' }[k] || k; }).join(', '));
+      if (!window.w304) add('Ingredients', ing);
+      if (!window.w304 && Array.isArray(c.delivery_windows) && c.delivery_windows.length) add('Delivery days', c.delivery_windows.map(function (k) { return { wed: 'Wed', thu: 'Thu', fri: 'Fri', sun: 'Sun' }[k] || k; }).join(', '));
       if (c.stay_to_serve === true) add('Stays to serve', 'Yes'); else if (c.stay_to_serve === false) add('Stays to serve', 'No');
     } else if (role === 'driver') {
       add('Car', [c.vehicle, c.model].filter(Boolean).join(' ') || (S.cars || {})[String(r.person_id)]);
@@ -183,7 +185,8 @@
     if (lr && !lr.partner && !lr.phone && !gone(r)) out.push('<span class="w258t bad">No phone number</span>');
     var la = lastAuto(lr); if (la) { var l = textLabel(la); out.push('<span class="w258t ' + l.cls + '" title="' + E(l.at) + '">' + E(l.txt.replace(/: (.{40}).+$/, ': $1\u2026')) + '</span>'); }
     var sheet = d.source === 'sheet' && !d.sheet_checked && !d.partner && !gone(r);
-    var h = answersHtml(r) + out.join('');
+    var h = answersHtml(r) + (window.w304 ? window.w304.html(r) : '') + out.join('');   /* wave304: a cook's food and ingredients */
+    if (window.w307 && !(d.partner === true && !r.person_id)) h += window.w307.chip(r);   /* wave307: each person's answers */
     if (sheet) h += '<span class="w258sheet">From the old sheet: check' + (staff() ? '<span class="bt"><button type="button" data-w258keep="' + r.id + '" title="Keep ' + E(r.person_name || 'them') + ' on this serving">Keep</button><button type="button" data-w258rm="' + r.id + '" title="Take ' + E(r.person_name || 'them') + ' off this serving">Remove</button></span>' : '') + '</span>';
     return h;
   }
@@ -205,7 +208,7 @@
     var menu = document.querySelector('#w119 .acts .menu');
     if (menu && !menu.querySelector('[data-w258go="log"]')) {
       var t171 = menu.querySelector('[data-w191go="text171"]');
-      var b = document.createElement('button'); b.setAttribute('data-w258go', 'log'); b.textContent = 'Text log';
+      var b = document.createElement('button'); b.setAttribute('data-w258go', 'log'); b.textContent = 'Messages and links';
       if (t171) t171.insertAdjacentElement('afterend', b); else menu.appendChild(b);
     }
     /* the cards */
@@ -260,19 +263,19 @@
     });
     var sch = (L.schedule || []).map(function (s) { return schedLine(s, L); });
     var chips = [['all', 'Everyone', c.all], ['undel', 'Not delivered or no phone', c.undel], ['noans', 'Not answered', c.noans]].concat(mi.length ? [['mine', 'My roles', c.mine]] : []);
-    return '<div class="w258m" id="w258m"><h3>Text log: ' + E(dayTxt(ev.date)) + (ev.code ? ' \u00b7 ' + E(ev.code) : '') + '</h3>'
-      + '<p class="m-sub">Every text the Hub sent for this serving, what Quo says happened to it, and who answered. Texts go between 9 am and 7 pm' + (L.mode && L.mode !== 'live' ? ' (texts are in ' + E(L.mode) + ' mode)' : '') + '. Anyone who has to cancel must tell us ' + E(L.notice_days || 4) + ' days before.</p>'
+    return '<div class="w258m" id="w258m"><h3>Messages and links: ' + E(dayTxt(ev.date)) + (ev.code ? ' \u00b7 ' + E(ev.code) : '') + '</h3>'
+      + '<p class="m-sub">Every text and email the Hub sent for this serving, what happened to it, and who answered. Tap a message to see its words. Each person\u2019s own link is under their name, to copy and send yourself. Texts go between 9 am and 7 pm' + (L.mode && L.mode !== 'live' ? ' (texts are in ' + E(L.mode) + ' mode)' : '') + '. Anyone who has to cancel must tell us ' + E(L.notice_days || 4) + ' days before.</p>'
       + '<ol class="w258sch">' + sch.map(function (x) { return '<li class="' + (x.kind === 'deadline' ? 'dl' : x.done ? 'done' : !x.on ? 'off' : '') + '"><b>' + E(x.label) + '</b><span>' + E(x.when) + '</span><em>' + E(x.who) + '</em>' + (x.state ? '<i>' + E(x.state) + '</i>' : '') + '</li>'; }).join('') + '</ol>'
       + '<div class="w258f">' + chips.map(function (x) { return '<button type="button" class="fchip' + (S.filter === x[0] ? ' on' : '') + '" data-w258f="' + x[0] + '">' + E(x[1]) + ' (' + x[2] + ')</button>'; }).join('') + '</div>'
       + (rows.length ? '<ul class="w258list">' + rows.map(function (r) {
         var a = answerOf(r);
-        var tx = (r.texts || []).map(function (x) { var l = textLabel(x); return '<span class="w258t ' + l.cls + '" title="' + E(l.at) + '">' + E(l.txt) + (l.at ? ' \u00b7 ' + E(l.at) : '') + '</span>'; }).join('');
+        var tx = (r.texts || []).map(function (x, i) { var l = textLabel(x); return x.body ? '<button type="button" class="w258t w340m ' + l.cls + '" data-w340r="' + r.id + '" data-w340i="' + i + '" aria-expanded="false" title="Show the words">' + E(l.txt) + (l.at ? ' \u00b7 ' + E(l.at) : '') + '</button>' : '<span class="w258t ' + l.cls + '" title="' + E(l.at) + '">' + E(l.txt) + (l.at ? ' \u00b7 ' + E(l.at) : '') + '</span>'; }).join('');   /* wave340: tap to see the words */
         return '<li><div class="who"><b>' + E(r.name || 'Unnamed') + '</b><span>' + E(roleName(r.role)) + (r.source === 'sheet' ? ' \u00b7 from the old sheet' : '') + '</span></div>'
           + '<span class="w258t ' + a[0] + '">' + E(a[1]) + '</span>'
-          + '<div class="tx">' + (tx || (r.phone ? '<span class="w258t mute">No text yet</span>' : '')) + (!r.phone ? '<span class="w258t bad">No phone number</span>' : '') + (r.replies ? '<span class="w258t">' + r.replies + ' repl' + (r.replies === 1 ? 'y' : 'ies') + '</span>' : '') + '</div></li>';
+          + '<div class="tx">' + (tx || (r.phone ? '<span class="w258t mute">No text yet</span>' : '')) + (!r.phone ? '<span class="w258t bad">No phone number</span>' : '') + (r.replies ? '<span class="w258t">' + r.replies + ' repl' + (r.replies === 1 ? 'y' : 'ies') + '</span>' : '') + '</div>' + (window.w340 ? window.w340.logRow(r, L) : '') + '</li>';
       }).join('') + '</ul>' : '<p class="m-sub">Nobody here.</p>')
       + '<div class="m-foot"><button type="button" class="btn" data-w258go="check"' + (S.checking ? ' disabled' : '') + '>' + (S.checking ? 'Checking with Quo\u2026' : 'Check delivery now') + '</button>'
-      + (L.can_text && c.noans ? '<button type="button" class="btn" data-w258go="text">Text the ones not answered</button>' : '')
+      + (L.can_text && c.noans ? '<button type="button" class="btn" data-w258go="text">Ask the ones not answered</button>' : '')
       + '<button type="button" class="btn primary" data-w258x>Close</button></div></div>';
   }
   async function openLog() {

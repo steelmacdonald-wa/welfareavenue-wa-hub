@@ -23,8 +23,8 @@ var WA26_Q = '';
   st.id = 'wa26css';
   st.textContent = '' +
     '.w26search{width:100%;max-width:340px;padding:8px 11px;border:1px solid rgba(127,127,127,.35);border-radius:9px;font-size:13px;margin:0 0 10px;}' +
-    '.w26c{border:0;background:none;cursor:pointer;font-size:11px;padding:0 5px 0 0;color:var(--wa-muted,#797773);}' +
-    '.w26n{display:inline-block;margin-left:6px;font-size:10.5px;color:var(--wa-muted,#797773);border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:0 6px;}' +
+    '.w26c{border:0;background:none;cursor:pointer;font-size:11px;padding:0 5px 0 0;color:var(--wa-muted,#585B57);}' +
+    '.w26n{display:inline-block;margin-left:6px;font-size:10.5px;color:var(--wa-muted,#585B57);border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:0 6px;}' +
     '.w26hide{display:none !important;}' +
     '.vl-d1,.vl-d2,.vl-d3{border-left:2px solid rgba(16,63,57,.14);padding-left:10px;}' +
     '.w26p > .vl-t > .vl-name{font-weight:600;}' +

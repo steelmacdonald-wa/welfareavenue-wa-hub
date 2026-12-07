@@ -20,7 +20,7 @@
   var GREEN = '#103F39', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A';
   var ROLES = [['cook', 'Cook'], ['driver', 'Driver'], ['server', 'Server'], ['dishwasher', 'Dishwashers'], ['photographer', 'Photographer'], ['videographer', 'Videographer'], ['community_debrief', 'Community lead'], ['team_leader', 'Team leader']];   /* wave239: videographer */
   var SOURCES = [['linkedin', 'LinkedIn'], ['cabm', 'CABM'], ['fcabq', 'Je B\u00e9n\u00e9vole'], ['email', 'Email'], ['referral', 'Referral'], ['website', 'Website'], ['event', 'An event'], ['manual', 'Other']];
-  var STATUS = [['received', 'To handle'], ['contacted', 'Contacted'], ['welcomed', 'Welcomed'], ['not_fit', 'Not a fit'], ['withdrawn', 'Withdrawn']];
+  var STATUS = [['received', 'New'], ['contacted', 'Reached out'], ['welcomed', 'Joined'], ['not_fit', 'Closed: not a fit'], ['withdrawn', 'Closed: no longer interested'], ['no_reply', 'Closed: no reply']];   /* wave309 */
   var V = { list: null, at: 0, loading: null, tab: 'open', role: '', src: '', q: '', open: {}, busy: false, n: null };
 
   function E(s) { return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -216,6 +216,7 @@
   function isOpen(a) { return a.status === 'received' || a.status === 'contacted'; }
   async function counts(noLoad) { if (!staff()) return; if (!noLoad) await load(true); try { if (window.WA_APP && typeof WA_APP.renderRail === 'function') WA_APP.renderRail(); } catch (e) { /* fine */ } try { document.dispatchEvent(new CustomEvent('w209count', { detail: V.n })); } catch (e) { /* fine */ } }
   function shown() {
+    if (window.w309) return window.w309.appShown(V);   /* wave309 */
     var q = lower(V.q);
     return (V.list || []).filter(function (a) {
       if (V.tab === 'open' && !isOpen(a)) return false;
@@ -257,14 +258,14 @@
     var cv = a.cv_url ? '<a class="w197b sm" href="' + E(a.cv_url) + '" target="_blank" rel="noopener">CV</a>' : (a.cv_path ? btn('CV', 'data-w209cv="' + E(a.cv_path) + '"', 'sm') : '');
     var stt = '<span class="w209st ' + E(a.status) + '">' + E(lbl(STATUS, a.status)) + '</span>';
     return '<li class="w209app" data-w209id="' + a.id + '"><div class="w209hd"><b>' + E(a.name) + '</b>' + stt + '</div>' +
-      '<div class="w209roles2">' + (a.roles || []).map(function (k) { return '<span class="w209chip">' + E(roleLabel(k)) + '</span>'; }).join('') + (a.role_text && (a.roles || []).length <= 1 ? '<small>' + E(a.role_text) + '</small>' : '') + '</div>' +
-      '<p class="w209meta">Applied ' + E(ago(a.applied_at)) + ' (' + E(day(a.applied_at)) + ') \u00b7 ' + E(lbl(SOURCES, a.source) || a.source) + (a.language ? ' \u00b7 ' + (a.language === 'fr' ? 'French' : a.language === 'en' ? 'English' : E(a.language)) : '') + '</p>' +
+      '<div class="w209roles2">' + (a.roles || []).map(function (k) { return '<span class="w209chip">' + E(roleLabel(k)) + '</span>'; }).join('') + (a.role_text && (a.roles || []).length <= 1 && lower(a.role_text) !== lower((a.roles || []).map(roleLabel).join(', ')) && lower(a.role_text) !== lower(a.roles && a.roles[0]) ? '<small>' + E(a.role_text) + '</small>' : '')   /* wave309: not twice */ + '</div>' +
+      '<p class="w209meta">Applied ' + E(ago(a.applied_at)) + ' (' + E(day(a.applied_at)) + ') \u00b7 ' + E(lbl(SOURCES, a.source) || a.source) + (a.language ? ' \u00b7 ' + (a.language === 'fr' ? 'French' : a.language === 'en' ? 'English' : E(a.language)) : '') + (window.w309 ? window.w309.waitHtml(a) : '') + '</p>' +
       '<p class="w209ct">' + (a.email ? '<a href="mailto:' + E(a.email) + '">' + E(a.email) + '</a>' : '') + (a.email && a.phone ? ' \u00b7 ' : '') + (a.phone ? '<a href="tel:' + E(String(a.phone).replace(/[^\d+]/g, '')) + '">' + E(a.phone) + '</a>' : '') + (!a.email && !a.phone ? 'No contact details' : '') + '</p>' +
       msg + (a.handled_by ? '<p class="w209meta">' + E(lbl(STATUS, a.status)) + ' by ' + E(a.handled_by) + ' ' + E(ago(a.handled_at)) + (a.status_note ? ': ' + E(a.status_note) : '') + '</p>' : '') +
       '<div class="w209acts">' + cv + (a.contact_id ? '<a class="w197b sm" href="#crm/c/' + E(a.contact_id) + '">In the CRM</a>' : '') + btn('In Volunteers', 'data-w209vol="' + a.id + '"', 'sm') + (a.email && a.source !== 'website' ? btn(/Asked to sign up/.test(a.status_note || '') ? 'Ask again to sign up' : 'Ask to sign up', 'data-w273ask="' + a.id + '"', 'sm') : '') + '</div>' + askHtml(a) +
       '<div class="w209do"><input type="text" data-w209note="' + a.id + '" placeholder="A note (optional)" aria-label="A note for ' + E(a.name) + '">' +
-      STATUS.filter(function (s) { return s[0] !== a.status && s[0] !== 'received'; }).map(function (s) { return btn(s[0] === 'welcomed' ? 'Welcome' : s[1], 'data-w209st="' + a.id + '" data-s="' + s[0] + '"', 'sm' + (s[0] === 'welcomed' ? ' pri' : '')); }).join('') +
-      (a.status !== 'received' ? btn('Back to To handle', 'data-w209st="' + a.id + '" data-s="received"', 'sm link') : '') + '</div></li>';
+      (window.w309 ? window.w309.actions(a, btn) : STATUS.filter(function (s) { return s[0] !== a.status && s[0] !== 'received'; }).map(function (s) { return btn(s[0] === 'welcomed' ? 'Welcome' : s[1], 'data-w209st="' + a.id + '" data-s="' + s[0] + '"', 'sm' + (s[0] === 'welcomed' ? ' pri' : '')); }).join('') +
+      (a.status !== 'received' ? btn('Back to To handle', 'data-w209st="' + a.id + '" data-s="received"', 'sm link') : '')) + '</div></li>';   /* wave309 */
   }
   /* wave258: My roles, when the signed-in person owns roles (window.w258v) */
   function mineOpt() {
@@ -274,6 +275,7 @@
     return '<option value="__mine"' + (V.role === '__mine' ? ' selected' : '') + '>My roles: ' + E(mine.map(roleLabel).join(', ')) + ' (' + n + ')</option>';
   }
   function pageHtml() {
+    if (window.w309) return window.w309.appPage({ V: V, cardHtml: cardHtml, btn: btn, mineOpt: mineOpt, ROLES: ROLES, SOURCES: SOURCES, paint: paint });   /* wave309 */
     var all = V.list || [], open = all.filter(isOpen).length, wel = all.filter(function (a) { return a.status === 'welcomed'; }).length, cl = all.filter(function (a) { return a.status === 'not_fit' || a.status === 'withdrawn'; }).length;
     var tabs = [['open', 'To handle', open], ['welcomed', 'Welcomed', wel], ['closed', 'Not a fit or withdrawn', cl], ['all', 'All', all.length]];
     var list = V.list ? shown() : null;

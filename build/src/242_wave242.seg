@@ -17,7 +17,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa242) return; window.__wa242 = true;
-  var GREEN = '#103F39', TEAL = '#2A8C7A', MUTED = '#797773', FLAG = '#B3402F', CREAM = '#FFFAF2', GOLD = '#DCA527';
+  var GREEN = '#103F39', TEAL = '#2A8C7A', MUTED = '#585B57', FLAG = '#B3402F', CREAM = '#FFFAF2', GOLD = '#DCA527';
   /* the registry's fallback, until it has loaded (the same words as the migration's first rows) */
   var FALLBACK = [
     { key: 'task_reassigned', grp: 'work', grp_title: 'Your work', sort: 10, title: 'A task is given or handed to me', blurb: 'The moment someone makes a task for you or moves one to you.', says: '', hub: true, slack: true, channel_only: false, audience: 'everyone' },

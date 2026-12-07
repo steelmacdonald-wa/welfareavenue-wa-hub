@@ -88,7 +88,7 @@
       if (!btn || btn.dataset.w75) return;
       btn.dataset.w75 = '1';
       btn.innerHTML = '<span class="w75ic">&#10024;</span>Ask the Hub';
-      btn.title = 'Ask the WA assistant anything, or tell it to file a request or task';
+      btn.title = 'Ask the Hub anything, or have it file a request or add a task';   /* wave320 */
       btn.addEventListener('click', w75Dismiss);
       if (!w75Seen()) {
         btn.classList.add('w75pulse');

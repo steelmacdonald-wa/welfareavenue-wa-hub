@@ -36,7 +36,7 @@
 })();
 
 var AGENDAS_CACHE = [], AG_ITEMS_CACHE = [], WA_AG_OPEN = {};
-var AG_KIND_COLOR = { project: '#103F39', decision: '#a87f2c', update: '#3a6ea5', topic: '#797773' };
+var AG_KIND_COLOR = { project: '#103F39', decision: '#a87f2c', update: '#3a6ea5', topic: '#585B57' };
 
 async function waLoadAgendas() { /* superseded: wave7 reset without capture; superseded; body removed in Phase 0 compaction */ }
 

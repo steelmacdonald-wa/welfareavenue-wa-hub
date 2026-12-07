@@ -1,0 +1,186 @@
+/* =====================================================================
+   WA v304 Cooks: pick-up or drop-off and ingredients, seen and set by the team (09/11/26)
+   =====================================================================
+   Ahmed (Slack, 09/11/26): "we can't see the cooks details (drop off/pick up and yes/no ingredients) and we can't
+   update these details either." Steel (01/11/26): the operations team decides pick-up or drop-off for each cook and
+   sends them the details; (09/11/26) the cook's own link shows the team's call.
+   - Every cook's card on the serving's team board (staff): Food (Pick-up | Drop-off), the pick-up address,
+     Ingredients (We send them | Their own) and, when we send them, the delivery days (Wed, Thu, Fri, Sun). One tap
+     saves through wa304_cook_plan_set (staff, checked inside, logged in change_log as cook_plan), which writes the
+     roster's detail and confirm together so the drivers' run, the itineraries and the cook's page agree.
+   - Until the team sets them, the card shows the cook's own answer or the old sheet's, and says where it came from.
+   - Drawn inside wave258's card box (its cardTags calls window.w304.html), so it repaints with the cards: no timers,
+     no observers. wave273's read-only Food, Address, Ingredients and Delivery days lines give way to it.
+   - Community kitchen servings: no Food line (the food is cooked in the kitchen).
+   ===================================================================== */
+(function () {
+  if (window.w304) return;
+  var S = { busy: {}, err: {}, open: {}, css: false };
+  var DAYS = [['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sun', 'Sun']];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function staff() { try { return typeof isStaff === 'function' && isStaff(); } catch (e) { return false; } }
+  function detail() { try { return (WA_VOL_DETAIL && WA_VOL_DETAIL.id === WA_VOL_EVENT) ? WA_VOL_DETAIL : null; } catch (e) { return null; } }
+  function row(id) { var D = detail(); if (!D) return null; return (D.roster || []).filter(function (x) { return String(x.id) === String(id); })[0] || null; }
+  function kitchen() {
+    var D = detail(); if (!D) return false;
+    try { var ev = (WA_VOL_EVENTS || []).filter(function (e) { return String(e.id) === String(D.id); })[0]; return !!ev && ev.format === 'community_kitchen'; } catch (e) { return false; }
+  }
+  function gone(r) { var s = lower(r.status); return s === 'cancelled' || s === 'unavailable' || r.confirm_status === 'declined'; }
+  function first(n) { return String(n || 'Cook').trim().split(/\s+/)[0]; }
+  function msgOf(e) { return String((e && (e.message || e.details)) || e || '').replace(/^.*?ERROR:\s*/, '').slice(0, 120); }
+  function food(r) {
+    var c = r.confirm || {}, d = r.detail || {};
+    return c.cook_location === 'home' ? 'pickup' : c.cook_location === 'drop off' ? 'dropoff' : d.pickup_dropoff === 'Pick-up' ? 'pickup' : d.pickup_dropoff === 'Drop-off' ? 'dropoff' : '';
+  }
+  function ingr(r) {
+    var c = r.confirm || {}, d = r.detail || {};
+    return c.ingredients === 'need' ? 'send' : c.ingredients === 'own' ? 'own' : d.ingredients_delivered === 'Yes' ? 'send' : d.ingredients_delivered === 'No' ? 'own' : '';
+  }
+  function addr(r) { var c = r.confirm || {}, d = r.detail || {}; return String(c.address || d.address || ''); }
+  function wins(r) { var w = (r.confirm || {}).delivery_windows; return Array.isArray(w) ? w.slice() : []; }
+  function when(at) { var t = new Date(at); return isNaN(t.getTime()) ? '' : MON[t.getMonth()] + ' ' + t.getDate(); }
+  function srcLine(r) {
+    var d = r.detail || {}, c = r.confirm || {};
+    var marks = [d.food_team, d.ingredients_team].filter(function (m) { return m && m.at; }).sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+    if (marks.length) return 'Set by ' + (marks[0].name || 'the team') + ', ' + when(marks[0].at);
+    if (c.via === 'link' && (c.cook_location || c.ingredients)) return 'From their page';
+    if (c.cook_location || c.ingredients) return 'From their answers';
+    if (d.source === 'sheet' && (d.pickup_dropoff || d.ingredients_delivered)) return 'From the old sheet';
+    return 'Not set yet: tap to set';
+  }
+  function css() {
+    if (S.css) return; S.css = true;
+    var st = document.createElement('style'); st.id = 'w304css';
+    st.textContent = '#w119 .pc .w304{flex:1 1 100%;min-width:0;border:1px solid rgba(16,63,57,.16);background:#fff;border-radius:8px;padding:6px 8px;font-size:12px;line-height:1.35;}'
+      + '#w119 .pc .w304 .r{display:flex;align-items:center;gap:4px 6px;flex-wrap:wrap;margin:0 0 5px;}'
+      + '#w119 .pc .w304 .k{flex:0 0 70px;color:#6d6a60;font-size:11.5px;}'
+      + '#w119 .pc .w304 .sg{display:inline-flex;flex-wrap:wrap;gap:4px;}'
+      + '#w119 .pc .w304 button{font:inherit;font-size:11.5px;font-weight:600;line-height:1.2;padding:4px 9px;border-radius:999px;border:1px solid #103f39;background:#fff;color:#103f39;cursor:pointer;}'
+      + '#w119 .pc .w304 button.on{background:#103f39;color:#fdf9f0;}'
+      + '#w119 .pc .w304 button:disabled{opacity:.55;cursor:default;}'
+      + '#w119 .pc .w304 button:focus-visible,#w119 .pc .w304 input:focus-visible{outline:2px solid #dca527;outline-offset:1px;}'
+      + '#w119 .pc .w304 input{flex:1 1 130px;min-width:0;font:inherit;font-size:12px;padding:4px 7px;border:1px solid rgba(16,63,57,.3);border-radius:6px;background:#fff;color:#1b1b1b;}'
+      + '#w119 .pc .w304 .by{margin:1px 0 0;font-size:11px;color:#6d6a60;}'
+      + '#w119 .pc .w304 .by.err{color:#b3402f;font-weight:600;}'
+      + '#w119 .pc .w304 .by.todo{color:#6b4f0e;font-weight:600;}'
+      + '#w119 .pc .w304 .v{flex:1 1 120px;min-width:0;color:#1b1b1b;overflow-wrap:anywhere;}'
+      + '#w119 .pc .w304 .v i{font-style:normal;color:#6b4f0e;font-weight:600;}'
+      + '#w119 .pc .w304 button.lk{border:0;background:none;padding:0 2px;color:#103f39;text-decoration:underline;font-weight:700;}'
+      + '#w119 .pc .w304.sum .r{margin:0 0 2px;}';
+    document.head.appendChild(st);
+  }
+  function pill(attr, val, on, label, id, busy, aria) {
+    return '<button type="button" class="' + (on ? 'on' : '') + '" data-' + attr + '="' + val + '" data-w304id="' + id + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
+      + (aria ? ' aria-label="' + E(aria) + '"' : '') + (busy ? ' disabled' : '') + '>' + E(label) + '</button>';
+  }
+  function dayNames(w) { return DAYS.filter(function (x) { return w.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }).join(', '); }
+  /* set and nothing missing: two short lines and Change */
+  function sumHtml(r, f, g) {
+    var id = r.id, h = '<div class="w304 sum" data-w304="' + id + '">', w = wins(r), a = addr(r).trim();
+    if (!kitchen()) h += '<div class="r"><span class="k">Food</span><span class="v">' + (f === 'pickup' ? 'Pick-up \u00b7 ' + E(a) : 'Drop-off') + '</span></div>';
+    h += '<div class="r"><span class="k">Ingredients</span><span class="v">' + (g === 'send' ? 'We send them \u00b7 ' + E(dayNames(w)) : 'Their own') + '</span></div>';
+    return h + '<p class="by">' + E(srcLine(r)) + ' \u00b7 <button type="button" class="lk" data-w304o="' + id + '" aria-label="Change food and ingredients for ' + E(r.person_name || 'this cook') + '">Change</button></p></div>';
+  }
+  /* the editor on one cook's card ('' for anyone else) */
+  function html(r) {
+    if (!r || lower(r.role) !== 'cook' || gone(r) || !staff()) return '';
+    css();
+    var id = r.id, f = food(r), g = ingr(r), busy = !!S.busy[id], nm = r.person_name || 'this cook';
+    var complete = (kitchen() || f === 'dropoff' || (f === 'pickup' && addr(r).trim())) && (g === 'own' || (g === 'send' && wins(r).length));
+    if (complete && !S.open[id] && !busy && !S.err[id]) return sumHtml(r, f, g);
+    var h = '<div class="w304" data-w304="' + id + '">';
+    if (!kitchen()) {
+      h += '<div class="r"><span class="k">Food</span><span class="sg" role="group" aria-label="How ' + E(nm) + '\u2019s food reaches us">'
+        + (function () { var full342 = f !== 'pickup' && window.w342 && w342.pickFull && w342.pickFull(); return pill('w304f', 'pickup', f === 'pickup', full342 ? 'Pick-up (all ' + w342.caps().pickups + ' taken)' : 'Pick-up', id, busy || full342); })() + pill('w304f', 'dropoff', f === 'dropoff', 'Drop-off', id, busy) + '</span></div>';   /* WA v342: food is picked up from at most 6 cooks */
+      if (f === 'pickup') h += '<div class="r"><span class="k">Address</span><input type="text" maxlength="160" data-w304a="' + id + '" value="' + E(addr(r)) + '" placeholder="Street address for the pick-up" aria-label="Pick-up address for ' + E(nm) + '"' + (busy ? ' disabled' : '') + '></div>';
+    }
+    h += '<div class="r"><span class="k">Ingredients</span><span class="sg" role="group" aria-label="Ingredients for ' + E(nm) + '">'
+      + pill('w304i', 'own', g === 'own', 'Their own (ask first)', id, busy) + pill('w304i', 'send', g === 'send', 'We send them', id, busy) + '</span></div>';   /* WA v342 (Ahmed): their own ingredients first; we send them only when that is hard */
+    if (g === 'send') {
+      var w = wins(r);
+      h += '<div class="r"><span class="k">Delivery</span><span class="sg" role="group" aria-label="Days the ingredients can be delivered to ' + E(nm) + '">'
+        + DAYS.map(function (x) { return pill('w304w', x[0], w.indexOf(x[0]) >= 0, x[1], id, busy); }).join('') + '</span></div>';
+    }
+    var er = S.err[id], line = er || (busy ? 'Saving\u2026' : srcLine(r));
+    h += '<p class="by' + (er ? ' err' : /^Not set/.test(line) ? ' todo' : '') + '" aria-live="polite">' + E(line)
+      + (S.open[id] && complete && !busy ? ' \u00b7 <button type="button" class="lk" data-w304x="' + id + '">Done</button>' : '') + '</p>';
+    return h + '</div>';
+  }
+  function repaint() {
+    try { if (window.w258v && typeof window.w258v.paint === 'function') window.w258v.paint(); } catch (e) { /* fine */ }
+  }
+  function say(t) { try { if (typeof toast === 'function') toast(t); } catch (e) { /* fine */ } }
+  function words(r, p) {
+    if ('food' in p) return p.food === 'pickup' ? 'pick-up' : p.food === 'dropoff' ? 'drop-off' : 'food not set';
+    if ('ingredients' in p) return p.ingredients === 'send' ? 'we send the ingredients' : p.ingredients === 'own' ? 'their own ingredients' : 'ingredients not set';
+    if ('windows' in p) return p.windows.length ? 'delivery ' + DAYS.filter(function (x) { return p.windows.indexOf(x[0]) >= 0; }).map(function (x) { return x[1]; }).join(', ') : 'no delivery day yet';
+    if ('address' in p) return 'address saved';
+    return 'saved';
+  }
+  async function save(id, p) {
+    var r = row(id); if (!r || S.busy[id] || !staff()) return false;
+    S.busy[id] = true; S.err[id] = ''; repaint();
+    var ok = false;
+    try {
+      var res = await db.rpc('wa304_cook_plan_set', { p_roster: Number(id), p: p });
+      if (res && res.error) throw res.error;
+      var d = (res && res.data) || {};
+      if (d.detail) r.detail = d.detail;
+      if ('confirm' in d) r.confirm = d.confirm;
+      ok = true;
+      say(first(r.person_name) + ': ' + words(r, p));
+    } catch (e) {
+      S.err[id] = 'Could not save: ' + (msgOf(e) || 'try again');
+    }
+    S.busy[id] = false; repaint();
+    return ok;
+  }
+  /* taps: capture first, so the card's own drag and click handlers never see them */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.w304 [data-w304f], .w304 [data-w304i], .w304 [data-w304w], .w304 [data-w304o], .w304 [data-w304x]') : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.disabled) return;
+    if (b.hasAttribute('data-w304o') || b.hasAttribute('data-w304x')) {   /* Change opens the editor, Done folds it */
+      var oid = b.getAttribute('data-w304o') || b.getAttribute('data-w304x');
+      if (b.hasAttribute('data-w304o')) S.open[oid] = true; else delete S.open[oid];
+      repaint(); return;
+    }
+    var id = b.getAttribute('data-w304id'), r = row(id); if (!r) return;
+    S.open[id] = true;   /* stays open while they work on it */
+    var d = r.detail || {}, v;
+    if (b.hasAttribute('data-w304f')) {
+      v = b.getAttribute('data-w304f');
+      if (food(r) === v && d.food_team) return;                  /* already the team's call */
+      save(id, { food: v });
+    } else if (b.hasAttribute('data-w304i')) {
+      v = b.getAttribute('data-w304i');
+      if (ingr(r) === v && d.ingredients_team) return;
+      save(id, { ingredients: v });
+    } else {
+      var k = b.getAttribute('data-w304w'), w = wins(r), i = w.indexOf(k);
+      if (i >= 0) w.splice(i, 1); else w.push(k);
+      save(id, { windows: w });
+    }
+  }, true);
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el || !el.getAttribute || !el.hasAttribute('data-w304a')) return;
+    e.stopPropagation();
+    var id = el.getAttribute('data-w304a'), r = row(id); if (!r) return;
+    var v = String(el.value || '').trim(); if (v === addr(r).trim()) return;
+    S.open[id] = true; save(id, { address: v });
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    var el = e.target; if (!el || !el.getAttribute || !el.hasAttribute('data-w304a')) return;
+    e.stopPropagation();
+    if (e.key === 'Enter') { e.preventDefault(); el.blur(); }
+  }, true);
+  /* typing in the address: the card stops being draggable so the text can be selected */
+  document.addEventListener('focusin', function (e) { var el = e.target; if (el && el.getAttribute && el.hasAttribute('data-w304a')) { var pc = el.closest('.pc'); if (pc) { pc.setAttribute('data-w304drag', pc.getAttribute('draggable') || ''); pc.setAttribute('draggable', 'false'); } } });
+  document.addEventListener('focusout', function (e) { var el = e.target; if (el && el.getAttribute && el.hasAttribute('data-w304a')) { var pc = el.closest('.pc'); if (pc && pc.hasAttribute('data-w304drag')) { pc.setAttribute('draggable', pc.getAttribute('data-w304drag') || 'true'); pc.removeAttribute('data-w304drag'); } } });
+
+  window.w304 = { html: html, save: save, food: food, ingr: ingr, state: function () { return S; } };
+})();
+

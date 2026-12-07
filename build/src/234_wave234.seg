@@ -18,7 +18,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa234) return; window.__wa234 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', TEAL = '#2A8C7A', MUTED = '#797773';
+  var GREEN = '#103F39', GOLD = '#DCA527', TEAL = '#2A8C7A', MUTED = '#585B57';
   var S = { key: '', at: 0, data: null, busy: null, labels: {} };
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lower(s) { return String(s || '').trim().toLowerCase(); }

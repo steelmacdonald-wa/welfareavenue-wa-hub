@@ -226,7 +226,7 @@ async function wa33Person(mid) {
   var fyLabel = 'FY' + (Number(fy.slice(0, 4)) + 1);
   var html = '<div class="card">'
     + '<p class="read" style="margin:0 0 8px"><a href="#orgchart" style="color:#103F39">&larr; Back to the org chart</a></p>'
-    + '<div class="w33head"><span class="w33dot" style="background:' + esc(m.color || '#797773') + '"></span>'
+    + '<div class="w33head"><span class="w33dot" style="background:' + esc(m.color || '#585B57') + '"></span>'
     + '<h2 style="margin:0">' + esc(m.name) + '</h2>'
     + '<span class="read" style="margin:0">' + esc(m.role || 'Team member') + ' &middot; ' + esc(label(m.department)) + (m.email ? ' &middot; ' + esc(m.email) : '') + '</span></div>'
     + '<div id="w33stats" style="margin:6px 0 10px"><span class="w33chip">' + open.length + ' open now</span><span class="w33chip">' + doneRows.length + ' finished in ' + esc(fyLabel) + '</span></div>'
@@ -235,12 +235,12 @@ async function wa33Person(mid) {
     + '<p class="m-sub" style="margin:4px 0 0"><a data-w33bref="' + m.id + '" style="color:#103F39;cursor:pointer;text-decoration:underline">Rewrite it from the latest work</a></p>'
     + '<h3 class="block" style="color:#103F39;margin-top:14px">On their plate (' + open.length + ')</h3>'
     + (open.slice(0, 15).map(function (t) {
-      return '<div class="w33task">' + esc(t.title) + ' <span class="dep" style="font-size:10.5px;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:0 6px;color:#797773">' + esc(label(t.department)) + '</span></div>';
+      return '<div class="w33task">' + esc(t.title) + ' <span class="dep" style="font-size:10.5px;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:0 6px;color:#585B57">' + esc(label(t.department)) + '</span></div>';
     }).join('') || '<p class="m-sub">Nothing assigned right now.</p>')
     + (open.length > 15 ? '<p class="m-sub">plus ' + (open.length - 15) + ' more.</p>' : '')
     + '<h3 class="block" style="color:#103F39;margin-top:14px">Finished this fiscal year (' + doneRows.length + ')</h3>'
     + (doneRows.slice(0, 15).map(function (t) {
-      return '<div class="w33task">' + esc(t.title) + (t.closed_at ? ' <span style="font-size:11px;color:#797773">' + esc(String(t.closed_at).slice(0, 10)) + '</span>' : '') + '</div>';
+      return '<div class="w33task">' + esc(t.title) + (t.closed_at ? ' <span style="font-size:11px;color:#585B57">' + esc(String(t.closed_at).slice(0, 10)) + '</span>' : '') + '</div>';
     }).join('') || '<p class="m-sub">Nothing closed out yet this fiscal year.</p>')
     + (doneRows.length > 15 ? '<p class="m-sub">plus ' + (doneRows.length - 15) + ' more.</p>' : '')
     + '</div>';

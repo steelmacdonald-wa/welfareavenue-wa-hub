@@ -26,7 +26,7 @@ var WA36_LOADED = false;
     '.w36grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:8px;}' +
     '.w36card{background:#FFFAF2;border-radius:16px;padding:13px 15px;box-shadow:0 1px 2px rgba(16,63,57,.03),0 14px 34px -26px rgba(16,63,57,.22);display:flex;flex-direction:column;gap:6px;}' +
     '.w36card h4{margin:0;font-size:14px;color:var(--wa-ink,#103F39);line-height:1.3;}' +
-    '.w36card .w36meta{font-size:11.5px;color:#797773;}' +
+    '.w36card .w36meta{font-size:11.5px;color:#585B57;}' +
     '.w36card .w36row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-top:2px;}' +
     '.w36card a.w36watch{font-size:12.5px;color:#103F39;font-weight:600;text-decoration:none;}' +
     '.w36card a.w36watch:hover{text-decoration:underline;}' +

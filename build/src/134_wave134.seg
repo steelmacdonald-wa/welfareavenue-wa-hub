@@ -19,7 +19,7 @@
 (function () {
   if (window.__wa134) return; window.__wa134 = true;
   if (!window.WA_NAV) return;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#797773';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#585B57';
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -43,7 +43,7 @@
       /* the Strategy and CRM apps' pages: kept together out of sight (wave153 hides the group); each is reached through its
          app, and the buttons stay because they carry the access rule and the routing. The HR centre and Finance keep their
          places in the Human Resources and Fundraising rows (wave116), hidden the same way. */
-      { key: 'apps', label: 'Apps', items: ['orggoals', 'goals', 'projects', 'goalmap', 'crm', 'partners', 'fund', 'studio'] },   /* wave193: the Fundraising app's page; wave225: the Content Studio's */
+      { key: 'apps', label: 'Apps', items: ['orggoals', 'goals', 'projects', 'goalmap', 'crm', 'partners', 'fund', 'studio', 'toronto', 'programs']   /* wave298: Program Builder */ },   /* wave193: the Fundraising app's page; wave225: the Content Studio's */   /* wave274: Toronto Volunteers' */
       /* Admin's own sections (wave118's links) follow the Admin page button, which the menu keeps out of sight */
       { key: 'admin', label: 'Admin', items: ['adminpanel', 'activity'] }
     ],
@@ -425,7 +425,7 @@
     body.innerHTML = kinds.map(function (K) {
       var rows = INFO_CACHE.filter(function (i) { return i.kind === K.k; });
       return '<h3>' + K.title + '</h3>' + K.note + (K.k === 'password' ? reqHtml : '') + (rows.length ? rows.map(function (i) {
-        var dep = i.department && DEPT_LABEL[i.department] ? '<span class="dep" style="background:' + (DEPT_COLOR[i.department] || '#797773') + '">' + DEPT_LABEL[i.department] + '</span>' : '';
+        var dep = i.department && DEPT_LABEL[i.department] ? '<span class="dep" style="background:' + (DEPT_COLOR[i.department] || '#585B57') + '">' + DEPT_LABEL[i.department] + '</span>' : '';
         var main2 = '<span class="lbl">' + E(i.label) + '</span>' + dep;
         if (K.k === 'password') main2 += pwRow(i);
         else main2 += (i.url ? ' <a href="' + E(i.url) + '" target="_blank" rel="noopener" style="font-size:12px;font-weight:600;">Open &#8599;</a>' : '');

@@ -73,7 +73,7 @@ waAgendaRowHtml = function (a) {
   var shared = items.filter(function (i) { return i.source === 'shared'; }).length;
   var openCls = WA_AG_OPEN[a.id] ? ' open' : '';
   var chip = (a.scope || 'department') === 'department'
-    ? '<span class="ag-dep" style="background:' + (DEPT_COLOR[a.department] || '#797773') + '">' + (DEPT_LABEL[a.department] || a.department || '') + '</span>'
+    ? '<span class="ag-dep" style="background:' + (DEPT_COLOR[a.department] || '#585B57') + '">' + (DEPT_LABEL[a.department] || a.department || '') + '</span>'
     : '<span class="ag-dep" style="background:#6F64AB">' + (a.scope === 'leaders' ? 'Leaders' : esc(a.with_person || 'Executive')) + '</span>';
   return '<div class="ag-row' + openCls + '" data-ag="' + a.id + '">'
     + '<div class="ag-head" data-agtog="' + a.id + '">' + chip + '<span class="t">' + esc(a.title) + '</span>'
@@ -85,7 +85,7 @@ waAgendaRowHtml = function (a) {
     + items.map(function (i) {
         var tasks = (i.task_ids || []).map(waTaskById).filter(Boolean);
         return '<div class="ag-item' + (i.source === 'shared' ? ' shared' : '') + '" data-agi="' + i.id + '">'
-          + '<span class="k" style="background:' + (AG_KIND_COLOR[i.kind] || '#797773') + '">' + esc(i.kind) + '</span>'
+          + '<span class="k" style="background:' + (AG_KIND_COLOR[i.kind] || '#585B57') + '">' + esc(i.kind) + '</span>'
           + '<span class="it">' + esc(i.title) + '</span>'
           + (i.source === 'shared' && i.created_by ? '<span class="ag-from">' + esc(i.created_by) + '</span>' : '')
           + (i.notes ? '<div class="nts">' + esc(i.notes) + '</div>' : '')

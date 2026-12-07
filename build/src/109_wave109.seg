@@ -40,7 +40,7 @@
       var me = (typeof WA_ME !== 'undefined') ? WA_ME : null;
       if (!me || !me.name) return false;
       var ft = (typeof waFirstTok === 'function') ? waFirstTok(me.name) : me.name.toLowerCase().split(' ')[0];
-      return (t.owner || '').toLowerCase().indexOf(ft) >= 0;
+      return !!ft && (' ' + (t.owner || '').toLowerCase().replace(/[^a-z0-9\u00c0-\u024f-]+/g, ' ') + ' ').indexOf(' ' + ft + ' ') >= 0;   /* wave320: a whole word */
     } catch (e) { return false; }
   }
 

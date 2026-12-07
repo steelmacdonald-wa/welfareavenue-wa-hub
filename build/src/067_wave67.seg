@@ -26,18 +26,18 @@
     '.w67rowwrap{margin:0 0 16px;}' +
     '.w67rh{display:flex;gap:10px;align-items:baseline;margin:0 0 6px;}' +
     '.w67rh b{font-size:13.5px;color:#103F39;}' +
-    '.w67rh .n{font-size:11px;color:#797773;}' +
+    '.w67rh .n{font-size:11px;color:#585B57;}' +
     '.w67rh .nav{margin-left:auto;display:flex;gap:4px;}' +
     '.w67rh .nav button{border:1px solid var(--wa-line);background:#FFFAF2;border-radius:999px;width:26px;height:26px;cursor:pointer;color:#103F39;font-weight:800;line-height:1;}' +
     '.w67row{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scroll-behavior:smooth;scrollbar-width:thin;}' +
     '.w67card{flex:0 0 205px;max-width:205px;background:#FFFAF2;border:1px solid var(--wa-line);border-radius:12px;padding:11px 12px;cursor:pointer;transition:box-shadow .12s, transform .12s;}' +
     '.w67card:hover{box-shadow:0 4px 14px rgba(16,63,57,.12);transform:translateY(-2px);}' +
     '.w67card h5{margin:0 0 5px;font-size:12.8px;line-height:1.35;color:#103F39;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px;}' +
-    '.w67meta{font-size:10.5px;color:#797773;margin:0 0 6px;}' +
+    '.w67meta{font-size:10.5px;color:#585B57;margin:0 0 6px;}' +
     '.w67tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:9.5px;font-weight:800;margin:0 4px 4px 0;}' +
     '.w67done{display:inline-block;border-radius:999px;padding:1px 9px;font-size:9.5px;font-weight:800;background:#ECEBE3;color:#2c5a44;}' +
     '.w67done.todo{background:#f6ecd2;color:#7a5a12;}' +
-    '.w67empty{font-size:12.5px;color:#797773;padding:6px 0;}' +
+    '.w67empty{font-size:12.5px;color:#585B57;padding:6px 0;}' +
     '#w67m .w67desc{max-height:44vh;overflow-y:auto;font-size:13px;line-height:1.55;color:#1F201E;margin:8px 0;}' +
     '#w67m .w67desc p{margin:0 0 8px;}';
   document.head.appendChild(st);
@@ -55,7 +55,7 @@
   function w67Dept(cat) { return (WA67.cats && WA67.cats[cat]) || null; }
   function w67Color(cat) {
     var d = w67Dept(cat);
-    return (d && typeof DEPT_COLOR !== 'undefined' && DEPT_COLOR[d]) || '#797773';
+    return (d && typeof DEPT_COLOR !== 'undefined' && DEPT_COLOR[d]) || '#585B57';
   }
   function w67Tag(cat) {
     var c = w67Color(cat);
@@ -177,7 +177,7 @@
     try { canEdit = typeof WA40_MINE !== 'undefined' && WA40_MINE && (WA40_MINE.role === 'admin' || WA40_MINE.role === 'leader'); } catch (e) { /* no */ }
     var desc = t.description
       ? ((typeof waVolMd === 'function') ? waVolMd(t.description) : '<p>' + esc(t.description) + '</p>')
-      : '<p style="color:#797773">No description yet.</p>';
+      : '<p style="color:#585B57">No description yet.</p>';
     openModal('<div id="w67m"><h3 style="margin-bottom:2px">' + esc(t.title) + '</h3>'
       + '<div style="margin:4px 0 2px">' + w67Tag(t.category)
       + (t.path_group ? '<span class="w67tag" style="background:#ECEBE3;color:#1F201E">' + esc(t.path_group) + '</span>' : '')

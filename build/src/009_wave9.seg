@@ -85,7 +85,7 @@ async function waResolveMe() {
 function waTasksOf(name) {
   var ft = waFirstTok(name);
   return (typeof DB_TASKS !== 'undefined' ? DB_TASKS : []).filter(function (t) {
-    return !t.done && (t.owner || '').toLowerCase().indexOf(ft) >= 0;
+    return !t.done && !!ft && (' ' + (t.owner || '').toLowerCase().replace(/[^a-z0-9\u00c0-\u024f-]+/g, ' ') + ' ').indexOf(' ' + ft + ' ') >= 0;   /* wave320: a whole word, so Ian is not Brianna */
   });
 }
 function waDueBadge(t) {

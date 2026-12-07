@@ -1,0 +1,143 @@
+/* =====================================================================
+   WA v305 Email copies and replies, chosen per template (10/11/26)
+   =====================================================================
+   Steel (10/11/26): "Can we also choose what emails in our team or group emails we can CC ... And also the reply to ...
+   can we also choose who that goes to as well?"
+   - CRM, Email, every template: a line "Copies: ... · Replies go to: ..." and a Copies and replies button. It opens a
+     picker: the group addresses (fundraising@, volunteer@, operations@ ...) and the team, ticked for a copy, and one
+     address for replies (or the sending address). Saved through wa305_mail_routing_set (staff, welfareavenue.com
+     addresses only, logged in change_log); mail-send v9 copies them on every real send and sets the reply-to.
+   - CRM, Forms, a form's editor: "After they send it, email them" picks the confirmation email (transactional
+     templates) and shows who that email copies and where replies go. Saved with the form (settings.confirm and
+     settings.confirm_template), so forms and automations follow the template's choices.
+   ===================================================================== */
+(function () {
+  if (window.w305) return;
+  var S = { opt: null, loading: false, failed: false, open: {}, busy: {}, err: {}, tpl: {}, css: false, paint: null, reload: null };
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function rp() { try { if (S.paint) S.paint(); } catch (e) { /* fine */ } }
+  function css() {
+    if (S.css) return; S.css = true;
+    var st = document.createElement('style'); st.id = 'w305css';
+    st.textContent = '.w305{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:#3d3c37;}'
+      + '.w305 .w305l{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;}'
+      + '.w305 .w305l b{font-weight:600;color:#103f39;}'
+      + '.w305p{margin:8px 0 4px;padding:10px 12px;border:1px solid rgba(16,63,57,.18);border-radius:10px;background:#fff;}'
+      + '.w305p h5{margin:4px 0 6px;font-size:11.5px;text-transform:uppercase;letter-spacing:.6px;color:#6d6a60;}'
+      + '.w305p .w305g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 12px;max-height:220px;overflow:auto;padding:2px;}'
+      + '.w305p label.w305c{display:flex;align-items:flex-start;gap:7px;font-size:12.5px;padding:3px 0;cursor:pointer;}'
+      + '.w305p label.w305c input{margin-top:3px;accent-color:#103f39;}'
+      + '.w305p label.w305c small{display:block;color:#6d6a60;font-size:11px;overflow-wrap:anywhere;}'
+      + '.w305p select{max-width:100%;}'
+      + '.w305p .w305f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px;}'
+      + '.w305p .w305e{color:#b3402f;font-weight:600;}'
+      + '.w305form{margin:4px 0 10px;}';
+    document.head.appendChild(st);
+  }
+  function loadOpts() {
+    if (S.opt || S.loading) return;
+    if (S.failed && Date.now() - S.failed < 30000) return;
+    S.loading = true;
+    Promise.resolve(db.rpc('wa305_mail_routing_options')).then(function (r) {
+      S.loading = false;
+      if (r && !r.error && r.data) { S.opt = r.data; S.failed = false; } else S.failed = Date.now();
+      rp();
+    }, function () { S.loading = false; S.failed = Date.now(); rp(); });
+  }
+  function groupLabel(g) { return String(g.label || '').replace(/^Hr$/, 'HR (jobs)'); }
+  function label(email) {
+    var e = lower(email), o = S.opt || {};
+    var g = (o.groups || []).filter(function (x) { return x.email === e; })[0]; if (g) return groupLabel(g) + ' (' + e.split('@')[0] + '@)';
+    var p = (o.people || []).filter(function (x) { return x.email === e; })[0]; if (p) return p.name;
+    return e;
+  }
+  function sender(t) { var o = S.opt || {}; return lower((o.senders || {})[t.key] || o.from || 'info@welfareavenue.com'); }
+  function ccOf(t) { return Array.isArray(t.cc) ? t.cc.map(lower) : []; }
+  function summary(t) {
+    var cc = ccOf(t), rt = lower(t.reply_to);
+    return 'Copies: <b>' + (cc.length ? E(cc.map(label).join(', ')) : 'nobody') + '</b> · Replies go to: <b>' + E(rt ? label(rt) : (S.opt ? label(sender(t)) + ', the sending address' : 'the sending address')) + '</b>';
+  }
+  function panel(t) {
+    var key = t.key, o = S.opt;
+    if (!o) { loadOpts(); return '<div class="w305p" data-w305p="' + E(key) + '"><span class="m">' + (S.failed ? 'The team list did not load. Close and try again.' : 'Loading the team…') + '</span></div>'; }
+    var cc = ccOf(t), rt = lower(t.reply_to), busy = !!S.busy[key];
+    var box = function (x, name, sub) {
+      return '<label class="w305c"><input type="checkbox" data-w305cc="' + E(x.email) + '"' + (cc.indexOf(x.email) >= 0 ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>' + E(name) + '<small>' + E(sub) + '</small></span></label>';
+    };
+    var groups = (o.groups || []).map(function (g) { return box(g, groupLabel(g), g.email); }).join('');
+    var people = (o.people || []).map(function (p) { return box(p, p.name, p.email); }).join('');
+    var extra = cc.filter(function (e) { return !(o.groups || []).concat(o.people || []).some(function (x) { return x.email === e; }); })
+      .map(function (e) { return box({ email: e }, e, 'no longer on the team list'); }).join('');
+    var opt = function (x, name) { return '<option value="' + E(x.email) + '"' + (rt === x.email ? ' selected' : '') + '>' + E(name) + '</option>'; };
+    var sel = '<select class="w152sel" data-w305rt="' + E(key) + '"' + (busy ? ' disabled' : '') + ' aria-label="Where replies go">'
+      + '<option value=""' + (rt ? '' : ' selected') + '>The sending address (' + E(sender(t)) + ')</option>'
+      + '<optgroup label="Group addresses">' + (o.groups || []).map(function (g) { return opt(g, groupLabel(g) + ' (' + g.email + ')'); }).join('') + '</optgroup>'
+      + '<optgroup label="Team">' + (o.people || []).map(function (p) { return opt(p, p.name + ' (' + p.email + ')'); }).join('') + '</optgroup>'
+      + (rt && !(o.groups || []).concat(o.people || []).some(function (x) { return x.email === rt; }) ? '<option value="' + E(rt) + '" selected>' + E(rt) + '</option>' : '')
+      + '</select>';
+    return '<div class="w305p" data-w305p="' + E(key) + '">'
+      + '<p class="m" style="margin:0 0 6px">Everyone ticked gets a copy of every email this template sends (never of a test). Welfare Avenue addresses only.</p>'
+      + '<h5>Copy these group addresses</h5><div class="w305g">' + groups + '</div>'
+      + '<h5>Copy these team members</h5><div class="w305g">' + people + extra + '</div>'
+      + '<h5>When someone replies, it goes to</h5>' + sel
+      + '<div class="w305f"><button class="w152btn sm" data-w305s="' + E(key) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Saving…' : 'Save') + '</button>'
+      + '<button class="w152btn ghost sm" data-w305x="' + E(key) + '"' + (busy ? ' disabled' : '') + '>Cancel</button>'
+      + (S.err[key] ? '<span class="w305e" role="alert">' + E(S.err[key]) + '</span>' : '') + '</div></div>';
+  }
+  /* a template's line on CRM, Email */
+  function row(t, paint, reload) {
+    if (!t || !t.key) return '';
+    css(); S.paint = paint || S.paint; S.reload = reload || S.reload; S.tpl[t.key] = t;
+    if (!S.opt) loadOpts();
+    var on = !!S.open[t.key];
+    return '<div class="w305"><div class="w305l"><span>' + summary(t) + '</span><button class="w152mini" data-w305o="' + E(t.key) + '" aria-expanded="' + (on ? 'true' : 'false') + '">' + (on ? 'Close' : 'Copies and replies') + '</button></div>'
+      + (on ? panel(t) : '') + '</div>';
+  }
+  /* a form's confirmation email on CRM, Forms */
+  function formHtml(f, templates, paint, reload) {
+    css(); S.paint = paint || S.paint; S.reload = reload || S.reload;
+    if (!templates) { if (reload) Promise.resolve(reload()).then(rp); return '<div class="w305form"><span class="m">Loading the emails…</span></div>'; }
+    if (!S.opt) loadOpts();
+    var st = f.settings || {}, cur = String(st.confirm_template || '');   /* saved with confirm = !!confirm_template (wave305 in saveForm) */
+    var list = templates.filter(function (t) { return t.kind === 'transactional' && (t.active || t.key === cur) && !t.one_off; });
+    list.forEach(function (t) { S.tpl[t.key] = t; });
+    var t = list.filter(function (x) { return x.key === cur; })[0];
+    return '<div class="w305form"><label class="w155lb">After they send it, email them<select class="w152sel" data-w156set="confirm_template" data-w305form="1">'
+      + '<option value=""' + (cur ? '' : ' selected') + '>No email</option>'
+      + list.map(function (x) { return '<option value="' + E(x.key) + '"' + (x.key === cur ? ' selected' : '') + '>' + E(x.name) + (x.lang === 'fr' ? ' (FR)' : '') + '</option>'; }).join('')
+      + '</select></label>'
+      + (t ? '<div class="w305"><span class="m">' + summary(t) + '. Change them on CRM, Email, under the template.</span></div>' : '<p class="m" style="margin:4px 0 0">Confirmations and reminders only (transactional emails). Make one in the Email tab or the studio.</p>')
+      + '</div>';
+  }
+  function save(key, el) {
+    var p = el.closest('[data-w305p]'); if (!p) return;
+    var cc = Array.prototype.map.call(p.querySelectorAll('input[data-w305cc]:checked'), function (i) { return i.getAttribute('data-w305cc'); });
+    var rtEl = p.querySelector('select[data-w305rt]'), rt = rtEl ? rtEl.value : '';
+    S.busy[key] = true; S.err[key] = ''; rp();
+    Promise.resolve(db.rpc('wa305_mail_routing_set', { p_key: key, p_cc: cc, p_reply: rt || null })).then(function (r) {
+      S.busy[key] = false;
+      if (r && r.error) { S.err[key] = 'Not saved: ' + String(r.error.message || r.error).replace(/^.*?ERROR:\s*/, '').slice(0, 140); rp(); return; }
+      var t = S.tpl[key]; if (t && r && r.data) { t.cc = r.data.cc || []; t.reply_to = r.data.reply_to || null; }
+      delete S.open[key];
+      try { if (typeof toast === 'function') toast('Copies and replies saved'); } catch (e) { /* fine */ }
+      Promise.resolve(S.reload ? S.reload() : null).then(rp, rp);
+    }, function (e) { S.busy[key] = false; S.err[key] = 'Not saved: ' + String((e && e.message) || e).slice(0, 140); rp(); });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-w305o], [data-w305s], [data-w305x]') : null;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.disabled) return;
+    if (b.hasAttribute('data-w305o')) { var k = b.getAttribute('data-w305o'); if (S.open[k]) delete S.open[k]; else { S.open[k] = true; S.err[k] = ''; } rp(); return; }
+    if (b.hasAttribute('data-w305x')) { delete S.open[b.getAttribute('data-w305x')]; rp(); return; }
+    save(b.getAttribute('data-w305s'), b);
+  }, true);
+  /* the form editor's select: wave156 stores it in settings; repaint so the line under it follows */
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el || !el.hasAttribute || !el.hasAttribute('data-w305form')) return;
+    setTimeout(rp, 0);
+  });
+  window.w305 = { row: row, formHtml: formHtml, state: function () { return S; } };
+})();
+

@@ -204,7 +204,8 @@
   function mastHtml(ev, D) {
     var steps = D.steps || []; var done = steps.filter(function (s) { return s.done; }).length; var pctS = steps.length ? done / steps.length * 100 : 0;
     var roster = D.roster || []; var conf = roster.filter(function (r) { return lower(r.status).indexOf('confirm') === 0; }).length;
-    var target = 0; Object.keys(TARGET).forEach(function (k) { target += TARGET[k]; });
+    var target = 0, TT = TARGET; try { var cc = counts(D); if (cc && cc.T) TT = cc.T; if (cc && cc.byConf) conf = Object.keys(TT).reduce(function (a, k) { return a + Math.min(cc.byConf[k] || 0, TT[k] || 0); }, 0); } catch (e) { /* fine */ } /* WA v341 n */
+    Object.keys(TT).forEach(function (k) { target += TT[k] || 0; });
     var pctR = target ? Math.min(100, conf / target * 100) : 0;
     var d = daysTo(ev.event_date);
     var cd = ev.status === 'cancelled' ? 'Cancelled' : ev.status === 'completed' ? 'Done' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : d > 1 ? '<b>' + d + '</b> days to go' : Math.abs(d) + ' days ago';
@@ -227,24 +228,31 @@
   /* wave200: the same counts as The team's line (wave191: its targets, partners counted, cancelled and declined left out) */
   function counts(D) {
     try { if (window.w191 && typeof window.w191.counts === 'function') return window.w191.counts(D); } catch (e) { /* fine */ }
-    var by = {}, conf = 0; (D.roster || []).forEach(function (r) { var s = lower(r.status); if (s === 'cancelled' || s === 'unavailable') return; by[r.role || 'other'] = (by[r.role || 'other'] || 0) + 1; if (s.indexOf('confirm') === 0) conf++; });
-    return { by: by, T: TARGET, conf: conf };
+    var by = {}, byConf = {}, conf = 0; (D.roster || []).forEach(function (r) { var s = lower(r.status); if (s === 'cancelled' || s === 'unavailable' || r.confirm_status === 'declined') return; by[r.role || 'other'] = (by[r.role || 'other'] || 0) + 1; if (s.indexOf('confirm') === 0 || r.confirm_status === 'confirmed') { conf++; byConf[r.role || 'other'] = (byConf[r.role || 'other'] || 0) + 1; } });
+    return { by: by, byConf: byConf, T: TARGET, conf: conf };
   }
   function isGone(r) { var s = lower(r.status); return s === 'cancelled' || s === 'unavailable' || r.confirm_status === 'declined'; }
   function allRoles(D) { var roles = ROLE_ORDER.slice(); ((D && D.roster) || []).forEach(function (r) { if (r.role && roles.indexOf(r.role) < 0) roles.push(r.role); }); return roles; }
   function one(role) { return roleLabel(role).replace(/s$/, ''); }
+  /* WA v342: each role says confirmed of needed (wave341's fix, never released on its own); the people who signed up and wait
+     to be placed are in their own list above the board (wave342), and the people who can't make it fold away under each role */
   function boardHtml(D) {
-    var roster = D.roster || [], c = counts(D);
-    return '<div class="board">' + allRoles(D).map(function (role) {
+    var c = counts(D), hid = c.placeRows || [], X = window.w342 || null;
+    var roster = (D.roster || []).filter(function (r) { return hid.indexOf(r) < 0; });
+    var okd = function (r) { return lower(r.status).indexOf('confirm') === 0 || r.confirm_status === 'confirmed'; };
+    return '<div class="board">' + allRoles({ roster: roster }).map(function (role) {
       var list = roster.filter(function (r) { return (r.role || 'other') === role; });
-      list.sort(function (a, b) { return (isGone(a) ? 1 : 0) - (isGone(b) ? 1 : 0); });
-      var on = c.by[role] || 0, target = (c.T || {})[role] || 0;
-      var conf = list.filter(function (r) { return lower(r.status).indexOf('confirm') === 0 || r.confirm_status === 'confirmed'; }).length;
-      var cls = target ? (on >= target ? 'full' : 'short') : '';
-      return '<div class="rc" data-w119role="' + E(role) + '"><div class="h"><b>' + E(roleLabel(role)) + '</b><span class="n ' + cls + '" title="' + E(on + ' on the list' + (target ? ' of ' + target + ' needed' : '') + ', ' + conf + ' confirmed') + '">' + on + (target ? '/' + target : '') + '</span>' +
+      var live = list.filter(function (r) { return !isGone(r); }), gone = list.filter(isGone);
+      var target = (c.T || {})[role] || 0, onList = c.by[role] || 0;
+      var conf = (c.byConf ? c.byConf[role] : live.filter(okd).length) || 0, waitN = Math.max(0, onList - conf);
+      var cls = target ? (conf >= target ? 'full' : 'short') : '';
+      return '<div class="rc" data-w119role="' + E(role) + '"><div class="h"><b>' + E(roleLabel(role)) + '</b><span class="n ' + cls + '" title="' + E(conf + ' confirmed' + (target ? ' of ' + target + ' needed' : '') + (waitN ? ', ' + waitN + ' waiting to confirm' : '')) + '">' + conf + (target ? '/' + target : '') + '</span>' +
         (staff() ? '<button class="add" data-w119bench="' + E(role) + '" title="Add people as ' + E(one(role).toLowerCase()) + '">+ Add</button>' : '') + '</div>' +
-        (list.length ? '<div class="sub">' + (conf ? conf + ' confirmed' : 'none confirmed yet') + (target && on < target ? ' · <em>' + (target - on) + ' more needed</em>' : '') + '</div>' + list.map(function (r) { return cardHtml(r, D); }).join('') : '') +
-        (!list.length ? (staff() ? '<button class="empty" data-w119bench="' + E(role) + '">' + (target ? 'Need ' + target : 'Nobody yet') + '<span>+ Add people, or drag someone here</span></button>' : '<div class="empty">' + (target ? 'Need ' + target : 'Nobody yet') + '</div>') : '') + '</div>';
+        (live.length || onList ? '<div class="sub">' + (conf ? conf + ' confirmed' : 'none confirmed yet') + (waitN ? ' · ' + waitN + ' waiting' : '') + (target && conf < target ? ' · <em>' + (target - conf) + ' more needed</em>' : '') + '</div>' : '') +
+        (X && X.colNote ? X.colNote(role, D) : '') +
+        live.map(function (r) { return cardHtml(r, D); }).join('') +
+        (!live.length ? (staff() ? '<button class="empty" data-w119bench="' + E(role) + '">' + (target ? 'Need ' + target : 'Nobody yet') + '<span>+ Add people, or drag someone here</span></button>' : '<div class="empty">' + (target ? 'Need ' + target : 'Nobody yet') + '</div>') : '') +
+        (gone.length ? '<details class="w342gone"><summary>' + gone.length + ' can\u2019t make it</summary>' + gone.map(function (r) { return cardHtml(r, D); }).join('') + '</details>' : '') + '</div>';
     }).join('') + '</div>';
   }
   /* the statuses keep their stored values; the menu shows them in plain words */
@@ -258,7 +266,7 @@
       '<div class="sel2"><select data-vlrstat="' + r.id + '"' + (staff() ? '' : ' disabled') + ' aria-label="Status of ' + E(r.person_name || 'this person') + '" title="Status">' + opts + '</select>' +
       (staff() ? '<select class="rolesel" data-w119mv="' + r.id + '" aria-label="Move ' + E(r.person_name || 'them') + ' to another role" title="Move to another role">' + ropts + '</select>' : '') + '</div>' +
       (phone || d.email ? '<span class="c" title="' + E([phone, d.email].filter(Boolean).join(' · ')) + '">' + (phone ? '<a href="tel:' + E(phone.replace(/[^\d+]/g, '')) + '">' + E(phone) + '</a>' : '') + (phone && d.email ? ' · ' : '') + (d.email ? E(d.email) : '') + '</span>' : '') + (r.notes ? '<span class="c" title="' + E(r.notes) + '">' + E(r.notes) + '</span>' : '') +
-      (r.person_id ? '' : '<span class="flag" title="This name is not matched to anyone in Volunteers yet">No volunteer record</span>') + '</div>';
+      (r.person_id ? '' : '<span class="flag" title="This name is not matched to anyone in Volunteers yet">No volunteer record</span>') + (window.w342 && w342.cardBits ? w342.cardBits(r, D || detail()) : '') + '</div>';
   }
 
   /* ---------- wave200: Add people ---------- */
@@ -321,7 +329,7 @@
     var role = V.benchRole, D = detail(); if (!role || !D) return '';
     var ev = curEvent(), c = counts(D), people = (typeof WA_VOL_PEOPLE !== 'undefined' ? WA_VOL_PEOPLE : []) || [];
     var res = addList(role, D), shown = res.list.slice(0, V.addShow), firstFree = res.list.filter(function (it) { return !it.on; })[0];
-    var chips = allRoles(D).map(function (r) { var n = c.by[r] || 0, t = (c.T || {})[r] || 0; return '<button class="rchip' + (r === role ? ' on' : '') + (t && n < t ? ' short' : '') + '" data-w200role="' + E(r) + '" aria-pressed="' + (r === role) + '">' + E(roleLabel(r)) + ' <i>' + n + (t ? '/' + t : '') + '</i></button>'; }).join('');
+    var chips = allRoles(D).map(function (r) { var n = (c.byConf || c.by)[r] || 0, t = (c.T || {})[r] || 0; return '<button class="rchip' + (r === role ? ' on' : '') + (t && n < t ? ' short' : '') + '" data-w200role="' + E(r) + '" aria-pressed="' + (r === role) + '">' + E(roleLabel(r)) + ' <i>' + n + (t ? '/' + t : '') + '</i></button>'; }).join('');
     var tabs = [['all', 'Everyone'], ['role', roleLabel(role)], ['team', 'Team members']].map(function (x) { return '<button class="tab' + (V.addTab === x[0] ? ' on' : '') + '" data-w200tab="' + x[0] + '" aria-pressed="' + (V.addTab === x[0]) + '">' + E(x[1]) + '</button>'; }).join('');
     return '<div class="w200add" id="w200add" role="dialog" aria-modal="true" aria-labelledby="w200addh"><div class="pan">' +
       '<div class="ph"><div><h3 id="w200addh">Add people</h3><p>' + E(ev ? niceDate(ev.event_date, true) : '') + ' · ' + (c.on != null ? c.on + ' on the list' : '') + '</p></div><button class="xx" data-w119benchclose="1" aria-label="Close">&#10005;</button></div>' +
@@ -386,6 +394,7 @@
     if (V.benchRole) paintAdd();
   }
   function repaintBoard() { var D = detail(); var b = document.querySelector('#w119 .board'); if (!b || !D) return; b.outerHTML = boardHtml(D); }
+  window.w119x = { board: function () { repaintBoard(); }, mast: function () { repaintMast(); } };   /* WA v342: the sign-up list repaints the board after placing someone */
   function repaintMast() { var ev = curEvent(), D = detail(); var m = document.querySelector('#w119 .mast'); if (!m || !ev || !D) return; var acts = m.querySelector('#w119acts'); var keep = acts ? Array.prototype.slice.call(acts.querySelectorAll('button')) : []; m.outerHTML = mastHtml(ev, D); var acts2 = document.querySelector('#w119acts'); if (acts2) keep.forEach(function (b) { acts2.appendChild(b); }); var nx = document.querySelector('#w119 .next'); if (nx) nx.outerHTML = nextHtml(D); else { var m2 = document.querySelector('#w119 .mast'); if (m2) m2.insertAdjacentHTML('afterend', nextHtml(D)); } }
 
   /* roster writes */

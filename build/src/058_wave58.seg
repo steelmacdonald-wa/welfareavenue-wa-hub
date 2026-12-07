@@ -28,7 +28,7 @@
     '.w58st:first-of-type{border-top:none;}' +
     '.w58st .nm{font-size:13.5px;font-weight:700;color:#103F39;}' +
     '.w58st .sec{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:#8a6414;margin-left:8px;}' +
-    '.w58st .ds{font-size:12.5px;color:#797773;margin:3px 0 6px;line-height:1.5;}' +
+    '.w58st .ds{font-size:12.5px;color:#585B57;margin:3px 0 6px;line-height:1.5;}' +
     '[data-w58ack]{display:inline-block;background:#103F39;color:#FFFAF2 !important;border-radius:999px;padding:3px 13px;' +
     'font-size:11.5px;cursor:pointer;font-weight:700;line-height:1.5;border:none;}' +
     '[data-w58ack]:hover{background:#103F39;}' +
@@ -97,7 +97,7 @@
       if (host.querySelector('#w58bar')) return;
       var pend = wa58Pending(mine);
       var html = '<div id="w58bar"><b>Onboarding complete</b>'
-        + '<span style="font-size:12px;color:#797773">finished ' + esc(String(mine.completed_at || '').slice(0, 10)) + '</span>'
+        + '<span style="font-size:12px;color:#585B57">finished ' + esc(String(mine.completed_at || '').slice(0, 10)) + '</span>'
         + '<a data-w58show="1">View the checklist</a></div>';
       if (pend.length) {
         html += '<div class="w58upd"><h4>Updated since you finished (' + pend.length + ')</h4>'

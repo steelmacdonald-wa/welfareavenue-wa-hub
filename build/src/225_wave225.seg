@@ -6,6 +6,7 @@
    (the calendar and the analytics move in and leave the Hub menu); marketing leads and admins publish, everyone else sends
    a post for approval; the marketing team and admins answer comments (deleting is leads and admins); LinkedIn, TikTok and
    YouTube by the reminder flow until their connections are approved.
+   Since wave277 (02/11/26) the Connections page and the approvers picker come from wave277 (build/parts277, e_approvals.js).
 
    - The app (parts153 APPS.studio): Overview, Calendar (wave121, its composer rebuilt by the patches in parts225), Queue and
      schedule, Approvals, Comments, Library, Link pages (wave230), Short links, Analytics (wave120), Report, Connections.
@@ -17,13 +18,14 @@
    ===================================================================== */
 (function () {
   if (window.__wa225) return; window.__wa225 = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#797773', FLAG = '#B3402F', TEAL = '#2A8C7A', PURPLE = '#6F64AB', ROSE = '#B4467A';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#585B57', FLAG = '#B3402F', TEAL = '#2A8C7A', PURPLE = '#6F64AB', ROSE = '#B4467A';
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   var HUB = 'https://hub.welfareavenue.com';
-  var SECTIONS = ['overview', 'queue', 'approvals', 'inbox', 'messages', 'hashtags', 'library', 'pages', 'links', 'ads', 'report', 'connections'];   /* wave251 messages, wave253 ads */
+  var SECTIONS = ['overview', 'queue', 'approvals', 'inbox', 'messages', 'hashtags', 'library', 'pages', 'links', 'ads', 'report', 'connections', 'web'];   /* wave306: Results > Website */   /* wave251 messages, wave253 ads */
   var SECT = {
-    overview: ['Content Studio', 'The week ahead, what waits for you, and how the content is doing.'],
+    overview: ['Today', 'What needs you, the week, the campaign that is on, and how the content is doing.'],   /* wave306 */
+    web: ['Website', 'Who visits welfareavenue.com, how they find it, and what they do there.'],   /* wave306 */
     queue: ['Queue and schedule', 'When each platform posts, the free slots in the next two weeks, and the weekly goals.'],
     approvals: ['Approvals', 'Posts waiting for a marketing lead or an admin, and the ones sent back.'],
     inbox: ['Comments', 'Every comment on our posts, in one place. Reply, hide, resolve.'],
@@ -115,7 +117,7 @@
     if (!force && S.loaded && Date.now() - S.loaded < 45000) return;
     S.loading = (async function () {
       try {
-        var w = W(); if (w) { await w.load(true); if (!w.cap()) await w.loadCap(); await w.studio(); }
+        var w = W(), wp = w ? (async function () { await Promise.all([w.load(true), w.cap() ? null : w.loadCap()]); await w.studio(); })() : null;   /* wave306: at once, not one after the other */
         var since90 = new Date(Date.now() - 90 * 86400000).toISOString(), since30 = new Date(Date.now() - 31 * 86400000).toISOString(), since365 = new Date(Date.now() - 365 * 86400000).toISOString();
         var rs = await Promise.all([
           q(db.rpc('wa225_publisher')), q(db.rpc('wa225_marketing')),
@@ -125,7 +127,11 @@
           q(db.from('social_posts').select('id, platform, external_id, url, kind, caption, thumb_url, thumb_cached, published_at, reach, views, likes, comments, shares, saves, engagement').gte('published_at', since365).order('published_at', { ascending: false }).limit(1200)),
           q(db.from('hub_settings').select('key, value, updated_at').in('key', ['content_studio', 'link_page', 'studio_inbox_sync']))
         ]);
+        if (wp) await wp;
         S.pub = rs[0].data === true; S.mk = rs[1].data === true;
+        /* wave277: the marketing team, for the approvers picker (only a publisher sees it) */
+        S.marketing = [];
+        if (S.pub) { var tm = await q(db.from('team_members').select('id,name,email,department,role,active,nicknames').eq('active', true).eq('department', 'marketing').order('name')); S.marketing = (tm.data || []).filter(function (m) { return m.email; }); }
         S.comments = rs[2].data || []; S.links = rs[3].data || []; S.clicks = rs[4].data || []; S.social = rs[5].data || [];
         (rs[6].data || []).forEach(function (r) { if (r.key === 'content_studio') S.settings = r.value || {}; else if (r.key === 'link_page') S.linkPage = r.value || {}; else if (r.key === 'studio_inbox_sync') S.inboxLast = r.value || null; });
         S.cap = w ? w.cap() : S.cap;
@@ -136,7 +142,7 @@
     })();
     return S.loading;
   }
-  async function loadConn() { try { S.conn = await fn('social-connect', { action: 'status' }); } catch (e) { S.conn = { error: e.message || String(e) }; } }
+  async function loadConn() { try { S.conn = await fn('social-connect', { action: 'status' }); } catch (e) { S.conn = { error: e.message || String(e) }; } S.platforms = (S.conn && S.conn.platforms) || []; }   /* wave277: the registry */
   function counts() {
     var pend = posts().filter(function (p) { return p.approval_status === 'pending' && ['draft', 'scheduled', 'failed'].indexOf(p.status) >= 0; }).length;
     var open = S.comments.filter(function (c) { return c.status === 'open' && !c.from_us; }).length;
@@ -168,6 +174,7 @@
     + '#w225host .btn225.bad{color:' + FLAG + ';border-color:rgba(179,64,47,.35);}'
     + '#w225host .btn225[disabled]{opacity:.5;cursor:default;}'
     + '#w225host .btn225.sm{padding:4px 10px;font-size:11.5px;}'
+    + '#w225host [data-w277apsave]{transition:transform 160ms cubic-bezier(.23,1,.32,1);}#w225host [data-w277apsave]:active{transform:scale(.97);}'
     + '#w225host .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}'
     + '#w225host .sp{flex:1;}'
     + '#w225host .muted{color:' + MUTED + ';font-size:12.5px;}'
@@ -503,7 +510,12 @@
     var intro = S.pub ? 'You approve posts: open one to check it, then Approve or Send it back with a note. The person who sent it hears about it in the Hub and on Slack.' : 'Scheduling a post sends it here: the approvers hear in the Hub and on Slack, and once approved it goes out at the time you picked. You hear back the same way.';
     /* wave241: who gets the approval pings (hub_settings content_studio.approvers); empty means the marketing leads and admins */
     var aps = ((S.settings || {}).approvers || []).join(', ');
-    var apBox = S.pub ? '<div class="card" style="margin:0 0 12px"><div class="row"><b>Approvers</b><input type="text" data-w241approvers placeholder="ian.odhiambo@welfareavenue.com, kahkashan.ansary@welfareavenue.com" value="' + E(aps) + '" style="flex:1;min-width:240px"><a class="btn225 sm pri" data-w241apsave="1">Save</a></div><p class="muted" style="margin:6px 0 0">The people pinged when a post waits (with Approve and Send it back links on Slack). Admins and marketing leads can always approve; empty means all of them are pinged.</p></div>' : '';
+    var mk277 = S.marketing || [], apSet = ((S.settings || {}).approvers || []).map(function (x) { return lower(x); });
+    var apHelp = '<p class="muted" style="margin:6px 0 0">The people pinged when a post waits (with Approve and Send it back links on Slack). Admins and marketing leads can always approve; empty means all of them are pinged.</p>';
+    var apBox = S.pub ? (mk277.length
+      /* wave277: pick the approvers from the marketing team; the text input below is the fallback when the team list is empty */
+      ? '<div class="card" style="margin:0 0 12px"><div class="row"><b>Approvers</b>' + mk277.map(function (m) { var em = lower(m.email), nk = (m.nicknames || [])[0]; return '<label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" data-w277ap="' + E(em) + '"' + (apSet.indexOf(em) >= 0 ? ' checked' : '') + '><span>' + E(m.name || em) + (nk ? ' <span class="muted">(' + E(nk) + ')</span>' : '') + '</span></label>'; }).join('') + '<span class="sp"></span><a class="btn225 sm pri" data-w277apsave="1">Save approvers</a></div>' + apHelp + '</div>'
+      : '<div class="card" style="margin:0 0 12px"><div class="row"><b>Approvers</b><input type="text" data-w241approvers placeholder="ian.odhiambo@welfareavenue.com, kahkashan.ansary@welfareavenue.com" value="' + E(aps) + '" style="flex:1;min-width:240px"><a class="btn225 sm pri" data-w241apsave="1">Save</a></div>' + apHelp + '</div>') : '';
     return apBox + '<div class="row" style="margin:0 0 12px"><span class="seg">' + tabs.map(function (t) { return '<a data-w225apr="' + t[0] + '" class="' + (cur[0] === t[0] ? 'on' : '') + '">' + E(t[1]) + '<span class="n">' + t[2].length + '</span></a>'; }).join('') + '</span><span class="sp"></span><span class="muted">' + E(intro) + '</span></div>' +
       (cur[2].length ? cur[2].map(apCard).join('') : '<div class="card"><div class="empty">' + (cur[0] === 'pending' ? 'Nothing waits for an approval.' : cur[0] === 'changes' ? 'Nothing was sent back.' : cur[0] === 'mine' ? 'You have not sent anything for approval.' : 'Nothing approved in the last 30 days.') + '</div></div>');
   }
@@ -520,8 +532,9 @@
     if (inp) { inp.focus(); try { inp.scrollIntoView({ block: 'center' }); } catch (e) { /* fine */ } toastS('Write the note, then Send it back'); }
   }
   async function saveApprovers() {
-    var inp = document.querySelector('#w225host [data-w241approvers]'); if (!inp) return;
-    var list = inp.value.split(/[,\s;]+/).map(function (x) { return lower(x); }).filter(function (x) { return /@/.test(x); });
+    var boxes = document.querySelectorAll('#w225host [data-w277ap]'), list;
+    if (boxes.length) list = Array.prototype.filter.call(boxes, function (c) { return c.checked; }).map(function (c) { return lower(c.getAttribute('data-w277ap')); });
+    else { var inp = document.querySelector('#w225host [data-w241approvers]'); if (!inp) return; list = inp.value.split(/[,\s;]+/).map(function (x) { return lower(x); }).filter(function (x) { return /@/.test(x); }); }
     try { var value = Object.assign({}, S.settings || {}, { approvers: list }); var r = await db.rpc('studio_settings_save', { p_key: 'content_studio', p_value: value }); if (r.error) throw r.error; S.settings = value; toastS(list.length ? 'Approvers saved: ' + list.length : 'Approvers cleared: the marketing leads and admins are pinged'); paint(); }
     catch (x) { toastS('Could not save: ' + (x.message || x)); }
   }
@@ -926,6 +939,7 @@
     try { history.replaceState(null, '', location.pathname + location.search + h.slice(0, i)); } catch (e) { /* fine */ }
   }
   async function connAct(what) {
+    if (window.w277 && window.w277.connAct) return window.w277.connAct(what);   /* wave277 */
     var parts = String(what).split('|'), a = parts[0], k = parts[1];
     var val = function (id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
     var clear = function (id) { var el = document.getElementById(id); if (el) el.value = ''; };
@@ -1745,14 +1759,220 @@
     var orgCard = '<div class="card"><h4>Organic</h4><div class="w250tiles"><div><b>' + num(o.posts) + '</b><span>posts</span></div><div><b>' + num(o.reach) + '</b><span>reach (sum of posts)</span></div><div><b>' + num(o.eng) + '</b><span>engagements</span></div></div>' +
       '<p class="muted" style="margin:8px 0 0;font-size:12px">Instagram and Facebook posts published in the last ' + days + ' days, from Analytics. <a data-w225go="#socialstats" style="cursor:pointer;font-weight:700">Open Analytics</a></p></div>';
     var paidCard = '<div class="card"><h4>Paid</h4><div class="w250tiles"><div><b>' + E(money(paid.spend, cur)) + '</b><span>spent</span></div><div><b>' + num(paid.reach) + '</b><span>people reached</span></div><div><b>' + num(paid.results) + '</b><span>results' + (cpr ? ' \u00b7 ' + E(money(cpr, cur)) + ' each' : '') + '</span></div></div>' +
-      bars + '<p class="muted" style="margin:6px 0 0;font-size:12px">' + num(paid.impressions) + ' impressions, ' + num(paid.clicks) + ' clicks. Read-only from Meta\u2019s ad accounts; the Hub never changes an ad.</p></div>';
+      bars + '<p class="muted" style="margin:6px 0 0;font-size:12px">' + num(paid.impressions) + ' impressions, ' + num(paid.clicks) + ' clicks. ' + (M314.lead ? 'From Meta\u2019s ad accounts; marketing leads manage them below.' : 'Read-only from Meta\u2019s ad accounts.') + '</p></div>';
     var table = camps.length ? '<div class="card"><b>Campaigns, last ' + days + ' days</b><div style="overflow-x:auto"><table class="rt" style="width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px"><tr><th align="left">Campaign</th><th align="right">Spent</th><th align="right">Reach</th><th align="right">Results</th><th align="right">Each</th></tr>' +
       camps.sort(function (x, y) { return y.spend - x.spend; }).map(function (cpn) { return '<tr><td style="white-space:normal">' + E(clip(cpn.name || cpn.id, 80)) + '<br><span class="muted">' + E(String(cpn.objective || '').replace(/^OUTCOME_/, '').replace(/_/g, ' ').toLowerCase()) + '</span></td><td align="right">' + E(money(cpn.spend, cur)) + '</td><td align="right">' + num(cpn.reach) + '</td><td align="right">' + num(cpn.results) + ' <span class="muted">' + E(RESW[cpn.result_type] || '') + '</span></td><td align="right">' + (cpn.results ? E(money(cpn.spend / cpn.results, cur)) : '\u2013') + '</td></tr>'; }).join('') + '</table></div></div>'
       : '<div class="card"><div class="empty">No ads ran in the last ' + days + ' days.' + (accs.length ? ' Lifetime spend: ' + accs.map(function (a) { return E(a.name || a.id) + ' ' + E(money(a.lifetime_spend, a.currency)); }).join(', ') + '.' : '') + '</div></div>';
     var err = M250.ads.error ? '<div class="card" style="background:rgba(179,64,47,.08)">Could not read the ad accounts: ' + E(clip(M250.ads.error, 160)) + '</div>' : '';
     return err + head + '<div class="w250cmp">' + orgCard + paidCard + '</div><div style="height:14px"></div>' + table +
-      '<p class="muted" style="margin:6px 0 0">Ad accounts: ' + (accs.length ? accs.map(function (a) { return E(a.name && a.name !== String(a.id).replace('act_', '') ? a.name : a.id); }).join(', ') : 'none found') + '. <a href="https://adsmanager.facebook.com/adsmanager/manage/campaigns" target="_blank" rel="noopener">Open Ads Manager</a></p>';
+      '<p class="muted" style="margin:6px 0 0">Ad accounts: ' + (accs.length ? accs.map(function (a) { return E(a.name && a.name !== String(a.id).replace('act_', '') ? a.name : a.id); }).join(', ') : 'none found') + '. <a href="https://adsmanager.facebook.com/adsmanager/manage/campaigns" target="_blank" rel="noopener">Open Ads Manager</a></p>' + manage314();
   }
+
+  /* =====================================================================
+     WA v314 Manage ads, for marketing leads (13/11/26)
+     =====================================================================
+     Steel, with the Marketing API token: "Please add this functional in content studio", then "All of the above but only
+     marketing leads": boost a published post, build a campaign as paused, and pause, resume or change a budget.
+     - Shown under Paid (#studio/ads) only to marketing leads (wa314_ads_lead: Ian, KK, Eduardo on 13/11/26); everyone else
+       keeps the read-only Paid card.
+     - The token's state (who, permissions, expiry), each campaign with Pause / Turn on and its budget, a Boost a post form
+       (Facebook or Instagram post, account, goal, place, ages, daily or total budget, dates) with Save as paused or Launch
+       (Launch asks once more, naming the most it can spend), and the last actions.
+     - Everything goes through social-ads-manage, which checks the lead again and holds the spending limits
+       (hub_settings studio_ads_limits). The page never holds the token.
+     ===================================================================== */
+  var M314 = { lead: null, chk: null, chkErr: '', camps: null, campErr: '', log: [], busy: {}, form: null, confirm: false, budget: {}, msg: '', loading: false };
+  var css314 = document.createElement('style'); css314.id = 'wa314css';
+  css314.textContent = ''
+    + '#w225host .w314 h4{margin:0 0 6px;font-family:' + HEAD + ';font-size:18px;color:' + GREEN + ';}'
+    + '#w225host .w314 .tok{font-size:12.5px;border-radius:12px;padding:8px 10px;margin:6px 0 10px;background:rgba(16,63,57,.05);}'
+    + '#w225host .w314 .tok.warn{background:rgba(220,165,39,.14);color:#6b4b00;}#w225host .w314 .tok.bad{background:rgba(179,64,47,.08);color:' + FLAG + ';}'
+    + '#w225host .w314 .cp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:10px 2px;border-top:1px solid rgba(16,63,57,.07);}'
+    + '#w225host .w314 .cp:first-of-type{border-top:0;}'
+    + '#w225host .w314 .cp b{font-size:13.5px;display:block;overflow-wrap:anywhere;}'
+    + '#w225host .w314 .cp .m{font-size:12px;color:' + MUTED + ';}'
+    + '#w225host .w314 .acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center;}'
+    + '#w225host .w314 .acts input{width:84px;font:inherit;font-size:16px;padding:4px 8px;border:1px solid rgba(16,63,57,.2);border-radius:8px;}'
+    + '#w225host .w314 .st{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap;}'
+    + '#w225host .w314 .st.on{background:rgba(42,140,122,.12);color:#1c6b5d;}#w225host .w314 .st.off{background:rgba(16,63,57,.07);color:' + MUTED + ';}#w225host .w314 .st.iss{background:rgba(179,64,47,.1);color:' + FLAG + ';}'
+    + '#w225host .w314 .fm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:8px 0;}'
+    + '#w225host .w314 .fm label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:' + MUTED + ';min-width:0;}'
+    + '#w225host .w314 .fm .full{grid-column:1/-1;}'
+    + '#w225host .w314 .fm select,#w225host .w314 .fm input{font:inherit;font-size:16px;padding:7px 9px;border:1px solid rgba(16,63,57,.2);border-radius:8px;background:#fff;color:' + INK + ';min-width:0;width:100%;box-sizing:border-box;}'
+    + '#w225host .w314 .sum{font-size:13px;background:rgba(16,63,57,.05);border-radius:12px;padding:8px 10px;margin:4px 0 10px;}'
+    + '#w225host .w314 .btn225.go{background:' + ROSE + ';border-color:' + ROSE + ';color:#FFFAF2;}'
+    + '#w225host .w314 .err{color:' + FLAG + ';font-size:12.5px;margin:6px 0;}#w225host .w314 .ok{color:#1c6b5d;font-size:12.5px;margin:6px 0;}'
+    + '#w225host .w314 .lg{font-size:12px;color:' + MUTED + ';margin:2px 0;}'
+    + '@media (max-width:640px){#w225host .w314 .fm{grid-template-columns:minmax(0,1fr);}#w225host .w314 .cp{grid-template-columns:minmax(0,1fr);}#w225host .w314 .acts{justify-content:flex-start;}}';
+  document.head.appendChild(css314);
+
+  function lead314() {
+    if (M314.lead !== null) return;
+    M314.lead = false;
+    Promise.resolve(db.rpc('wa314_ads_lead')).then(function (r) { M314.lead = !!(r && r.data === true); if (M314.lead) { load314(); paint(); } }, function () { /* not a lead */ });
+  }
+  function load314() {
+    if (M314.loading) return; M314.loading = true;
+    Promise.all([
+      fn('social-ads-manage', { action: 'check' }).then(function (r) { M314.chk = r; M314.chkErr = ''; }, function (e) { M314.chkErr = e.message || String(e); }),
+      fn('social-ads-manage', { action: 'campaigns' }).then(function (r) { M314.camps = r.campaigns || []; M314.campErr = ''; }, function (e) { M314.camps = M314.camps || []; M314.campErr = e.message || String(e); }),
+      fn('social-ads-manage', { action: 'log' }).then(function (r) { M314.log = r.log || []; }, function () { /* fine */ })
+    ]).then(function () { M314.loading = false; paint(); });
+  }
+  function ymd314(d) { var z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
+  function posts314() { return (S.social || []).filter(function (p) { return (p.platform === 'facebook' || p.platform === 'instagram') && p.published_at; }).slice(0, 40); }
+  function newForm314(postId) {
+    var accs = (M314.chk && M314.chk.accounts) || [], act = accs.filter(function (a) { return Number(a.status) === 1; })[0] || accs[0];
+    var p = posts314()[0], now = new Date();
+    M314.form = { post: String(postId || (p ? p.id : '')), account: act ? act.id : '', goal: 'engagement', place: 'montreal', kind: 'daily', amount: '10', start: ymd314(now), end: ymd314(new Date(now.getTime() + 7 * 86400000)), age_min: '18', age_max: '65' };
+    M314.confirm = false; M314.msg = '';
+  }
+  function plan314() {
+    var f = M314.form; if (!f) return null;
+    var s = f.start === ymd314(new Date()) ? new Date(Date.now() + 10 * 60000) : new Date(f.start + 'T09:00:00');
+    var e = new Date(f.end + 'T23:59:00');
+    var days = Math.ceil((e.getTime() - s.getTime()) / 86400000), amt = Number(f.amount) || 0;
+    var most = f.kind === 'daily' ? amt * days : amt;
+    var lim = (M314.chk && M314.chk.limits) || { max_daily: 50, max_total: 300, max_days: 30 };
+    var why = '';
+    if (!f.post) why = 'Pick a post.'; else if (!f.account) why = 'Pick an ad account.';
+    else if (!(days >= 1)) why = 'The end must be after the start.'; else if (days > lim.max_days) why = 'A boost runs at most ' + lim.max_days + ' days.';
+    else if (!(amt >= 1)) why = 'Give a budget.'; else if (f.kind === 'daily' && amt > lim.max_daily) why = 'The most a day is ' + money(lim.max_daily, 'CAD') + '.';
+    else if (most > lim.max_total) why = 'This could spend ' + money(most, 'CAD') + '; the most for one boost is ' + money(lim.max_total, 'CAD') + '.';
+    else if (f.kind === 'total' && amt < days) why = 'The total must be at least $1 a day.';
+    return { start: s, end: e, days: days, most: most, why: why };
+  }
+  function status314(c) {
+    var es = String(c.effective_status || c.status || '');
+    if (es === 'ACTIVE') return '<span class="st on">Running</span>';
+    if (/PAUSED/.test(es)) return '<span class="st off">Paused</span>';
+    if (es === 'PENDING_REVIEW' || es === 'IN_PROCESS') return '<span class="st off">In review</span>';
+    return '<span class="st iss">' + E(es.toLowerCase().replace(/_/g, ' ')) + '</span>';
+  }
+  var ACT314 = { boost_live: 'launched a boost', boost_paused: 'built a paused boost', boost_failed: 'tried a boost (it failed)', pause: 'paused', resume: 'turned on', budget: 'changed a budget', limits: 'changed the limits', status_failed: 'tried to change a status', budget_failed: 'tried to change a budget' };
+  function manage314() {
+    lead314();
+    if (!M314.lead) return '';
+    var h = '<div style="height:14px"></div><div class="card w314"><div class="row"><h4>Manage ads</h4><span class="sp"></span>'
+      + '<a class="btn225 sm" data-w314boost="1">' + I('up') + ' Boost a post</a>'
+      + '<a class="btn225 sm" data-w314reload="1"' + (M314.loading ? ' disabled' : '') + '>' + I('refresh') + (M314.loading ? ' Reading…' : ' Refresh') + '</a></div>'
+      + '<p class="muted" style="margin:0 0 6px;font-size:12px">Only marketing leads see this. Every change is logged, and the other leads get a Slack message when money starts moving.</p>';
+    var c = M314.chk;
+    if (M314.chkErr) h += '<div class="tok bad">' + E(M314.chkErr) + '</div>';
+    else if (!c) h += '<div class="tok">Checking the ads token…</div>';
+    else {
+      var exp = c.expires_at ? new Date(c.expires_at) : null, left = exp ? Math.round((exp.getTime() - Date.now()) / 86400000) : null;
+      var cls = !c.can_manage || c.valid === false ? 'bad' : left !== null && left < 14 ? 'warn' : '';
+      h += '<div class="tok ' + cls + '">' + (c.valid === false ? 'The ads token no longer works: an admin needs a new one. ' : '')
+        + (c.can_manage ? 'Connected' + (c.who ? ' as ' + E(c.who) : '') + ', can manage ads.' : 'The token can only read ads (no ads_management).')
+        + (exp ? ' It expires ' + E(exp.toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })) + (left !== null && left < 14 ? ' (' + left + ' days): ask Steel for a long-lived token.' : '.') : c.can_manage ? ' It does not expire.' : '')
+        + ' Limits: ' + E(money(c.limits.max_daily, 'CAD')) + ' a day, ' + E(money(c.limits.max_total, 'CAD')) + ' per boost, ' + c.limits.max_days + ' days.</div>';
+    }
+    if (M314.msg) h += '<div class="ok">' + E(M314.msg) + '</div>';
+    if (M314.form) h += form314();
+    if (M314.campErr) h += '<div class="err">' + E(M314.campErr) + '</div>';
+    var cs = M314.camps;
+    if (cs === null) h += '<div class="empty">Reading the campaigns…</div>';
+    else if (!cs.length) h += '<div class="empty">No campaigns running or paused.</div>';
+    else h += '<div>' + cs.map(function (cp) {
+      var bud = cp.daily != null ? money(cp.daily, cp.currency) + ' a day' : cp.lifetime != null ? money(cp.lifetime, cp.currency) + ' in all' : (cp.adsets.length === 1 && (cp.adsets[0].daily != null || cp.adsets[0].lifetime != null) ? (cp.adsets[0].daily != null ? money(cp.adsets[0].daily, cp.currency) + ' a day' : money(cp.adsets[0].lifetime, cp.currency) + ' in all') : 'budget on its ad sets');
+      var kind = cp.daily != null || (cp.adsets.length === 1 && cp.adsets[0].daily != null) ? 'daily' : 'lifetime';
+      var busy = M314.busy[cp.id], bv = M314.budget[cp.id];
+      return '<div class="cp"><div><b data-w198skip>' + E(clip(cp.name, 90)) + '</b><span class="m">' + status314(cp) + ' ' + E(bud) + ' · ' + E(money(cp.spend7, cp.currency)) + ' spent in 7 days · ' + E(String(cp.objective || '').replace(/^OUTCOME_/, '').toLowerCase()) + '</span></div>'
+        + '<div class="acts">' + (bv != null
+          ? '<input type="number" min="1" step="1" inputmode="decimal" data-w314bv="' + cp.id + '" value="' + E(bv) + '" aria-label="New ' + (kind === 'daily' ? 'daily' : 'total') + ' budget"><span class="m">' + (kind === 'daily' ? 'a day' : 'in all') + '</span><a class="btn225 sm" data-w314bsave="' + cp.id + '|' + kind + '"' + (busy ? ' disabled' : '') + '>Save</a><a class="btn225 sm" data-w314bx="' + cp.id + '">Cancel</a>'
+          : '<a class="btn225 sm" data-w314bed="' + cp.id + '">Budget</a>'
+            + (cp.status === 'ACTIVE' ? '<a class="btn225 sm" data-w314st="' + cp.id + '|PAUSED"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Working…' : 'Pause') + '</a>'
+              : '<a class="btn225 sm go" data-w314st="' + cp.id + '|ACTIVE"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Working…' : 'Turn on') + '</a>')
+            + '<a class="btn225 sm" href="https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=' + E(String(cp.account_id).replace('act_', '')) + '&selected_campaign_ids=' + E(cp.id) + '" target="_blank" rel="noopener">Ads Manager</a>')
+        + '</div></div>';
+    }).join('') + '</div>';
+    if (M314.log.length) h += '<p class="muted" style="margin:12px 0 4px;font-size:12px;font-weight:700">Recent changes</p>' + M314.log.slice(0, 8).map(function (l) {
+      var d = l.detail || {};
+      return '<div class="lg">' + E(ago(l.at)) + ': ' + E(l.by_name || l.by_email) + ' ' + E(ACT314[l.action] || l.action) + (d.name ? ' · ' + E(clip(d.name, 60)) : '') + (l.action === 'budget' ? ' (' + E(money(d.before || 0, 'CAD')) + ' → ' + E(money(d.after || 0, 'CAD')) + ')' : '') + (l.error ? ' · ' + E(clip(l.error, 100)) : '') + '</div>';
+    }).join('');
+    return h + '</div>';
+  }
+  function form314() {
+    var f = M314.form, c = M314.chk || {}, pl = plan314();
+    var opt = function (v, l, cur) { return '<option value="' + E(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + E(l) + '</option>'; };
+    var posts = posts314();
+    var h = '<div class="card" style="margin:8px 0 12px;background:rgba(16,63,57,.03)"><b>Boost a post</b><div class="fm">'
+      + '<label class="full">The post<select data-w314f="post">' + (posts.length ? posts.map(function (p) { return opt(p.id, (p.platform === 'facebook' ? 'Facebook' : 'Instagram') + ', ' + niceDate(dayOf(p.published_at), { month: 'short', day: 'numeric' }) + ': ' + clip(p.caption || p.kind || 'post', 70), f.post); }).join('') : '<option value="">No Facebook or Instagram posts in the last year</option>') + '</select></label>'
+      + '<label>Ad account<select data-w314f="account">' + ((c.accounts || []).map(function (a) { return opt(a.id, (a.name && a.name !== String(a.id).replace('act_', '') ? a.name : a.id) + (Number(a.status) !== 1 ? ' (not active)' : ''), f.account); }).join('') || '<option value="">None found</option>') + '</select></label>'
+      + '<label>Goal<select data-w314f="goal">' + ((c.goals || [{ key: 'engagement', label: 'Engagement' }]).map(function (g) { return opt(g.key, g.label, f.goal); }).join('')) + '</select></label>'
+      + '<label>Where<select data-w314f="place">' + ((c.places || [{ key: 'montreal', label: 'Montreal' }]).map(function (g) { return opt(g.key, g.label, f.place); }).join('')) + '</select></label>'
+      + '<label>Ages<span style="display:flex;gap:6px;align-items:center"><input type="number" min="18" max="65" data-w314f="age_min" value="' + E(f.age_min) + '" aria-label="Youngest"><span>to</span><input type="number" min="18" max="65" data-w314f="age_max" value="' + E(f.age_max) + '" aria-label="Oldest"></span></label>'
+      + '<label>Budget<select data-w314f="kind">' + opt('daily', 'Per day', f.kind) + opt('total', 'In total', f.kind) + '</select></label>'
+      + '<label>Amount ($)<input type="number" min="1" step="1" inputmode="decimal" data-w314f="amount" value="' + E(f.amount) + '"></label>'
+      + '<label>Start<input type="date" data-w314f="start" value="' + E(f.start) + '" min="' + E(ymd314(new Date())) + '"></label>'
+      + '<label>End<input type="date" data-w314f="end" value="' + E(f.end) + '"></label>'
+      + '</div>';
+    if (pl.why) h += '<div class="err">' + E(pl.why) + '</div>';
+    else h += '<div class="sum">' + (f.kind === 'daily' ? E(money(Number(f.amount), 'CAD')) + ' a day for ' + pl.days + ' day' + (pl.days > 1 ? 's' : '') : E(money(Number(f.amount), 'CAD')) + ' over ' + pl.days + ' day' + (pl.days > 1 ? 's' : '')) + ': <b>it can spend up to ' + E(money(pl.most, 'CAD')) + '</b>. Meta reviews every ad before it runs.</div>';
+    var busy = M314.busy.boost;
+    h += '<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn225 sm" data-w314go="paused"' + (pl.why || busy ? ' disabled' : '') + '>' + (busy === 'paused' ? 'Building…' : 'Save as paused') + '</a>'
+      + '<a class="btn225 sm go" data-w314go="active"' + (pl.why || busy ? ' disabled' : '') + '>' + (busy === 'active' ? 'Launching…' : M314.confirm ? 'Yes, spend up to ' + E(money(pl.most, 'CAD')) : 'Launch now') + '</a>'
+      + '<a class="btn225 sm" data-w314fx="1">Cancel</a></div>'
+      + (M314.confirm ? '<p class="muted" style="font-size:12px;margin:6px 0 0">Press again to launch. Save as paused instead to check it in Ads Manager first.</p>' : '')
+      + '</div>';
+    return h;
+  }
+  function boostGo314(mode) {
+    var f = M314.form, pl = plan314(); if (!f || pl.why || M314.busy.boost) return;
+    if (mode === 'active' && !M314.confirm) { M314.confirm = true; paint(); return; }
+    M314.busy.boost = mode; paint();
+    var body = { action: 'boost', social_post_id: Number(f.post), account_id: f.account, goal: f.goal, place: f.place, start: pl.start.toISOString(), end: pl.end.toISOString(), age_min: Number(f.age_min), age_max: Number(f.age_max), launch: mode };
+    if (f.kind === 'daily') body.daily = Number(f.amount); else body.total = Number(f.amount);
+    fn('social-ads-manage', body).then(function (r) {
+      M314.form = null; M314.confirm = false;
+      M314.msg = mode === 'active' ? 'Boost launched: Meta reviews it, then it runs. It can spend up to ' + money(r.most, 'CAD') + '.' : 'Built as paused. Turn it on below, or check it in Ads Manager first.';
+      toastS(mode === 'active' ? 'Boost launched' : 'Boost saved as paused');
+      load314();
+    }, function (e) { toastS('Could not boost: ' + (e.message || e)); M314.msg = ''; M314.campErr = 'Boost: ' + (e.message || e); M314.confirm = false; })
+      .then(function () { M314.busy.boost = null; paint(); });
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#w225host .w314')) return;
+    var el, x;
+    if ((el = t.closest('[data-w314reload]'))) { if (!M314.loading) { M314.msg = ''; load314(); paint(); } return; }
+    if ((el = t.closest('[data-w314boost]'))) { newForm314(); paint(); return; }
+    if ((el = t.closest('[data-w314fx]'))) { M314.form = null; M314.confirm = false; paint(); return; }
+    if ((el = t.closest('[data-w314go]'))) { if (!el.hasAttribute('disabled')) boostGo314(el.getAttribute('data-w314go')); return; }
+    if ((el = t.closest('[data-w314bed]'))) { x = el.getAttribute('data-w314bed'); var cp = (M314.camps || []).filter(function (c) { return c.id === x; })[0]; M314.budget[x] = cp ? (cp.daily != null ? cp.daily : cp.lifetime != null ? cp.lifetime : (cp.adsets[0] ? (cp.adsets[0].daily != null ? cp.adsets[0].daily : cp.adsets[0].lifetime) : '')) || '' : ''; paint(); return; }
+    if ((el = t.closest('[data-w314bx]'))) { delete M314.budget[el.getAttribute('data-w314bx')]; paint(); return; }
+    if ((el = t.closest('[data-w314bsave]'))) {
+      var sp = el.getAttribute('data-w314bsave').split('|'), id = sp[0], v = Number(M314.budget[id]);
+      if (!(v > 0) || M314.busy[id]) return;
+      M314.busy[id] = true; paint();
+      var b = { action: 'budget', id: id }; if (sp[1] === 'daily') b.daily = v; else b.lifetime = v;
+      fn('social-ads-manage', b).then(function (r) { delete M314.budget[id]; M314.msg = 'Budget of ' + clip(r.name, 50) + ' set to ' + money(r.after, 'CAD') + (r.kind === 'daily' ? ' a day.' : ' in all.'); load314(); }, function (er) { toastS('Could not change the budget: ' + (er.message || er)); M314.campErr = er.message || String(er); })
+        .then(function () { M314.busy[id] = false; paint(); });
+      return;
+    }
+    if ((el = t.closest('[data-w314st]'))) {
+      if (el.hasAttribute('disabled')) return;
+      var sp2 = el.getAttribute('data-w314st').split('|');
+      M314.busy[sp2[0]] = true; paint();
+      fn('social-ads-manage', { action: 'status', id: sp2[0], status: sp2[1] }).then(function (r) { M314.msg = (sp2[1] === 'ACTIVE' ? 'Turned on: ' : 'Paused: ') + clip(r.name, 60); load314(); }, function (er) { toastS('Could not change it: ' + (er.message || er)); M314.campErr = er.message || String(er); })
+        .then(function () { M314.busy[sp2[0]] = false; paint(); });
+    }
+  });
+  function field314(t) {
+    var k = t.getAttribute('data-w314f'); if (k && M314.form) { M314.form[k] = t.value; M314.confirm = false; return 'f'; }
+    var b = t.getAttribute('data-w314bv'); if (b) { M314.budget[b] = t.value; return 'b'; }
+    return '';
+  }
+  document.addEventListener('input', function (e) { var t = e.target; if (!t || !t.closest || !t.closest('#w225host .w314')) return; field314(t); });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#w225host .w314')) return;
+    if (field314(t) === 'f') {   /* repaint after a choice so the summary and limits follow; keep focus where it was */
+      var k = t.getAttribute('data-w314f'); paint();
+      var n = document.querySelector('#w225host .w314 [data-w314f="' + k + '"]'); if (n && t.tagName !== 'SELECT') { try { n.focus({ preventScroll: true }); } catch (x) { /* fine */ } }
+    }
+  });
+  window.w314 = { state: function () { return M314; }, reload: load314 };
 
   /* ---------- Connections: Meta live, and WhatsApp ---------- */
   function yes250(b, t, f) { return b ? '<span class="w250ok">' + E(t || 'Yes') + '</span>' : '<span class="w250no">' + E(f || 'No') + '</span>'; }
@@ -2014,15 +2234,16 @@
     var html;
     if (!staffOk()) html = '<div class="card"><div class="empty">The Content Studio is for the staff.</div></div>';
     else if (S.err && !S.loaded) html = '<div class="card"><div class="empty">The Content Studio could not load (' + E(clip(S.err, 140)) + '). <a data-w225reload="1" style="cursor:pointer;font-weight:700">Try again</a></div></div>';
-    else if (!S.loaded && !W()) html = '<div class="card"><div class="empty">Loading the Content Studio\u2026</div></div>';
+    else if (!S.loaded) html = window.w306 ? window.w306.skeleton(S.sec) : '<div class="card"><div class="empty">Loading the Content Studio\u2026</div></div>';   /* wave306: never a false empty state while loading */
     else {
       try {
-        html = S.sec === 'queue' ? queueHtml() : S.sec === 'approvals' ? approvalsHtml() : S.sec === 'inbox' ? inboxHtml() : S.sec === 'messages' ? messagesHtml() : S.sec === 'hashtags' ? hashtagsHtml() : S.sec === 'ads' ? adsHtml() : S.sec === 'library' ? libraryHtml() : S.sec === 'pages' ? pagesHtml() : S.sec === 'links' ? linksHtml() : S.sec === 'report' ? reportHtml() : S.sec === 'connections' ? connectHtml() : overviewHtml();
+        html = S.sec === 'queue' ? queueHtml() : S.sec === 'approvals' ? approvalsHtml() : S.sec === 'inbox' ? inboxHtml() : S.sec === 'messages' ? messagesHtml() : S.sec === 'hashtags' ? hashtagsHtml() : S.sec === 'ads' ? adsHtml() : S.sec === 'library' ? libraryHtml() : S.sec === 'pages' ? pagesHtml() : S.sec === 'links' ? linksHtml() : S.sec === 'report' ? reportHtml() : S.sec === 'connections' ? (window.w277 && window.w277.connectHtml ? window.w277.connectHtml() : connectHtml()) : S.sec === 'web' && window.w306 ? window.w306.web() : (window.w306 ? window.w306.today() : overviewHtml());   /* wave306 */
       } catch (e) { console.warn('wave225 paint', e); html = '<div class="card"><div class="empty">Something went wrong drawing this page: ' + E(e.message || e) + '</div></div>'; }
     }
     if (!(S.sec === 'pages' && S.sub === 'edit' && lpPatch(h, html))) h.innerHTML = html;
     Object.keys(held).forEach(function (k) { var p = k.split('='), el = h.querySelector('[' + p[0] + '="' + p.slice(1).join('=') + '"]'); if (el && held[k] !== el.value) el.value = held[k]; });
     if (keep) { try { var el = h.querySelector('[' + keep.attr + (keep.val ? '="' + keep.val + '"' : '') + ']'); if (el) { el.focus(); if (keep.s != null && el.setSelectionRange) el.setSelectionRange(keep.s, keep.e); } } catch (e) { /* fine */ } }
+    if (window.w306) { try { if (S.loaded) window.w306.entered(S.sec); window.w306.tabs(); } catch (e) { /* fine */ } }   /* wave306 */
   }
   function route(hh) {
     var raw = String(hh || '').replace(/^#/, ''), qi = raw.indexOf('?'), path = qi >= 0 ? raw.slice(0, qi) : raw;
@@ -2037,7 +2258,7 @@
   async function show(hh) {
     route(hh || location.hash);
     var h = host(); if (!h) return;
-    if (!S.loaded) paint();
+    paint();   /* wave306: draw at once (a skeleton the first time, what we have after) */
     await loadAll();
     if (S.sec === 'connections' && !S.conn) await loadConn();
     if (S.sec === 'pages') { try { await lpLoad(); } catch (e) { /* drawn below */ } }
@@ -2109,7 +2330,7 @@
     if (el.hasAttribute('data-w225sug')) { S.suggest = S.suggest ? null : suggestTimes(); paint(); return; }
     if (el.hasAttribute('data-w225goalsave')) { saveGoals(); return; }
     if ((x = arg(el, 'data-w225apr'))) { S.f.apr = x; paint(); return; }
-    if (el.hasAttribute('data-w241apsave')) { saveApprovers(); return; }
+    if (el.hasAttribute('data-w241apsave') || el.hasAttribute('data-w277apsave')) { saveApprovers(); return; }
     if ((x = arg(el, 'data-w225dec'))) { var dp = x.split('|'); el.setAttribute('disabled', '1'); decideFrom(dp[0], dp[1]); return; }
     /* comments */
     if ((x = arg(el, 'data-w225rp'))) { S.reply[x] = S.reply[x] || { text: '' }; paint(); var ta = document.querySelector('#w225host [data-w225rtext="' + x + '"]'); if (ta) ta.focus(); return; }
@@ -2222,6 +2443,8 @@
     counts: counts, state: function () { return S; }, paint: paint, show: show, load: loadAll, route: route, reload: reload,
     html: { overview: overviewHtml, queue: queueHtml, approvals: approvalsHtml, inbox: inboxHtml, messages: messagesHtml, hashtags: hashtagsHtml, ads: adsHtml, library: libraryHtml, links: linksHtml, report: reportHtml, connections: connectHtml },
     m250: function () { return M250; }, load250: load250, loadAds250: loadAds250,   /* waves 250 to 254 */
-    monthStats: monthStats, reportSummary: reportSummary, suggestTimes: suggestTimes, goalStatus: goalStatus, streak: streak, makeLink: makeLink, shortUrl: shortUrl
+    monthStats: monthStats, reportSummary: reportSummary, suggestTimes: suggestTimes, goalStatus: goalStatus, streak: streak, makeLink: makeLink, shortUrl: shortUrl,
+    W: W, posts: posts, loadConn: loadConn, connAct: connAct, modeOf: modeOf, connectExtra: connectExtra250, PLX: PLX, PORDER: PORDER,   /* wave277 reuses these */
+    x: { postRow: postRow, stateOf: stateOf, thumbOf: thumbOf, titleOf: titleOf, mark: mark, today: today, dayOf: dayOf, niceWhen: niceWhen, niceDate: niceDate, weekBounds: weekBounds, goalStatus: goalStatus, cap: cap, myEmail: myEmail, myName: myName, lower: lower, fn: fn, PLX: PLX, PORDER: PORDER }   /* wave306 */
   };
 })();

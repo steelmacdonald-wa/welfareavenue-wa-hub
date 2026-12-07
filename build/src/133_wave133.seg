@@ -65,10 +65,10 @@
     + '#w133{display:flex;flex-direction:column;gap:14px;max-width:1240px;width:100%;box-sizing:border-box;min-width:0;}'
     /* the bar */
     + '#w133 .w133bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}'
-    + '#w133 .w133stats{font-size:13px;color:var(--wa-muted,#797773);flex:1 1 260px;min-width:0;}'
+    + '#w133 .w133stats{font-size:13px;color:var(--wa-muted,#585B57);flex:1 1 260px;min-width:0;}'
     + '#w133 .w133stats b{color:' + GREEN + ';}'
     + '#w133 .w133q{position:relative;flex:0 1 240px;min-width:170px;}'
-    + '#w133 .w133q .w133i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--wa-muted,#797773);width:16px;height:16px;pointer-events:none;}'
+    + '#w133 .w133q .w133i{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--wa-muted,#585B57);width:16px;height:16px;pointer-events:none;}'
     + '#w133 .w133q input{width:100%;box-sizing:border-box;padding:9px 12px 9px 34px !important;border:1px solid rgba(16,63,57,.16);border-radius:12px;font-family:' + BODY + ';font-size:13.5px;background:var(--wa-card,#FFFAF2);}'
     + '#w133 .w133tog{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;cursor:pointer;user-select:none;}'
     + '#w133 .w133tog input{width:17px;height:17px;accent-color:' + GREEN + ';margin:0;}'
@@ -88,13 +88,13 @@
     /* the levels */
     + '#w133 .w133lv{background:var(--wa-card,#FFFAF2);border-radius:18px;box-shadow:' + SH1 + ';padding:14px 16px;}'
     + '#w133 .w133lv h3,#w133 .w133team h3{font-family:' + HEAD + ';font-size:20px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:' + GREEN + ';margin:0 0 10px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}'
-    + '#w133 .w133lv h3 span,#w133 .w133team h3 span{font-family:' + BODY + ';font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--wa-muted,#797773);}'
+    + '#w133 .w133lv h3 span,#w133 .w133team h3 span{font-family:' + BODY + ';font-size:12px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--wa-muted,#585B57);}'
     + '#w133 .w133lv h3 a{font-family:' + BODY + ';font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:' + GREEN + ';cursor:pointer;margin-left:auto;}'
     + '#w133 .w133board .w133row{display:flex;gap:8px;flex-wrap:wrap;}'
     + '#w133 .w133bchip{display:inline-flex;align-items:center;gap:8px;padding:5px 12px 5px 5px;border-radius:999px;background:rgba(16,63,57,.05);font-size:13px;cursor:pointer;border:none;font-family:' + BODY + ';color:' + INK + ';text-align:left;}'
     + '#w133 .w133bchip:hover{background:rgba(16,63,57,.1);}'
     + '#w133 .w133bchip b{font-weight:700;}'
-    + '#w133 .w133bchip span.r{color:var(--wa-muted,#797773);font-size:12px;}'
+    + '#w133 .w133bchip span.r{color:var(--wa-muted,#585B57);font-size:12px;}'
     + '#w133 .w133link{width:2px;height:16px;background:rgba(16,63,57,.2);margin:-8px auto;}'
     + '#w133 .w133exec .w133row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;}'
     + '#w133 .w133exec .w133c{padding:12px 14px;background:rgba(16,63,57,.04);}'
@@ -102,7 +102,7 @@
     + '#w133 .w133grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;align-items:start;}'
     + '#w133 .w133team{background:var(--wa-card,#FFFAF2);border-radius:18px;box-shadow:' + SH1 + ';padding:12px 12px 14px;border-top:4px solid var(--tc,' + GREEN + ');min-width:0;}'
     + '#w133 .w133team h3{font-size:19px;margin:2px 4px 8px;color:var(--tc,' + GREEN + ');}'
-    + '#w133 .w133team .empty{font-size:13px;color:var(--wa-muted,#797773);padding:6px 6px 2px;}'
+    + '#w133 .w133team .empty{font-size:13px;color:var(--wa-muted,#585B57);padding:6px 6px 2px;}'
     + '#w133 .w133team .addrow{margin:8px 4px 0;}'
     /* a seat */
     + '#w133 .w133node{position:relative;}'
@@ -113,11 +113,11 @@
     + '#w133 .w133c .avw .w133on{position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:' + TEAL + ';border:2px solid #FFFAF2;}'
     + '#w133 .w133c .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px;}'
     + '#w133 .w133c .tx b{font-size:14px;font-weight:700;line-height:1.25;}'
-    + '#w133 .w133c .tx span{font-size:12px;color:var(--wa-muted,#797773);line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}'
+    + '#w133 .w133c .tx span{font-size:12px;color:var(--wa-muted,#585B57);line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}'
     + '#w133 .w133c .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;}'
     + '#w133 .w133tag{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;letter-spacing:.2px;border-radius:6px;padding:2px 6px;background:rgba(16,63,57,.07);color:' + GREEN + ';white-space:nowrap;}'
     + '#w133 .w133tag.tm{color:#FFFAF2;}'
-    + '#w133 .w133c .cnt{font-size:11px;font-weight:700;color:var(--wa-muted,#797773);white-space:nowrap;align-self:flex-start;margin-top:2px;}'
+    + '#w133 .w133c .cnt{font-size:11px;font-weight:700;color:var(--wa-muted,#585B57);white-space:nowrap;align-self:flex-start;margin-top:2px;}'
     + '#w133 .w133c.open{border:1.5px dashed rgba(140,106,46,.55);background:rgba(220,165,39,.06);}'
     + '#w133 .w133c.open:hover{background:rgba(220,165,39,.12);}'
     + '#w133 .w133c.open .oic{width:34px;height:34px;border-radius:50%;border:1.5px dashed rgba(140,106,46,.7);display:flex;align-items:center;justify-content:center;color:#8C6A2E;flex:none;}'
@@ -134,7 +134,7 @@
     /* not on the chart yet */
     + '#w133 .w133tray{background:var(--wa-card,#FFFAF2);border-radius:18px;box-shadow:' + SH1 + ';padding:12px 16px;}'
     + '#w133 .w133tray h3{font-family:' + HEAD + ';font-size:18px;font-weight:600;text-transform:uppercase;color:' + GREEN + ';margin:0 0 8px;}'
-    + '#w133 .w133tray p{font-size:12.5px;color:var(--wa-muted,#797773);margin:0 0 8px;}'
+    + '#w133 .w133tray p{font-size:12.5px;color:var(--wa-muted,#585B57);margin:0 0 8px;}'
     + '#w133 .w133tray .w133row{display:flex;gap:8px;flex-wrap:wrap;}'
     /* rearranging */
     + '#w133.arr .w133c[draggable="true"],#w133.arr .w133bchip[draggable="true"]{cursor:grab;}'
@@ -156,15 +156,15 @@
     + '@keyframes w133in{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}'
     + '@media (prefers-reduced-motion:reduce){#w133sheet .pane{animation:none;}}'
     + '#w133sheet .ph{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px;border-bottom:1px solid rgba(16,63,57,.08);}'
-    + '#w133sheet .ph .kk{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--wa-muted,#797773);margin:0 0 4px;}'
+    + '#w133sheet .ph .kk{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--wa-muted,#585B57);margin:0 0 4px;}'
     + '#w133sheet .ph h2{font-family:' + HEAD + ';font-size:26px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;margin:0;color:' + GREEN + ';line-height:1.05;}'
     + '#w133sheet .ph h2::after{display:none !important;}'
-    + '#w133sheet .ph .sub{font-size:13px;color:var(--wa-muted,#797773);margin-top:4px;}'
+    + '#w133sheet .ph .sub{font-size:13px;color:var(--wa-muted,#585B57);margin-top:4px;}'
     + '#w133sheet .ph .sp{flex:1;}'
     + '#w133sheet .xb{flex:none;width:38px;height:38px;border-radius:10px;border:none;background:rgba(16,63,57,.07);color:' + GREEN + ';cursor:pointer;display:flex;align-items:center;justify-content:center;}'
     + '#w133sheet .bd{flex:1;overflow:auto;padding:16px 20px 24px;display:flex;flex-direction:column;gap:16px;}'
     + '#w133sheet .sec{background:var(--wa-card,#FFFAF2);border:1px solid rgba(16,63,57,.08);border-radius:16px;padding:14px 16px;}'
-    + '#w133sheet h4{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--wa-muted,#797773);margin:0 0 8px;}'
+    + '#w133sheet h4{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--wa-muted,#585B57);margin:0 0 8px;}'
     + '#w133sheet .sec p{font-size:13.5px;line-height:1.5;margin:0 0 8px;}'
     + '#w133sheet .sec p:last-child{margin-bottom:0;}'
     + '#w133sheet .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}'
@@ -175,19 +175,19 @@
     + '#w133sheet .who{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:10px;cursor:pointer;}'
     + '#w133sheet .who:hover{background:rgba(16,63,57,.05);}'
     + '#w133sheet .who b{font-size:13.5px;}'
-    + '#w133sheet .who span{font-size:12px;color:var(--wa-muted,#797773);}'
+    + '#w133sheet .who span{font-size:12px;color:var(--wa-muted,#585B57);}'
     + '#w133sheet .picks{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:2px;margin-top:8px;}'
     + '#w133sheet .picks label{display:flex;align-items:center;gap:9px;font-size:13.5px;padding:5px 6px;border-radius:9px;cursor:pointer;}'
     + '#w133sheet .picks label:hover{background:rgba(16,63,57,.05);}'
     + '#w133sheet .picks label input{width:17px;height:17px;accent-color:' + GREEN + ';margin:0;flex:none;}'
-    + '#w133sheet .picks label em{font-style:normal;font-size:12px;color:var(--wa-muted,#797773);margin-left:auto;text-align:right;}'
-    + '#w133sheet .picks .gh{font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--wa-muted,#797773);margin:8px 6px 2px;}'
+    + '#w133sheet .picks label em{font-style:normal;font-size:12px;color:var(--wa-muted,#585B57);margin-left:auto;text-align:right;}'
+    + '#w133sheet .picks .gh{font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--wa-muted,#585B57);margin:8px 6px 2px;}'
     + '#w133sheet .sts{display:flex;gap:6px;flex-wrap:wrap;}'
     + '#w133sheet .sts button{border:1.5px solid rgba(16,63,57,.16);background:#FFFAF2;border-radius:10px;padding:7px 11px;font-family:' + BODY + ';font-size:13px;font-weight:600;cursor:pointer;}'
     + '#w133sheet .sts button.on{border-color:' + GREEN + ';background:rgba(16,63,57,.07);box-shadow:inset 0 0 0 1px ' + GREEN + ';}'
     + '#w133sheet .err{font-size:12.5px;color:' + FLAG + ';}'
     + '#w133sheet .err:empty{display:none;}'
-    + '#w133sheet .note{font-size:12.5px;color:var(--wa-muted,#797773);line-height:1.45;}'
+    + '#w133sheet .note{font-size:12.5px;color:var(--wa-muted,#585B57);line-height:1.45;}'
     /* the undo bar */
     + '#w133snack{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:150;background:' + GREEN + ';color:' + CREAM + ';border-radius:14px;box-shadow:0 16px 40px rgba(16,63,57,.35);padding:10px 12px 10px 16px;display:none;align-items:center;gap:12px;max-width:calc(100vw - 32px);font-size:13.5px;}'
     + '#w133snack.on{display:flex;}'
@@ -195,7 +195,7 @@
     + '#w133snack button{border:none;background:rgba(255,250,242,.12);color:' + GOLD + ';font-family:' + BODY + ';font-weight:700;font-size:13px;border-radius:9px;padding:7px 10px;cursor:pointer;white-space:nowrap;}'
     + '#w133snack .x{color:' + CREAM + ';}'
     /* a person's page */
-    + '.w133pline{font-size:13px;color:var(--wa-muted,#797773);margin-top:8px;line-height:1.5;}'
+    + '.w133pline{font-size:13px;color:var(--wa-muted,#585B57);margin-top:8px;line-height:1.5;}'
     + '.w133pline a{color:' + GREEN + ';font-weight:700;cursor:pointer;text-decoration:none;}'
     + '.w133pline a:hover{text-decoration:underline;}'
     /* phones */
@@ -401,6 +401,34 @@
     var add = O.canEdit && O.arrange ? '<div class="addrow"><button type="button" class="w133btn" data-w133addteam="' + E(d) + '">' + I('plus') + 'Add a position to lead ' + E(teamShort(d)) + '</button></div>' : '';
     return '<div class="w133team" data-team="' + E(d) + '" style="--tc:' + E(teamColor(d)) + '">' + head + body + add + '</div>';
   }
+  /* wave297b: the board row in governance order. The President of the Board leads, then the officers, then members and advisers. */
+  function w297rank(m) { var r = String(m.role || '').toLowerCase(); if (r.indexOf('president') >= 0) return 0; if (/chair|treasurer|secretary|vice/.test(r)) return 1; if (r.indexOf('advis') >= 0) return 3; return 2; }
+  /* wave297 (09/11/26): the tree. The board above; one column per co-executive director, their card on top and
+     the teams that report to them underneath, joined by lines; HR and any lead who reports to no one sits in a
+     last column, "Shared by the co-executive directors". A team chip still opens the team's own column. */
+  function treeHtml(X, ex, hs) {
+    var shown = function (p) { return O.showOpen || !isOpen(p); }, seen = {};
+    var order = teams();
+    function groups(list) {
+      var by = {}, keys = [];
+      list.forEach(function (p) { var t = seatTeam(p) || ''; if (!by[t]) { by[t] = []; keys.push(t); } by[t].push(p); });
+      keys.sort(function (a, b) { var ia = order.indexOf(a), ib = order.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+      return keys.map(function (t) {
+        var ppl = 0, open = 0;
+        by[t].forEach(function (p) { [p].concat(allUnder(X, p)).forEach(function (s) { if (isOpen(s)) open++; else ppl++; }); });
+        return '<div class="w297tm" data-team="' + E(t) + '" style="--tc:' + E(teamColor(t)) + '"><h4 data-w133drop="team:' + E(t) + '">' + E(teamLabel(t)) + ' <span>' + plural(ppl, 'person', 'people') + (open ? ', ' + plural(open, 'open position', 'open positions') : '') + '</span></h4>'
+          + by[t].map(function (p) { return nodeHtml(X, p, t, seen, 0); }).join('') + '</div>';
+      }).join('');
+    }
+    var cols = ex.map(function (e) {
+      var under = hs.filter(function (p) { return String(p.reports_to) === String(e.id) && shown(p); });
+      return '<div class="w297br"><div class="w297top">' + cardHtml(X, e, '') + '</div>'
+        + (under.length ? '<div class="w297teams">' + groups(under) + '</div>' : '<p class="w297none">No team leads report here yet.</p>') + '</div>';
+    });
+    var shared = hs.filter(function (p) { return (p.reports_to == null || !isExec(X.byId[p.reports_to])) && shown(p); });
+    if (shared.length) cols.push('<div class="w297br sh"><div class="w297top"><div class="w297shh"><b>Shared</b><span>by the co-executive directors</span></div></div><div class="w297teams">' + groups(shared) + '</div></div>');
+    return '<div class="w133lv w133exec w297tree"><h3 data-w133drop="team:">Executive directors <span>each co-executive director, with the teams that report to them</span></h3><div class="w297row">' + cols.join('') + '</div></div>';
+  }
   function allUnder(X, p) { var out = [], st = (X.kids[String(p.id)] || []).slice(), seen = {}; while (st.length) { var k = st.shift(); if (seen[k.id]) continue; seen[k.id] = 1; out.push(k); (X.kids[String(k.id)] || []).forEach(function (c) { st.push(c); }); } return out; }
   function barHtml(X) {
     var filled = (O.pos || []).filter(function (p) { return !isOpen(p); }).length, open = (O.pos || []).filter(isOpen).length, up = unplaced(X).length;
@@ -421,14 +449,13 @@
     var html = barHtml(X) + (O.err ? '<div class="w133err">' + E(O.err) + '</div>' : '');
     if (!O.team) {
       html += '<div class="w133lv w133board"><h3>Board of directors <span>governance, with the co-executive directors reporting to it</span>' + (tabOk('governance') ? '<a data-w133go="#governance">Board overview</a>' : '') + '</h3><div class="w133row">'
-        + (board.length ? board.map(function (m) { return '<button type="button" class="w133bchip" data-w133m="' + E(m.id) + '">' + avatar(m, 26) + '<b>' + E(m.name) + '</b><span class="r">' + E(clip(m.role || 'Board member', 40)) + '</span></button>'; }).join('') : '<p class="note">No directors on the roster.</p>') + '</div></div>'
+        + (board.length ? board.slice().sort(function (a, b) { return w297rank(a) - w297rank(b); }).map(function (m) { return '<button type="button" class="w133bchip' + (w297rank(m) === 0 ? ' lead' : '') + '" data-w133m="' + E(m.id) + '">' + avatar(m, 26) + '<b>' + E(m.name) + '</b><span class="r">' + E(clip(m.role || 'Board member', 40)) + '</span></button>'; }).join('') : '<p class="note">No directors on the roster.</p>') + '</div></div>'
         + '<div class="w133link"></div>'
-        + '<div class="w133lv w133exec"><h3 data-w133drop="team:">Executive directors <span>day-to-day leadership; the team leads report to them</span></h3><div class="w133row">' + ex.map(function (p) { return cardHtml(X, p, ''); }).join('') + '</div></div>'
-        + '<div class="w133link"></div>';
+        + treeHtml(X, ex, hs);   /* wave297: each co-executive director with the teams that report to them */
     }
-    var cols = O.team ? [O.team] : teams();
-    html += '<div class="w133grid">' + cols.map(function (d) { return teamCol(X, d, hs); }).join('') + '</div>';
-    var other = hs.filter(function (p) { var t = seatTeam(p); return cols.indexOf(t) < 0 && (!O.team) && (O.showOpen || !isOpen(p)); });
+    var cols = O.team ? [O.team] : [];
+    if (O.team) html += '<div class="w133grid">' + cols.map(function (d) { return teamCol(X, d, hs); }).join('') + '</div>';
+    var other = [];
     if (other.length) html += '<div class="w133team" style="--tc:' + GREEN + '"><h3>Other seats</h3>' + other.map(function (p) { return nodeHtml(X, p, '', {}, 0); }).join('') + '</div>';
     if (up.length && (!O.team || up.some(function (m) { return m.department === O.team; }))) {
       var list = O.team ? up.filter(function (m) { return m.department === O.team; }) : up;

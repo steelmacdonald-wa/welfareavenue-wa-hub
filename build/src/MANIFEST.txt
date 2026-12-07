@@ -261,6 +261,8 @@
 227_wave227
 # 225_wave225: the Content Studio (Steel, 09/10/26): an app of its own (Overview, Calendar, Queue and schedule, Approvals, Comments, Library, Link pages (wave230: the link in bio and campaign, event and city pages with no-cookie insights, smart links, A/B tests, sign-up and gift tracking, sources and QR codes; parts225/l_pages.js; functions linkpage and go v2; data wa230_link_pages.sql), Short links, Analytics, Report, Connections) built on wave121's calendar for six platforms; approvals for non-leads; the comments inbox; short links and the link-in-bio page; Connections for Meta, Threads, YouTube, TikTok, LinkedIn and Make; reminders where the Hub cannot post. Data wa225_studio/wa225b_studio; functions social-publish v3, social-connect, social-inbox, go, hub-push v2.
 225_wave225
+306_wave306
+277_wave277
 # 232_wave232: Your photos (a Hub photo and a professional website photo for the team and the board; wa232_my_photo_set; the website shows the website photo, else the Hub photo, else the logo) and the mileage on a reimbursement (km x app_config mileage_rate_cad fills Total amount) (Steel, 12/10/26). The same wave changed 116 (Fundraising overview cards), 191 parts (a serving's own spot counts, volunteer_events.spot_counts) and 225 parts (X and Email in Social profiles).
 232_wave232
 # 234_wave234: volunteer spots on each serving card (a bar of confirmed and waiting over the serving's spots: role targets, its own spot counts, a partner's share) and one Community lead (Steel, 14/10/26: Community welcome folded into Community lead in 020, 119, 119b, 152, 171, 191, 209, 218; data wa234_community_lead). wave235 in the same release: Plan the roster suggests past community leads first, then servers with 2 or more servings (119b), the roster card says whether the lead read the briefing (parts171); data wa235_community_lead_briefing; the confirm page build/c.
@@ -291,10 +293,43 @@
 261_wave261
 # 272_wave272: the new Home (lays out the older cards with CSS; set up your Hub; directors get Home). After 262, before 164 and 110.
 272_wave272
+276_wave276
+271_wave271
+275_wave275
+279_wave279
+274_wave274
+285_wave285
+287_wave287
+296_wave296
+298_wave298
+284_wave284
 # 164_wave164: Finance on its own (the team is Fundraising; the changes live in 001, 022, 024, 038, 093, 094, 110, 116, 116h, 118, 122, 123, 124, 127, 131, 140, 153); this segment draws the Finance page's section titles, its Tasks board and its team inbox.
 164_wave164
 # 163_wave163: the menu's new shape (the changes live in 110, 116d, 116f, 116h, 118, 118c, 122, 127, 131, 132, 134, 140, 152, 153); this segment keeps the menu out of sight until it is whole.
 163_wave163
+297_wave297
+300_wave300
+301_wave301
+302_wave302
+304_wave304
+305_wave305
+307_wave307
+309_wave309
+312_wave312
+320_wave320
+322_wave322
+313_wave313
+340_wave340
+342_wave342
+345_wave345
+346_wave346
+347_wave347
+353_wave353
+# 366_wave366: the fundraising event page (Steel, 06/12/26): the events as cards behind three filters and each event's own page at #fundevents/<id> (Overview, Money, Forms, Volunteers, Links, Tasks) that reads what the CRM, the Volunteer Manager, Projects and the Content Studio hold and links or unlinks the pieces (wa366_list, wa366_event, wa366_form_peek, wa366_link). Hooks in 124 (fundPaint, the card clicks, the exports, the tour) and 320 (ask). Data: build/data/wa366_event_page.sql.
+366_wave366
 # 110_wave110: last before the tail; its startApp wrapper sets html.wa-ready, which shows the page. wave222 (09/10/26): it waits for the start chain, the menu and a still page, never a clock (the 9 s cut-off made pages rebuild in front of the reader); 120 and 121's menu entries follow the access list.
 110_wave110
+348_wave348
+354_wave354
+365_wave365
 999_tail

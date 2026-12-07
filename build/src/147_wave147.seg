@@ -10,7 +10,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa147) return; window.__wa147 = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#797773', FLAG = '#B3402F', TEAL = '#2A8C7A', BLUE = '#4285F4';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#585B57', FLAG = '#B3402F', TEAL = '#2A8C7A', BLUE = '#4285F4';
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   function E(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 

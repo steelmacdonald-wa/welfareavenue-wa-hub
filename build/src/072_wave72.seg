@@ -209,7 +209,7 @@
         if (!em) { tr.insertAdjacentHTML('beforeend', '<td></td>'); return; }
         tr.insertAdjacentHTML('beforeend',
           FOUNDERS.indexOf(em) >= 0
-            ? '<td><span style="font-size:11px;color:#797773">founder</span></td>'
+            ? '<td><span style="font-size:11px;color:#585B57">founder</span></td>'
             : '<td><a data-w72rm="' + esc(em) + '">Remove</a></td>');
       });
     } catch (e) { /* non-fatal */ }
