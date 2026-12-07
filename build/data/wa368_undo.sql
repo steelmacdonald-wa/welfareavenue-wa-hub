@@ -3,7 +3,7 @@
 -- The database changes can stay: nothing breaks without the pages.
 do $rel$
 declare
-  v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int;
+  v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int; o text; nw text;
   edits text[][] := array[
     array[$wc368_1$  /* ---------- wave368 (06/12/26): the forms for this person's role, in one list ----------
      Steel, after the Program Leaders meeting of 03/12/26 with Shima: once a volunteer confirms, their link shows their details,
@@ -69,9 +69,11 @@ begin
   if v_md5 = '264a878642b25da276e467ef53d41859' then raise notice 'c/index.html is already back as it was, left as it is.'; return; end if;
   if v_md5 <> 'a4a35d5a802be60c690736a2d1f707bf' then raise exception 'Nothing was changed: the live c/index.html is not the one this file was built on (%).', v_md5; end if;
   for i in 1 .. array_length(edits, 1) loop
-    n := (length(v) - length(replace(v, edits[i][1], ''))) / length(edits[i][1]);
+    -- a paste on Windows turns line ends into CR LF; the pages hold LF only
+    o := replace(edits[i][1], chr(13), ''); nw := replace(edits[i][2], chr(13), '');
+    n := (length(v) - length(replace(v, o, ''))) / length(o);
     if n <> 1 then raise exception 'Nothing was changed: edit % of c/index.html matches % places.', i, n; end if;
-    v := replace(v, edits[i][1], edits[i][2]);
+    v := replace(v, o, nw);
   end loop;
   if md5(v) <> '264a878642b25da276e467ef53d41859' or octet_length(v) <> 213135 then raise exception 'Nothing was changed: the edited c/index.html does not match the tested build (%).', md5(v); end if;
   if right(v, 8) <> E'</html>\n' then raise exception 'Nothing was changed: tail mismatch in c/index.html.'; end if;
@@ -88,7 +90,7 @@ begin
 end $rel$;
 do $rel$
 declare
-  v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int;
+  v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int; o text; nw text;
   edits text[][] := array[
     array[$wi368_1$  var AGE = { child: 'Child (0-12)', youth: 'Teen (13-19)', young_adult: 'Young adult (20-29)', adult: 'Adult', senior: 'Senior (60+)', unknown: 'Not noted' };   /* wave368: the Tracking form's bands; Adult was 20-59 until 06/12/26, 30-59 since */$wi368_1$,
           $wi368_0$  var AGE = { child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', unknown: 'Not noted' };$wi368_0$],
@@ -226,9 +228,11 @@ begin
   if v_md5 = 'f95060ef6dd70715952ede0acb8cd0b1' then raise notice 'index.html is already back as it was, left as it is.'; return; end if;
   if v_md5 <> '0f7dff3ae3182af4dbba4768b26fea81' then raise exception 'Nothing was changed: the live index.html is not the one this file was built on (%).', v_md5; end if;
   for i in 1 .. array_length(edits, 1) loop
-    n := (length(v) - length(replace(v, edits[i][1], ''))) / length(edits[i][1]);
+    -- a paste on Windows turns line ends into CR LF; the pages hold LF only
+    o := replace(edits[i][1], chr(13), ''); nw := replace(edits[i][2], chr(13), '');
+    n := (length(v) - length(replace(v, o, ''))) / length(o);
     if n <> 1 then raise exception 'Nothing was changed: edit % of index.html matches % places.', i, n; end if;
-    v := replace(v, edits[i][1], edits[i][2]);
+    v := replace(v, o, nw);
   end loop;
   if md5(v) <> 'f95060ef6dd70715952ede0acb8cd0b1' or octet_length(v) <> 9510253 then raise exception 'Nothing was changed: the edited index.html does not match the tested build (%).', md5(v); end if;
   if right(v, 8) <> E'</html>\n' then raise exception 'Nothing was changed: tail mismatch in index.html.'; end if;

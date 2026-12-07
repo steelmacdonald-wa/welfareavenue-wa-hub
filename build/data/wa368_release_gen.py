@@ -20,7 +20,7 @@ def arr(eds,tag):
     return ',\n'.join(out)
 T='''do $rel$
 declare
-  v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int;
+  v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int; o text; nw text;
   edits text[][] := array[
 @EDITS@
   ];
@@ -30,9 +30,11 @@ begin
   if v_md5 = '@NEW@' then raise notice '@PATH@ is already released, left as it is.'; return; end if;
   if v_md5 <> '@OLD@' then raise exception 'Nothing was changed: the live @PATH@ is not the one this file was built on (%).', v_md5; end if;
   for i in 1 .. array_length(edits, 1) loop
-    n := (length(v) - length(replace(v, edits[i][1], ''))) / length(edits[i][1]);
+    -- a paste on Windows turns line ends into CR LF; the pages hold LF only
+    o := replace(edits[i][1], chr(13), ''); nw := replace(edits[i][2], chr(13), '');
+    n := (length(v) - length(replace(v, o, ''))) / length(o);
     if n <> 1 then raise exception 'Nothing was changed: edit % of @PATH@ matches % places.', i, n; end if;
-    v := replace(v, edits[i][1], edits[i][2]);
+    v := replace(v, o, nw);
   end loop;
   if md5(v) <> '@NEW@' or octet_length(v) <> @LEN@ then raise exception 'Nothing was changed: the edited @PATH@ does not match the tested build (%).', md5(v); end if;
   if right(v, 8) <> E'</html>\\n' then raise exception 'Nothing was changed: tail mismatch in @PATH@.'; end if;
