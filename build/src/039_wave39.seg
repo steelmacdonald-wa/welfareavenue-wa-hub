@@ -38,7 +38,7 @@
     '.w39goal:first-of-type{border-top:none;}' +
     '.w39goal .t{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px;font-weight:600;color:var(--wa-ink,#103F39);}' +
     '.w39q{font-size:10.5px;border:1px solid rgba(16,63,57,.4);color:#103F39;border-radius:999px;padding:1px 9px;font-weight:700;}' +
-    '.w39goal .m{font-size:12px;color:#797773;margin-top:2px;}' +
+    '.w39goal .m{font-size:12px;color:#585B57;margin-top:2px;}' +
     '.w39pchip{display:inline-block;font-size:11px;background:rgba(16,63,57,.08);color:#103F39;border-radius:999px;padding:2px 10px;margin:3px 5px 0 0;cursor:pointer;font-weight:600;}' +
     '.w39pchip:hover{background:rgba(16,63,57,.14);}' +
     /* tools row */
@@ -72,7 +72,7 @@ function wa39DeptDecisions(id) {
     + '<span class="cnt">' + list.length + ' open</span><span class="chev">&#9662;</span></summary><div class="bd">'
     + list.map(function (d) {
       return '<div class="w39dec"><span class="fl">&#9873;</span><span style="flex:1">' + esc(d.title || '')
-        + (d.owner ? ' <span style="font-size:11px;color:#797773">(' + esc(d.owner) + ')</span>' : '') + '</span>'
+        + (d.owner ? ' <span style="font-size:11px;color:#585B57">(' + esc(d.owner) + ')</span>' : '') + '</span>'
         + '<a class="w37edit" href="#decision/' + d.id + '">open</a></div>';
     }).join('') + '</div></details>';
 }
@@ -97,7 +97,7 @@ function wa39DeptGoals(id) {
       + (g.measure ? '<div class="m">Measured by: ' + esc(g.measure) + '</div>' : '')
       + '<div>' + (linked.length
         ? linked.map(function (p) { return '<span class="w39pchip" data-w39pp="' + p.id + '">' + esc(p.name) + '</span>'; }).join('')
-        : '<span style="font-size:11.5px;color:#797773">No projects linked yet.</span>') + '</div>'
+        : '<span style="font-size:11.5px;color:#585B57">No projects linked yet.</span>') + '</div>'
       + '</div>';
   });
   html += '<div style="margin-top:8px"><a class="w37edit" href="#goals">Open the full goals page &raquo;</a></div></div>';
@@ -151,11 +151,11 @@ async function wa39OnbLoad() {
 function wa39Pace(o) {
   if (o.status === 'completed') return null;
   var days = Math.max(0, (Date.now() - new Date(String(o.started_at) + 'T12:00:00').getTime()) / 86400000);
-  var expected = Math.min(100, Math.round(days / 60 * 100));
+  var expected = Math.min(100, Math.round(days / 90 * 100));   /* wave279: the plan runs 90 days */
   var p = wa37Pct(o.id).pct;
   if (p >= Math.min(99, expected + 10)) return ['ahead', '#103F39'];
   if (p + 15 < expected) return ['falling behind', '#b3402f'];
-  return ['on track', '#797773'];
+  return ['on track', '#585B57'];
 }
 
 async function wa39OnbAugment() {

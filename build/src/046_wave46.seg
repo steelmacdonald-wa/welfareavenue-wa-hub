@@ -51,10 +51,10 @@
     '.w46row{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #e8edea;font-size:13px;flex-wrap:wrap;}' +
     '.w46row:first-of-type{border-top:none;}' +
     '.w46stage{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 10px;background:rgba(16,63,57,.1);color:#103F39;}' +
-    '.w46days{font-size:11.5px;color:#797773;}' +
+    '.w46days{font-size:11.5px;color:#585B57;}' +
     '.w46days.late{color:#b3402f;font-weight:700;}' +
     '.w46kittxt{width:100%;min-height:110px;font-size:12px;font-family:inherit;border:1px solid #DEE0D8;border-radius:10px;padding:8px;}' +
-    '.w46tl{display:flex;gap:4px;flex-wrap:wrap;font-size:10.5px;color:#797773;margin-top:2px;}' +
+    '.w46tl{display:flex;gap:4px;flex-wrap:wrap;font-size:10.5px;color:#585B57;margin-top:2px;}' +
     '.w46tl span{background:#ECEBE3;border-radius:999px;padding:1px 8px;}';
   document.head.appendChild(st);
 
@@ -192,7 +192,7 @@
     act.forEach(function (o) {
       var p = wa37Pct(o.id).pct;
       pctSum += p;
-      var expected = Math.min(100, Math.round(wa46Days(o.started_at) / 60 * 100));
+      var expected = Math.min(100, Math.round(wa46Days(o.started_at) / 90 * 100));   /* wave279: the plan runs 90 days */
       if (p < expected - 15) late++;
     });
     var people = (typeof WA28_PEOPLE !== 'undefined' ? WA28_PEOPLE : []);
@@ -212,7 +212,7 @@
     if (!act.length) html += '<p class="m-sub">Nobody is mid-onboarding right now.</p>';
     act.forEach(function (o) {
       var p = wa37Pct(o.id);
-      var expected = Math.min(100, Math.round(wa46Days(o.started_at) / 60 * 100));
+      var expected = Math.min(100, Math.round(wa46Days(o.started_at) / 90 * 100));   /* wave279: the plan runs 90 days */
       var isLate = p.pct < expected - 15;
       var helpN = (typeof WA39_HELP !== 'undefined' ? WA39_HELP : []).filter(function (x) { return String(x.onboarding_id) === String(o.id); }).length;
       var hrMine = (typeof WA39_HRS !== 'undefined' ? WA39_HRS : []).filter(function (x) { return String(x.onboarding_id) === String(o.id); });
@@ -221,6 +221,7 @@
         + '<span class="w37bar" style="max-width:150px"><i style="width:' + p.pct + '%"></i></span>'
         + '<span style="font-size:12px;color:#103F39;font-weight:700">' + p.pct + '%</span>'
         + '<span class="w46days' + (isLate ? ' late' : '') + '">day ' + wa46Days(o.started_at) + (isLate ? ' &middot; behind pace' : '') + '</span>'
+        + '<span class="w46days" data-w279acad="' + o.id + '">' + esc(window.wa279Acad ? window.wa279Acad.text(o.id) : '') + '</span>'   /* wave279: Academy trainings d of t (parts279/b_hooks.js) */
         + (helpN ? '<span class="w46stage" style="background:#b3402f;color:#FFFAF2">' + helpN + ' asking for help</span>' : '')
         + '<a class="w37edit" data-w37open="' + o.id + '">checklist</a>'
         + (hrMine.length ? '<a class="w37edit" data-w39hr="' + o.id + '">HR setup ' + hrDone + ' of ' + hrMine.length + '</a>' : '')
@@ -244,7 +245,7 @@
     var html = '';
     wa37Weeks().forEach(function (wk) {
       html += '<details class="w46wk"><summary>' + esc(wk.name)
-        + '<span style="font-size:11px;color:#797773;font-weight:600">' + wk.steps.length + ' steps</span>'
+        + '<span style="font-size:11px;color:#585B57;font-weight:600">' + wk.steps.length + ' steps</span>'
         + '<a class="w37edit" data-w37add="' + esc(wk.name) + '" style="margin-left:8px">+ add a step</a>'
         + '<span class="chev">&#9662;</span></summary>';
       wk.steps.forEach(function (t) {
@@ -285,14 +286,14 @@
       + '<div class="w44wrap"><table class="w44tbl"><thead><tr><th>Person</th><th>Assigned</th><th>Done</th><th>To do</th><th></th></tr></thead><tbody>'
       + people.map(function (p) {
         var s = byPerson[String(p.name).toLowerCase()] || { a: 0, d: 0 };
-        return '<tr><td><b>' + esc(p.name) + '</b> <span style="color:#797773;font-size:11px">' + esc(p.department || '') + '</span></td>'
+        return '<tr><td><b>' + esc(p.name) + '</b> <span style="color:#585B57;font-size:11px">' + esc(p.department || '') + '</span></td>'
           + '<td>' + s.a + '</td><td>' + s.d + '</td><td>' + (s.a - s.d) + '</td>'
           + '<td><a data-w44as="' + esc(p.name) + '">Assign trainings</a></td></tr>';
       }).join('')
       + '</tbody></table></div>'
       + '<details style="margin-top:8px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:#103F39">Edit the catalog (' + trainings.length + ')</summary><div style="max-height:260px;overflow:auto;margin-top:4px">'
       + trainings.map(function (t) {
-        return '<div class="w46row"><span style="flex:1;font-size:12.5px"><b>' + esc(t.title) + '</b> <span style="color:#797773;font-size:11px">' + esc(t.category || '') + '</span></span>'
+        return '<div class="w46row"><span style="flex:1;font-size:12.5px"><b>' + esc(t.title) + '</b> <span style="color:#585B57;font-size:11px">' + esc(t.category || '') + '</span></span>'
           + '<a data-w43te="' + t.id + '">Edit</a></div>';
       }).join('')
       + '</div></details></div>';

@@ -19,7 +19,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa167) return; window.__wa167 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', CREAM = '#FFFAF2', PURPLE = '#6F64AB', TEAL = '#2A8C7A', INK = '#1F201E', FLAG = '#B3402F', MUTED = '#797773';
+  var GREEN = '#103F39', GOLD = '#DCA527', CREAM = '#FFFAF2', PURPLE = '#6F64AB', TEAL = '#2A8C7A', INK = '#1F201E', FLAG = '#B3402F', MUTED = '#585B57';
   var ST = 'https://zwnmulmnvopclzcvytce.supabase.co/storage/v1/object/public/content-images/';
   var BR = {
     logo: ST + 'brand/logo-lockup-cream-600.png', e: ST + 'brand/e-large-gold-600.png', star: ST + 'brand/doodle-star-gold.png',

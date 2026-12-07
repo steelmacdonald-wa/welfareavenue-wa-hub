@@ -21,7 +21,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa180) return; window.__wa180 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#797773', FLAG = '#B3402F', TEAL = '#2A8C7A', LINE = '#E7E2D6', CREAM = '#FFFAF2', PURPLE = '#6F64AB', INK = '#1F201E', SAND = '#F4F2EA';
+  var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#585B57', FLAG = '#B3402F', TEAL = '#2A8C7A', LINE = '#E7E2D6', CREAM = '#FFFAF2', PURPLE = '#6F64AB', INK = '#1F201E', SAND = '#F4F2EA';
   var HEAD = '"Barlow Condensed", "Arial Narrow", sans-serif';
   var ALL_TEAMS = ['opsmtl', 'opsto', 'progdev', 'marketing', 'fundraising', 'finance', 'hr', 'exec', 'board'];
   var QTYPES = [['short', 'Short answer'], ['long', 'Paragraph'], ['one', 'One choice'], ['several', 'Several choices'], ['yesno', 'Yes or no'], ['date', 'Date'], ['number', 'Number']];

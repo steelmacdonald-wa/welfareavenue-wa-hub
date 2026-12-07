@@ -21,7 +21,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa239) return; window.__wa239 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', TEAL = '#2A8C7A', MUTED = '#797773', FLAG = '#B3402F';
+  var GREEN = '#103F39', GOLD = '#DCA527', TEAL = '#2A8C7A', MUTED = '#585B57', FLAG = '#B3402F';
   var ROLE_ORDER = ['team_leader', 'cook', 'driver', 'server', 'dishwasher', 'photographer', 'videographer', 'community_debrief'];
   var ONE = { team_leader: 'team leader', cook: 'cook', driver: 'driver', server: 'server', dishwasher: 'dishwasher', photographer: 'photographer',
     videographer: 'videographer', community_debrief: 'community lead' };
@@ -177,12 +177,12 @@
     var role = roleOf(WA_VOL_ROLEFILTER);
     var people = shown().filter(function (p) {
       var tr = document.querySelector('#volunteering tr[data-p26="' + p.id + '"]');
-      return (!tr || tr.style.display !== 'none') && digits(p);
+      return (!tr || tr.style.display !== 'none') && (digits(p) || (p.emails && p.emails.length));   /* wave340: email too */
     });
     var noPhone = shown().length - people.length;
-    if (!people.length) { toastS('Nobody shown has a phone number.'); return; }
+    if (!people.length) { toastS('Nobody shown has a phone number or an email.'); return; }
     var recent = people.filter(function (p) { var x = poolOf(p); return x && x.asked_at && Date.now() - new Date(x.asked_at).getTime() < 14 * 86400000; });
-    openModal('<h3 style="margin:0 0 6px">Text: still in?</h3>'
+    openModal('<h3 style="margin:0 0 6px">Still in?</h3>' + (window.w340 ? window.w340.pick('w239', 'email') : '')
       + '<p class="read" style="font-size:13px;margin:0 0 8px">One text each to the ' + E(label(role).toLowerCase()) + ' shown, asking whether they are still up for volunteering. They answer with one tap on their page, or by replying YES or NO; the answers show in the Still in? column.</p>'
       + '<div class="w239pre">' + E(sample(role)) + '</div>'
       + '<p class="w239note">French contacts get the French text. Sent now between 9 and 19 (Toronto), otherwise at 9 tomorrow. Nobody who texted STOP, and nobody asked in the last 14 days' + (recent.length ? ' (' + recent.length + ' here)' : '') + '. Texts follow the sms_mode switch (test mode: the test phones only).</p>'
@@ -190,7 +190,7 @@
         var x = poolOf(p), st = poolState(x);
         return '<label><input type="checkbox" data-w239p="' + p.id + '"' + (st === 'no' ? '' : ' checked') + '> ' + E(p.full_name || '') + ' <em>' + E(digits(p).replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3')) + (st === 'yes' ? ' \u00b7 said yes ' + E(dayWords(x.answered_at)) : st === 'no' ? ' \u00b7 said no ' + E(dayWords(x.answered_at)) + ' (unticked)' : st === 'asked' ? ' \u00b7 asked ' + E(dayWords(x.asked_at)) : '') + '</em></label>';
       }).join('') + '</div>'
-      + (noPhone ? '<p class="w239note">' + noPhone + ' of the people shown have no phone number and get nothing.</p>' : '')
+      + (noPhone ? '<p class="w239note">' + noPhone + ' of the people shown have no phone number or email and get nothing.</p>' : '')
       + '<div class="m-actions"><button class="btn" id="w239send">Send to <span id="w239n">' + people.filter(function (p) { return poolState(poolOf(p)) !== 'no'; }).length + '</span></button> <button class="btn ghost" id="w239cancel">Cancel</button></div>');
     var box = document.getElementById('w239list');
     if (box) box.addEventListener('change', function () { var n = box.querySelectorAll('input:checked').length; var el = document.getElementById('w239n'); if (el) el.textContent = String(n); });
@@ -202,16 +202,16 @@
     if (!ids.length) { toastS('Nobody is ticked.'); return; }
     var b = document.getElementById('w239send'); if (b) { b.disabled = true; b.textContent = 'Sending\u2026'; }
     W.busy = true;
-    db.rpc('wa239_pool_send', { p_role: role, p_people: ids }).then(function (r) {
+    db.rpc('wa239_pool_send', { p_role: role, p_people: ids, p_channel: (window.w340 ? window.w340.ch('w239', 'email') : 'text') }).then(function (r) {
       W.busy = false;
       if (r && r.error) { toastS(r.error.message || 'That did not go through.'); if (b) { b.disabled = false; b.textContent = 'Send'; } return; }
       var d = (r && r.data) || {};
       var parts = [];
       if (d.reason) parts.push(d.reason + ' (sms_mode ' + (d.mode || 'off') + ')');
-      else parts.push((d.queued || 0) + ' text' + (d.queued === 1 ? '' : 's') + (d.window_open ? ' on their way' : ' queued for 9 am'));
+      else { if (d.queued || !d.emailed) parts.push((d.queued || 0) + ' text' + (d.queued === 1 ? '' : 's') + (d.window_open ? ' on their way' : ' queued for 9 am')); if (d.emailed) parts.push(d.emailed + ' email' + (d.emailed === 1 ? '' : 's') + ' on their way'); }
       if (d.asked_recently) parts.push(d.asked_recently + ' asked in the last 14 days');
       if (d.opted_out) parts.push(d.opted_out + ' opted out');
-      if (d.no_phone) parts.push(d.no_phone + ' without a phone');
+      if (d.no_phone) parts.push(d.no_phone + ' without a phone'); if (d.no_email) parts.push(d.no_email + ' without an email');
       if (d.held_by_test_mode) parts.push(d.held_by_test_mode + ' held by test mode');
       toastS(parts.join(', ') + '.');
       try { closeModal(); } catch (e) { /* fine */ }

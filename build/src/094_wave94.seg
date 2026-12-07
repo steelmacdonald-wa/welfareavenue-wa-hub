@@ -25,7 +25,7 @@
   var css = document.createElement('style');
   css.textContent =
     '#w94nav{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px;border-bottom:2px solid rgba(127,127,127,.15);padding-bottom:10px;}' +
-    '.w94tab{border:none;background:transparent;color:var(--wa-muted,#797773);border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer;}' +
+    '.w94tab{border:none;background:transparent;color:var(--wa-muted,#585B57);border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer;}' +
     '.w94tab.on{background:#103F39;color:#FFFAF2;}' +
     '.w94tab:hover:not(.on){background:rgba(16,63,57,.1);color:#103F39;}' +
     '.w94sec{min-height:120px;}' +
@@ -33,7 +33,7 @@
     '.w94wide{background:rgba(127,127,127,.07);border-radius:10px;padding:12px 14px;margin:10px 0;}' +
     '.w94wide .w90t{margin-bottom:8px;}' +
     '.w94wide canvas{max-height:280px;}' +
-    '.w94empty{font-size:12px;color:var(--wa-muted,#797773);padding:20px 0;}';
+    '.w94empty{font-size:12px;color:var(--wa-muted,#585B57);padding:20px 0;}';
   document.head.appendChild(css);
 
   var SECS = [

@@ -43,11 +43,16 @@
 
   /* ---------- the title follows the section (the app bar says Finance, the rail says where) ---------- */
   var SECT = {
-    overview: ['Overview', 'The year so far: what came in, what went out, how healthy the numbers are, and the finance work in flight.'],
+    /* wave302: the redesigned Finance app's sections */
+    today: ['Today', 'Where the money stands, and what needs someone.'],
+    match: ['Match', 'Every bill, receipt and money email against the bank: confirm the Hub\u2019s matches, find the missing ones.'],
+    bank: ['Bank', 'Each statement month line by line: opening, in, out and closing, each line\u2019s team, category and receipt.'],
+    files: ['Files', 'The Accounting drive\u2019s Year End folders: what is there, what is missing, and the tidy-ups waiting for a yes.'],
+    overview: ['Year overview', 'The year so far: what came in, what went out, how healthy the numbers are, and the finance work in flight.'],
     tasks: ['Tasks', 'Finance\u2019s own board: bills to pay, receipts to file, reimbursements to approve. Invoices and receipts sent to hub@ land here, and #accounting-finance hears about each one.'],
     trends: ['Trends', 'Income against spending month by month, the net position over the year, and each fiscal year side by side.'],
     money: ['Money map', 'Where the money comes from and where it goes: by category, by merchant and by team.'],
-    budget: ['Budget', 'Each line of the budget against what was actually spent.'],
+    budget: ['Budget', 'The budget against what was actually spent, by category or by team. Edit any line in the tables.'],
     txns: ['Transactions', 'Every transaction in the ledger, the ones waiting for a review, and the imported statements.']
   };
   function retitle(id) {
@@ -58,7 +63,7 @@
     if (h && !same(h, t[0])) h.textContent = t[0];
     if (p && !same(p, t[1])) p.textContent = t[1];
     F.titled = id;
-    try { if (panel() && panel().classList.contains('active')) document.title = (id === 'overview' ? 'Finance' : t[0] + ' \u00b7 Finance') + ' \u00b7 Welfare Avenue Hub'; } catch (e) { /* fine */ }
+    try { if (panel() && panel().classList.contains('active')) document.title = (id === 'today' ? 'Finance' : t[0] + ' \u00b7 Finance') + ' \u00b7 Welfare Avenue Hub'; } catch (e) { /* fine */ }
   }
 
   /* ---------- Tasks: Finance's own board (department finance) ---------- */

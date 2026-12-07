@@ -16,7 +16,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa240) return; window.__wa240 = true;
-  var GREEN = '#103F39', GOLD = '#DCA527', TEAL = '#2A8C7A', MUTED = '#797773', FLAG = '#B3402F', CREAM = '#FFFAF2';
+  var GREEN = '#103F39', GOLD = '#DCA527', TEAL = '#2A8C7A', MUTED = '#585B57', FLAG = '#B3402F', CREAM = '#FFFAF2';
   var W = { ev: null, row: null, at: 0, busy: false, open: false, loading: null };
   window.__wa240state = W;
   function E(s) { return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }

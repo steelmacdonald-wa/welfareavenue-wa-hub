@@ -130,7 +130,7 @@ function waCdBrandHtml(d) {
     + '.paper{background:#FFFAF2;padding:26px 30px;border-radius:0 0 12px 12px;font-size:15px;line-height:1.65;}'
     + '.paper h2,.paper h3{font-family:Arial,Helvetica,sans-serif;color:#103F39;}'
     + '.subj{font-family:Arial,Helvetica,sans-serif;font-weight:800;font-size:17px;margin-bottom:14px;border-bottom:3px solid #6F64AB;padding-bottom:8px;}'
-    + '.foot{text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#797773;padding:16px 0;}'
+    + '.foot{text-align:center;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#585B57;padding:16px 0;}'
     + '@media print{body{background:#FFFAF2;}.wrap{padding:0;}}'
     + '</style></head><body><div class="wrap">'
     + '<div class="head"><div class="b">Welfare Avenue</div><div class="t">Service is solidarity, not charity.</div></div>'

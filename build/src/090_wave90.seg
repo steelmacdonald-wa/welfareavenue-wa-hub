@@ -23,16 +23,16 @@
     '.w90grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin:8px 0 4px;}' +
     '.w90box{background:rgba(127,127,127,.07);border-radius:10px;padding:10px 12px;min-width:0;}' +
     '.w90box.wide{grid-column:1/-1;}' +
-    '.w90t{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--wa-muted,#797773);margin-bottom:6px;}' +
+    '.w90t{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--wa-muted,#585B57);margin-bottom:6px;}' +
     '.w90box svg{width:100%;height:auto;display:block;}' +
-    '.w90ax{font-size:9.5px;fill:var(--wa-muted,#797773);}' +
+    '.w90ax{font-size:9.5px;fill:var(--wa-muted,#585B57);}' +
     '.w90row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:11.5px;}' +
     '.w90row .l{flex:0 0 126px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
     '.w90row .b{flex:1;height:9px;border-radius:5px;background:rgba(127,127,127,.16);overflow:visible;position:relative;min-width:40px;}' +
     '.w90row .b i{display:block;height:100%;border-radius:5px;}' +
     '.w90row .b s{position:absolute;top:-3px;bottom:-3px;width:2px;background:currentColor;opacity:.5;text-decoration:none;}' +
     '.w90row .v{flex:0 0 auto;font-weight:700;font-size:11px;min-width:54px;text-align:right;}' +
-    '.w90leg{display:flex;gap:14px;font-size:10.5px;color:var(--wa-muted,#797773);margin-top:5px;flex-wrap:wrap;}' +
+    '.w90leg{display:flex;gap:14px;font-size:10.5px;color:var(--wa-muted,#585B57);margin-top:5px;flex-wrap:wrap;}' +
     '.w90leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px;}' +
     '@media (max-width:640px){.w90row .l{flex-basis:96px;}}';
   document.head.appendChild(css);
@@ -207,7 +207,7 @@
       return '<div class="w90row" title="' + esc(x.label) + ': ' + waFinMoney(x.value, true) + (total > 0 ? ' (' + share + '% of total)' : '') + '">' +
         '<span class="l">' + esc(x.label) + '</span>' +
         '<span class="b"><i style="width:' + pct + '%;background:' + color + '"></i></span>' +
-        '<span class="v">' + w90K(x.value) + (total > 0 ? ' <span style="font-weight:400;color:var(--wa-muted,#797773)">' + share + '%</span>' : '') + '</span></div>';
+        '<span class="v">' + w90K(x.value) + (total > 0 ? ' <span style="font-weight:400;color:var(--wa-muted,#585B57)">' + share + '%</span>' : '') + '</span></div>';
     }).join('');
   }
 
@@ -232,7 +232,7 @@
         '<span class="l">' + esc(r.c) + '</span>' +
         '<span class="b"><i style="width:' + wAct + '%;background:' + (over ? '#c96b5f' : '#103F39') + '"></i>' +
         (r.bud > 0 ? '<s style="left:' + wBud + '%"></s>' : '') + '</span>' +
-        '<span class="v' + (over ? '" style="color:#c96b5f' : '') + '">' + w90K(r.act) + ' <span style="font-weight:400;color:var(--wa-muted,#797773)">/ ' + w90K(r.bud) + '</span></span></div>';
+        '<span class="v' + (over ? '" style="color:#c96b5f' : '') + '">' + w90K(r.act) + ' <span style="font-weight:400;color:var(--wa-muted,#585B57)">/ ' + w90K(r.bud) + '</span></span></div>';
     }).join('') + '<div class="w90leg"><span><i style="background:#103F39"></i>Spent</span><span><i style="background:#c96b5f"></i>Over budget</span><span>| marks the FY budget</span></div>';
   }
 

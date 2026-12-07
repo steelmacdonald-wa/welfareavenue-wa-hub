@@ -99,13 +99,13 @@ var WA31_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHsAAACgCAMAAAAb4
     var d = new Date(String(info.event_date) + 'T12:00:00');
     var dateStr = isNaN(d) ? String(info.event_date) : d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
     var html = '<h2 style="margin:0 0 4px;font-size:18px">Hi ' + esc31(String(info.name || '').split(' ')[0]) + '!</h2>'
-      + '<p style="margin:0 0 12px;font-size:14px;color:#797773">You are on the volunteer list as a <b>' + esc31(info.role || 'volunteer') + '</b> for our serving event on <b>' + esc31(dateStr) + '</b> in ' + esc31(info.location || 'Montreal') + '.</p>';
+      + '<p style="margin:0 0 12px;font-size:14px;color:#585B57">You are on the volunteer list as a <b>' + esc31(info.role || 'volunteer') + '</b> for our serving event on <b>' + esc31(dateStr) + '</b> in ' + esc31(info.location || 'Montreal') + '.</p>';
     if (info.already) html += '<p style="font-size:12.5px;background:rgba(16,63,57,.08);border-radius:8px;padding:7px 10px">You already answered (' + esc31(info.already) + '). You can update your answer below.</p>';
     var radio = function (name, v, label, cur) {
       return '<label style="display:flex;gap:8px;align-items:center;padding:7px 0;font-size:14.5px;cursor:pointer"><input type="radio" name="' + name + '" value="' + v + '"' + (cur === v ? ' checked' : '') + ' style="width:17px;height:17px" /> ' + label + '</label>';
     };
     var input = function (id, label, cur, ph) {
-      return '<label style="display:block;font-size:12.5px;color:#797773;margin-top:10px">' + label + '</label><input id="' + id + '" value="' + esc31(cur || '') + '" placeholder="' + (ph || '') + '" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cdd8d4;border-radius:9px;font-size:14px" />';
+      return '<label style="display:block;font-size:12.5px;color:#585B57;margin-top:10px">' + label + '</label><input id="' + id + '" value="' + esc31(cur || '') + '" placeholder="' + (ph || '') + '" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cdd8d4;border-radius:9px;font-size:14px" />';
     };
     html += '<div style="border-top:1px solid #e4ebe8;margin-top:6px;padding-top:6px"><b style="font-size:14px">Can you make it?</b>'
       + radio('att', 'yes', 'Yes, I will be there', a.attending || '')
@@ -124,7 +124,7 @@ var WA31_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHsAAACgCAMAAAAb4
         + radio('cont', 'needs containers', 'I need containers for the food', a.containers || '')
         + radio('cont', 'has containers', 'I have my own containers', a.containers || '') + '</div>';
     } else if (role.indexOf('driver') === 0) {
-      html += '<label style="display:block;font-size:12.5px;color:#797773;margin-top:10px">What type of car will you drive?</label>'
+      html += '<label style="display:block;font-size:12.5px;color:#585B57;margin-top:10px">What type of car will you drive?</label>'
         + '<select id="x_vehicle" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cdd8d4;border-radius:9px;font-size:14px">'
         + ['', 'Sedan', 'Hatchback', 'SUV', 'Truck', 'Van'].map(function (v) {
           return '<option value="' + v + '"' + ((a.vehicle || '') === v ? ' selected' : '') + '>' + (v || 'Pick one') + '</option>';
@@ -156,7 +156,7 @@ var WA31_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHsAAACgCAMAAAAb4
         var r = await db.rpc('volunteer_confirm_submit', { p_token: token, p: p });
         if (r.error || !(r.data && r.data.ok)) throw new Error('save failed');
         el('wa31body').innerHTML = '<h2 style="margin:0 0 6px;font-size:18px">' + (att === 'yes' ? 'You are confirmed. Thank you!' : 'Thanks for letting us know.') + '</h2>'
-          + '<p style="font-size:14px;color:#797773">' + (att === 'yes' ? 'We have everything we need. See you at the event, and watch for the itinerary text a couple of days before.' : 'No worries at all. We hope to see you at a future serving event.') + '</p>';
+          + '<p style="font-size:14px;color:#585B57">' + (att === 'yes' ? 'We have everything we need. See you at the event, and watch for the itinerary text a couple of days before.' : 'No worries at all. We hope to see you at a future serving event.') + '</p>';
       } catch (e) {
         el('wa31go').disabled = false;
         el('wa31go').textContent = 'Try again';
@@ -175,7 +175,7 @@ var WA31_LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHsAAACgCAMAAAAb4
     try {
       var r = await db.rpc('volunteer_confirm_get', { p_token: token });
       if (r.error || !r.data) {
-        el('wa31body').innerHTML = '<b>This link is not valid.</b><p style="font-size:13px;color:#797773">It may have been replaced by a newer text. Reply to our message and we will sort it out.</p>';
+        el('wa31body').innerHTML = '<b>This link is not valid.</b><p style="font-size:13px;color:#585B57">It may have been replaced by a newer text. Reply to our message and we will sort it out.</p>';
         return;
       }
       form(r.data);
@@ -396,7 +396,7 @@ async function wa31Recipes() {
   WA31_RECIPES.forEach(function (x) {
     html += '<div class="w31rec"><b>' + esc(x.name) + '</b>'
       + (x.drive_url ? ' <a href="' + esc(x.drive_url) + '" target="_blank" rel="noopener" style="color:#103F39">open in Drive</a>' : '')
-      + (x.notes ? '<div style="font-size:12px;color:var(--wa-muted,#797773)">' + esc(x.notes) + '</div>' : '')
+      + (x.notes ? '<div style="font-size:12px;color:var(--wa-muted,#585B57)">' + esc(x.notes) + '</div>' : '')
       + (staff ? '<div style="font-size:11.5px;margin-top:3px"><a data-w31re="' + x.id + '" style="color:#103F39;cursor:pointer;text-decoration:underline">edit</a></div>' : '')
       + '</div>';
   });
@@ -453,7 +453,7 @@ async function wa31Reqs() {
     reqs.slice(0, 8).forEach(function (q) {
       html += '<div class="w31req"><span style="flex:1;min-width:0"><b>' + esc(q.title || q.type_key || 'Request') + '</b>'
         + ' <span style="font-size:11px;opacity:.6">' + esc(q.status || '') + '</span></span>'
-        + '<span class="dep" style="font-size:10.5px;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:0 7px;color:#797773">' + esc(q.department || '') + '</span>'
+        + '<span class="dep" style="font-size:10.5px;border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:0 7px;color:#585B57">' + esc(q.department || '') + '</span>'
         + (staff ? '<select class="w28sel" data-w31ra="' + q.id + '"><option value="">' + (q.assignee ? esc(q.assignee) : 'Assign to...') + '</option>'
           + (typeof WA28_PEOPLE !== 'undefined' ? WA28_PEOPLE : []).map(function (p) {
             return '<option value="' + esc(p.name) + '">' + esc(p.name) + '</option>';

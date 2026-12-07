@@ -18,7 +18,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa207p) return; window.__wa207p = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', PURPLE = '#6F64AB', MUTED = '#797773', FLAG = '#B3402F';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', PURPLE = '#6F64AB', MUTED = '#585B57', FLAG = '#B3402F';
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif", HEAD = "'Barlow Condensed','Arial Narrow',Arial,sans-serif";
   var P = { ticks: 0, undos: 0, linked: 0, sheet: null, timers: {} };
 

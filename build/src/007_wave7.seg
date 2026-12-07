@@ -186,7 +186,8 @@ var waRenderAgendasPage = async function () {
           b.innerHTML = '<span class="tabdot" style="background:#6F64AB"></span>Agendas';
           var req = bar.querySelector('[data-tab="requests"]');
           var info = bar.querySelector('[data-tab="importantinfo"]');
-          bar.insertBefore(b, req || info || document.getElementById('actTabBtn') || null);
+          var w366a = req || info || document.getElementById('actTabBtn') || null; if (w366a && w366a.parentNode !== bar) w366a = null; /* wave366 */
+          bar.insertBefore(b, w366a);
         }
         renderDeptAgendaCards();
       }

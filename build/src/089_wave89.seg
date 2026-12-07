@@ -25,7 +25,7 @@
   css.textContent =
     '.w89row{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;}' +
     '.w89row input{accent-color:#103F39;}' +
-    '.w89note{font-size:11px;color:#797773;margin-top:6px;}' +
+    '.w89note{font-size:11px;color:#585B57;margin-top:6px;}' +
     '.w89test{font-size:11.5px;color:#103F39;text-decoration:underline;cursor:pointer;}' +
     '[data-w89kit]{background:#103F39;color:#FFFAF2;border:none;border-radius:999px;padding:7px 14px;font-weight:700;font-size:12px;cursor:pointer;margin-left:6px;}' +
     '.w89out{font-size:11.5px;margin-left:8px;font-weight:700;}';

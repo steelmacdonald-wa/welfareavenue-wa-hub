@@ -23,7 +23,7 @@
     '#w91review{background:rgba(176,123,46,.07);border-radius:10px;padding:10px 14px;margin:12px 0;}' +
     '.w91row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(127,127,127,.15);font-size:12px;}' +
     '.w91row:first-of-type{border-top:none;}' +
-    '.w91row .d{color:var(--wa-muted,#797773);white-space:nowrap;}' +
+    '.w91row .d{color:var(--wa-muted,#585B57);white-space:nowrap;}' +
     '.w91row .n{font-weight:600;flex:1 1 180px;min-width:140px;}' +
     '.w91row .amt{font-weight:700;white-space:nowrap;}' +
     '.w91row .amt.pos{color:#103F39;}.w91row .amt.neg{color:#c96b5f;}' +

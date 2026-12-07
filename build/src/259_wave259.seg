@@ -25,7 +25,7 @@
 (function () {
   'use strict';
   if (window.__wa259) return; window.__wa259 = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', MUTED = '#797773';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', TEAL = '#2A8C7A', MUTED = '#585B57';
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var S = { setup: null, setupAt: 0, busy: false, err: '' };
   var ROLES = [['team_leader', 'Team leaders'], ['cook', 'Cooks'], ['driver', 'Drivers'], ['server', 'Servers'], ['dishwasher', 'Dishwashers'], ['photographer', 'Photographers'], ['videographer', 'Videographers'], ['community_debrief', 'Community lead']];
@@ -41,10 +41,11 @@
   function hour12(h) { h = Number(h); if (!isFinite(h)) return ''; return (h % 12 || 12) + (h < 12 ? ' am' : ' pm'); }
 
   /* ---------- the five places ---------- */
-  var PLACES = [['', 'Servings', '#volunteering', 'calendar'], ['calendar', 'Calendar', '#volunteering/calendar', ''], ['people', 'People', '#volunteering/people', 'people'], ['phone', 'Messages', '#volunteering/phone', 'phone'], ['setup', 'Setup', '#volunteering/setup', 'setup']];
+  /* WA v342: the menu's eight places, each its own page */
+  var PLACES = [['', 'Events', '#volunteering', 'calendar'], ['people', 'Volunteers', '#volunteering/people', 'people'], ['phone', 'Messages', '#volunteering/phone', 'phone'], ['fundraisers', 'Fundraisers', '#volunteering/fundraisers', ''], ['recipes', 'Recipes', '#volunteering/recipes', 'recipes'], ['inventory', 'Inventory', '#volunteering/inventory', 'inventory'], ['sop', 'The SOP', '#volunteering/sop', 'sop'], ['setup', 'Settings', '#volunteering/setup', 'setup']];
   var PEOPLE = ['people', 'applicants', 'signoffs'];
-  var SETUP = ['setup', 'sop', 'recipes', 'inventory'];
-  function placeOf(s) { if (PEOPLE.indexOf(s) >= 0) return 'people'; if (SETUP.indexOf(s) >= 0) return 'setup'; if (s === 'phone' || s === 'messages') return 'phone'; if (s === 'calendar') return 'calendar'; return ''; }
+  var SETUP = ['setup'];
+  function placeOf(s) { if (PEOPLE.indexOf(s) >= 0) return 'people'; if (s === 'phone' || s === 'messages') return 'phone'; if (s === 'fundraisers' || s === 'recipes' || s === 'inventory' || s === 'sop' || s === 'setup') return s; return ''; }
   function nApps() { try { return Number((window.w209 && window.w209.state().n) || 0); } catch (e) { return 0; } }
   function nSign() { try { return Number((window.w195 && window.w195.state().waiting) || 0); } catch (e) { return 0; } }
   function peopleBadge() { var n = nApps() + nSign(); return n ? String(n) : null; }
@@ -52,7 +53,7 @@
   /* the chip row on phones: the same five, then wave23's Text volunteers (it appends itself) */
   function chipsHtml() {
     var cur = placeOf(sub());
-    return PLACES.map(function (p) { return '<a class="fchip' + (cur === p[0] ? ' on' : '') + '" href="' + p[2] + '" data-w259chip="' + (p[0] || 'home') + '"' + (p[3] ? ' data-vl="' + p[3] + '"' : ' data-w257cal="1"') + '>' + E(p[1]) + (p[0] === 'people' && peopleBadge() ? ' (' + peopleBadge() + ')' : '') + '</a>'; }).join('');
+    return PLACES.map(function (p) { return '<a class="fchip' + (cur === p[0] ? ' on' : '') + '" href="' + p[2] + '" data-w259chip="' + (p[0] || 'home') + '"' + (p[3] ? ' data-vl="' + p[3] + '"' : '') + '>' + E(p[1]) + (p[0] === 'people' && peopleBadge() ? ' (' + peopleBadge() + ')' : '') + '</a>'; }).join('');
   }
   /* the People tabs under the title */
   function tabsHtml() {
@@ -111,8 +112,8 @@
     /* the People badge: new applicants plus sign-offs waiting (wave195 and 209 used to badge their own items) */
     var pa = r.querySelector('.w153it[data-w153go="#volunteering/people"]');
     if (pa) { var n = peopleBadge(), bd = pa.querySelector('.w153n'); if (n) { if (!bd) { bd = document.createElement('small'); bd.className = 'w153n'; pa.appendChild(bd); } if (bd.textContent !== n) bd.textContent = n; } else if (bd) bd.remove(); }
-    var where = document.querySelector('#w153bar .w153bc > span');
-    if (where) { var lbl = (PLACES.filter(function (p) { return p[0] === want; })[0] || PLACES[0])[1]; if (/^#volunteering\/e\//.test(location.hash || '')) lbl = 'Serving'; if (where.textContent !== lbl) where.textContent = lbl; }
+    var where = document.querySelector('#w153bar .w153bc > span:not(.w153ai)');   /* WA v342: the label, never the app's icon (it read "rvin" on a phone) */
+    if (where) { var lbl = (PLACES.filter(function (p) { return p[0] === want; })[0] || PLACES[0])[1]; if (/^#volunteering\/e\//.test(location.hash || '')) lbl = 'Event'; if (where.textContent !== lbl) where.textContent = lbl; }
   }
 
   /* ---------- Setup ---------- */
@@ -138,11 +139,9 @@
     var st = S.setup || {}, can = !!st.can_text, next = st.next || [], ev = next[0];
     var card = function (id, title, body, foot) { return '<section class="w259card" id="' + id + '"><h3>' + E(title) + '</h3>' + body + (foot ? '<div class="ft">' + foot + '</div>' : '') + '</section>'; };
     var h = '<div class="w259setup">';
-    /* the three reference pages */
-    h += '<div class="w259grid">'
-      + '<a class="w259tile" href="#volunteering/sop"><b>The SOP</b><span>The master checklist every serving starts from, in six stages.</span></a>'
-      + '<a class="w259tile" href="#volunteering/recipes"><b>Recipes</b><span>What the cooks make, with the recipe links.</span></a>'
-      + '<a class="w259tile" href="#volunteering/inventory"><b>Inventory</b><span>The kit in storage, counted and reordered.</span></a></div>';
+    /* WA v342: the SOP, Recipes and Inventory are pages of their own in the menu; the page tour lives here */
+    h += (window.w345 && w345.html ? w345.html() : '');   /* WA v345: the staffing rules, emails, automatic messages, the community link */
+    h += '<section class="w259card" id="w259how"><h3>How the Volunteer Manager works</h3><p class="lead">A short tour of the Events page and an event\u2019s tabs. New on the volunteer team? Start here.</p><div class="ft"><button type="button" class="w259b pri" data-w43help="volunteering">Take the tour</button></div></section>';
     /* texts */
     var sched = ev ? scheduleRows(ev) : [];
     var rows = sched.map(function (r) {
@@ -151,10 +150,10 @@
     }).join('');
     var others = next.slice(1).map(function (e) { return dayTxt(e.date) + ': confirmations ' + dayTxt(addDays(e.date, -num('sms_confirm_days', 10))) + ', reminder ' + dayTxt(addDays(e.date, -num('sms_reminder_days', 6))) + ', last day to cancel ' + dayTxt(addDays(e.date, -num('cancel_notice_days', 4))) + ', check-in ' + dayTxt(addDays(e.date, -num('sms_checkin_days', 3))); }).join('. ');
     h += card('w259texts', 'Texts to volunteers',
-      '<p class="lead">Every automatic text, from the ops line 438-808-7754, between ' + E(hour12(num('sms_window_start', 9))) + ' and ' + E(hour12(num('sms_window_end', 19))) + ' Toronto time, once per person per serving. ' + (st.sms_mode && st.sms_mode !== 'live' ? '<b style="color:' + FLAG + '">Texts are in ' + E(st.sms_mode) + ' mode.</b> ' : '') + (ev ? 'For the next serving, <b>' + E(dayTxt(ev.date, true)) + '</b>' + (ev.code ? ' (' + E(ev.code) + ')' : '') + ':' : 'No upcoming serving.') + '</p>'
+      '<p class="lead">' + (window.w342 && !w342.auto() ? '<b>Nothing on this schedule goes out by itself.</b> On each date the role owners get a task; they review the round and send it from the event\u2019s Messages tab. ' : 'These rounds go out by themselves (' + E(window.w342 && w342.auto() === 'email' ? 'by email' : window.w342 && w342.auto() === 'text' ? 'by text' : 'by email and text') + '); switch them off from an event\u2019s Messages tab. ') + 'Texts leave from the ops line 438-808-7754, between ' + E(hour12(num('sms_window_start', 9))) + ' and ' + E(hour12(num('sms_window_end', 19))) + ' Toronto time, once per person per event. ' + (st.sms_mode && st.sms_mode !== 'live' ? '<b style="color:' + FLAG + '">Texts are in ' + E(st.sms_mode) + ' mode.</b> ' : '') + (ev ? 'For the next serving, <b>' + E(dayTxt(ev.date, true)) + '</b>' + (ev.code ? ' (' + E(ev.code) + ')' : '') + ':' : 'No upcoming serving.') + '</p>'
       + (sched.length ? '<ol class="w259sched">' + rows + '</ol>' : '')
       + (others ? '<p class="m">Then ' + E(others) + '.</p>' : '')
-      + '<p class="m">Not on a schedule: the sign-up text the moment a form puts someone on a serving; the text and email when the team places someone (Assign to servings); invitations from Find volunteers; Still in?; the thank-you after a YES or NO reply. A confirmed volunteer who says they can\u2019t come on their page tells the role\u2019s owner and the volunteer team at once.</p>'
+      + '<p class="m">Not on a schedule, and only when a person chooses to send: a note when you place someone from an event\u2019s sign-up list, invitations from Find volunteers, and Still in? Someone who signs up on a form sees their confirmation on the form itself and waits on the event\u2019s list to be placed. A confirmed volunteer who says they can\u2019t come on their page tells the role\u2019s owner and the volunteer team at once.</p>'
       + '<div class="w259days">' + [['sms_confirm_days', 'Confirmation, days before'], ['sms_reminder_days', 'Reminder, days before'], ['sms_checkin_days', 'Check-in, days before'], ['cancel_notice_days', 'Days\u2019 notice to cancel']].map(function (x) {
         return '<label><span>' + E(x[1]) + '</span><input type="number" min="1" max="30" value="' + E(num(x[0], 0) || '') + '" data-w259d="' + x[0] + '"' + (can ? '' : ' disabled') + '></label>';
       }).join('') + (can ? '<button type="button" class="w259b pri" data-w259go="days">Save the days</button>' : '<span class="m">Leaders, HR, admins and the volunteer team change these.</span>') + '</div>',
@@ -162,7 +161,7 @@
     /* the usual spot counts */
     var usual = st.usual || {};
     h += card('w259spots', 'The usual spot counts',
-      '<p class="lead">How many of each role a serving needs unless it sets its own (a serving\u2019s More menu, Spot counts).</p><div class="w259spots">' + ROLES.map(function (r) {
+      '<p class="lead">How many of each role an event needs unless it sets its own (an event\u2019s More menu, Spot counts). ' + (window.w342 && w342.rule() ? '<b>Cooks are a minimum.</b> Every cook the team adds to an event opens ' + w342.rule() + ' more server spots, so take every cook who offers, up to ' + w342.caps().cooks + ' at one serving. Food is picked up from at most ' + w342.caps().pickups + ' cooks; the others bring theirs, and are welcome to stay and serve it. ' : '') + 'Community leads: two for the conversations, one for the count.</p><div class="w259spots">' + ROLES.map(function (r) {
         return '<label><span>' + E(r[1]) + '</span><input type="number" min="0" max="60" value="' + E(usual[r[0]] == null ? '' : usual[r[0]]) + '" data-w259sp="' + r[0] + '"' + (can ? '' : ' disabled') + '></label>';
       }).join('') + '</div>',
       can ? '<button type="button" class="w259b pri" data-w259go="spots">Save the usual counts</button>' : '<span class="m">Leaders, HR, admins and the volunteer team change these.</span>');
@@ -180,11 +179,12 @@
     return '<p class="m" id="w259ownl">' + Object.keys(by).map(function (e) { var n = (o.names && o.names[e]) || e; return '<b>' + E(String(n).split(' ')[0]) + '</b>: ' + E(by[e].join(', ')); }).join(' \u00b7 ') + '</p>';
   }
   async function renderSetup() {
-    try { if (typeof waVolPaint === 'function') waVolPaint('<p class="vl-empty">Loading the setup\u2026</p>'); } catch (e) { return; }
+    try { if (typeof waVolPaint === 'function') waVolPaint('<p class="vl-empty">Loading the settings\u2026</p>'); } catch (e) { return; }
     await loadSetup(true);
+    try { if (window.w345 && w345.load) await w345.load(); } catch (e) { /* the older cards still show */ }   /* WA v345 */
     try { if (window.w258v && window.w258v.loadOwners) await window.w258v.loadOwners(); } catch (e) { /* fine */ }
     if (view() !== 'setup') return;
-    if (S.err && !S.setup) { waVolPaint('<p class="vl-empty">Could not load the setup: ' + E(S.err) + '</p>'); return; }
+    if (S.err && !S.setup) { waVolPaint('<p class="vl-empty">Could not load the settings: ' + E(S.err) + '</p>'); return; }
     waVolPaint(setupHtml());
     masthead();
   }
@@ -216,7 +216,7 @@
   }
 
   /* ---------- the page title for the places wave191's map does not know ---------- */
-  var TITLES = { setup: ['Setup', 'The SOP, recipes, inventory, the usual spot counts, role owners and the text schedule'], phone: ['Messages', 'The ops line: every conversation, group texts and calls'] };
+  var TITLES = { setup: ['Settings', 'The staffing rules, who emails come from, automatic messages, role owners and the page tour'], phone: ['Messages', 'The ops line: every conversation, group texts and calls'] };
   function masthead() {
     var v = view(); var t = TITLES[v]; if (!t) return;
     var sec = document.getElementById('volunteering'); if (!sec) return;

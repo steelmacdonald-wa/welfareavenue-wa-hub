@@ -31,7 +31,7 @@
     '.w96req{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid rgba(127,127,127,.15);font-size:12.5px;}' +
     '.w96req:first-child{border-top:none;}' +
     '.w96req .t{flex:1 1 260px;min-width:180px;}' +
-    '.w96req .mut{font-size:11px;color:var(--wa-muted,#797773);white-space:nowrap;}' +
+    '.w96req .mut{font-size:11px;color:var(--wa-muted,#585B57);white-space:nowrap;}' +
     '.w96req select{font-size:11px;padding:2px 4px;border-radius:5px;border:1px solid rgba(127,127,127,.3);background:transparent;color:inherit;}' +
     '.w96req select option{color:#103F39;}' +
     '#w96card .m-sub{margin:2px 0 8px;}';

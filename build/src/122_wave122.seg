@@ -198,14 +198,14 @@
     + '.w122lnk:hover{text-decoration:underline;}'
     /* top row */
     + '#w122 .w122top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 14px;}'
-    + '#w122 .w122top .crumb{font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#797773;}'
+    + '#w122 .w122top .crumb{font-size:12px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:#585B57;}'
     + '#w122 .w122top .sp{flex:1;}'
     /* section shells */
     + '#w122 .w122sec{margin:34px 0 0;}'
     + '#w122 .w122sech{display:flex;align-items:flex-end;gap:12px;margin:0 0 14px;flex-wrap:wrap;}'
     + '#w122 .w122sech h2{font-family:' + SF + ';font-size:26px;font-weight:700;letter-spacing:-.4px;margin:0;color:' + INK + ';text-transform:none;line-height:1.1;}'
     + '#w122 .w122sech h2::after{display:none;}'
-    + '#w122 .w122sech .sub{font-size:14px;color:#797773;margin:4px 0 0;}'
+    + '#w122 .w122sech .sub{font-size:14px;color:#585B57;margin:4px 0 0;}'
     + '#w122 .w122sech .sp{flex:1;}'
     /* onboarding */
     + '#w122 .w122onb{background:#FFFAF2;border-radius:28px;padding:26px 26px 24px;box-shadow:' + SH1 + ';position:relative;overflow:hidden;}'
@@ -226,7 +226,7 @@
     + '#w122 .w122trk .th .rg i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:11.5px;font-weight:700;}'
     + '#w122 .w122trk .th h3{font-size:16.5px;font-weight:700;margin:0;color:' + INK + ';letter-spacing:-.2px;text-transform:none;}'
     + '#w122 .w122trk .th h3::after{display:none;}'
-    + '#w122 .w122trk .th .m{font-size:12.5px;color:#797773;margin-top:2px;}'
+    + '#w122 .w122trk .th .m{font-size:12.5px;color:#585B57;margin-top:2px;}'
     + '#w122 .w122trk .lst{display:flex;flex-direction:column;gap:2px;}'
     + '#w122 .w122trk .it{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:12px;font-size:13.5px;line-height:1.3;}'
     + '#w122 .w122trk .it:hover{background:rgba(16,63,57,.05);}'
@@ -235,7 +235,7 @@
     + '#w122 .w122trk .it .ck .w122ic{width:13px;height:13px;stroke-width:3;}'
     + '#w122 .w122trk .it .tx{flex:1;min-width:0;}'
     + '#w122 .w122trk .it .tx b{font-weight:600;display:block;}'
-    + '#w122 .w122trk .it .tx span{font-size:12px;color:#797773;}'
+    + '#w122 .w122trk .it .tx span{font-size:12px;color:#585B57;}'
     + '#w122 .w122trk .it.done .tx b{color:#9a9893;text-decoration:line-through;text-decoration-color:rgba(0,0,0,.2);}'
     + '#w122 .w122trk .it{align-items:flex-start;}'
     + '#w122 .w122trk .it .ck{margin-top:1px;}'
@@ -300,7 +300,7 @@
     + '.w122card .cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55;mix-blend-mode:luminosity;}'
     + '.w122card .bd{padding:13px 15px 15px;display:flex;flex-direction:column;gap:6px;flex:1;}'
     + '.w122card .bd b{font-size:15px;font-weight:650;line-height:1.3;letter-spacing:-.1px;color:' + INK + ';display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}'
-    + '.w122card .bd .m{font-size:12.5px;color:#797773;line-height:1.4;}'
+    + '.w122card .bd .m{font-size:12.5px;color:#585B57;line-height:1.4;}'
     + '.w122card .bd .tags{display:flex;gap:6px;flex-wrap:wrap;}'
     + '.w122card .bd .tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;background:rgba(16,63,57,.07);color:' + GREEN + ';}'
     + '.w122card .bd .tag.gold{background:rgba(220,165,39,.18);color:#7a5a0c;}'
@@ -322,7 +322,7 @@
     + '#w122 .w122path .pb2 p{margin:0;font-size:13.5px;color:#5d5b57;line-height:1.45;}'
     + '#w122 .w122path .bar{height:7px;border-radius:999px;background:rgba(16,63,57,.08);overflow:hidden;}'
     + '#w122 .w122path .bar i{display:block;height:100%;border-radius:999px;}'
-    + '#w122 .w122path .ft2{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#797773;margin-top:auto;}'
+    + '#w122 .w122path .ft2{display:flex;align-items:center;gap:10px;font-size:12.5px;color:#585B57;margin-top:auto;}'
     + '#w122 .w122path .ft2 .sp{flex:1;}'
     + '#w122 .w122path .seal{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#7a5a0c;background:rgba(220,165,39,.18);border-radius:999px;padding:3px 10px;}'
     /* tours */
@@ -332,7 +332,7 @@
     + '#w122 .w122tile .ti{width:36px;height:36px;border-radius:11px;background:rgba(16,63,57,.07);color:' + GREEN + ';display:flex;align-items:center;justify-content:center;flex:none;font-size:18px;}'
     + '#w122 .w122tile.on .ti{background:' + TEAL + ';color:#FFFAF2;}'
     + '#w122 .w122tile b{display:block;font-size:13.5px;font-weight:650;line-height:1.25;}'
-    + '#w122 .w122tile span{font-size:12px;color:#797773;}'
+    + '#w122 .w122tile span{font-size:12px;color:#585B57;}'
     + '#w122 .w122tourbar{display:flex;align-items:center;gap:14px;background:#FFFAF2;border-radius:18px;padding:12px 16px;box-shadow:' + SH1 + ';margin:0 0 12px;font-size:13.5px;}'
     + '#w122 .w122tourbar .bar{flex:1;height:7px;border-radius:999px;background:rgba(16,63,57,.08);overflow:hidden;max-width:360px;}'
     + '#w122 .w122tourbar .bar i{display:block;height:100%;background:' + TEAL + ';}'
@@ -345,7 +345,7 @@
     + '#w122 .w122srch input{border:none;outline:none;font:inherit;font-size:14px;flex:1;background:none;min-width:0;}'
     + '#w122 select.w122sel{border:none;background:#FFFAF2;border-radius:12px;padding:9px 12px;font:inherit;font-size:13.5px;box-shadow:inset 0 0 0 1px rgba(16,63,57,.12);}'
     + '#w122 .w122more{text-align:center;margin:16px 0 0;}'
-    + '#w122 .w122none{background:#FFFAF2;border-radius:20px;padding:26px;text-align:center;color:#797773;font-size:14px;box-shadow:' + SH1 + ';}'
+    + '#w122 .w122none{background:#FFFAF2;border-radius:20px;padding:26px;text-align:center;color:#585B57;font-size:14px;box-shadow:' + SH1 + ';}'
     /* trophies */
     + '#w122 .w122troph{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;}'
     + '@media (max-width:980px){#w122 .w122troph{grid-template-columns:1fr;}}'
@@ -366,7 +366,7 @@
     + '#w122 .w122bdg .md{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;color:#FFFAF2;box-shadow:0 10px 22px -10px rgba(0,0,0,.45),inset 0 0 0 3px rgba(255,250,242,.35);position:relative;}'
     + '#w122 .w122bdg.lock .md{background:#ECEBE3 !important;color:#c3c1ba;box-shadow:inset 0 0 0 2px rgba(16,63,57,.08);}'
     + '#w122 .w122bdg b{font-size:12.5px;font-weight:700;line-height:1.2;}'
-    + '#w122 .w122bdg span{font-size:11px;color:#797773;line-height:1.25;}'
+    + '#w122 .w122bdg span{font-size:11px;color:#585B57;line-height:1.25;}'
     + '#w122 .w122bdg.lock b{color:#9a9893;}'
     /* feed */
     + '#w122 .w122feed{background:#FFFAF2;border-radius:24px;padding:8px 8px;box-shadow:' + SH1 + ';}'
@@ -374,7 +374,7 @@
     + '#w122 .w122fr:hover{background:rgba(16,63,57,.04);}'
     + '#w122 .w122fr .av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#FFFAF2;flex:none;}'
     + '#w122 .w122fr .tx{flex:1;font-size:13.5px;line-height:1.35;min-width:0;}'
-    + '#w122 .w122fr .tx span{display:block;font-size:12px;color:#797773;}'
+    + '#w122 .w122fr .tx span{display:block;font-size:12px;color:#585B57;}'
     + '#w122 .w122fr .aw{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#FFFAF2;font-size:16px;flex:none;}'
     /* sheet (reader) */
     + '#w122sheet{position:fixed;inset:0;z-index:2147480000;display:none;}'
@@ -386,7 +386,7 @@
     + '@media (max-width:760px){#w122sheet .sh{width:100vw;height:100%;top:0;left:0;border-radius:0;transform:translateY(24px);}#w122sheet.in .sh{transform:none;}}'
     + '#w122sheet .hd{display:flex;align-items:flex-start;gap:14px;padding:18px 22px 14px;background:rgba(255,250,242,.75);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(16,63,57,.08);}'
     + '#w122sheet .hd .hi{flex:1;min-width:0;}'
-    + '#w122sheet .hd .kk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#797773;font-weight:600;}'
+    + '#w122sheet .hd .kk{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:#585B57;font-weight:600;}'
     + '#w122sheet .hd .kk .kd{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;color:#FFFAF2;font-weight:700;font-size:11.5px;}'
     + '#w122sheet .hd h2{font-family:' + SF + ';font-size:24px;font-weight:750;letter-spacing:-.5px;line-height:1.15;margin:6px 0 0;color:' + INK + ';text-transform:none;}'
     + '#w122sheet .hd h2::after{display:none;}'
@@ -413,7 +413,7 @@
     + '#w122sheet .main .wrap.wide{max-width:1060px;}'
     + '@media (max-width:760px){#w122sheet .main .wrap{padding:22px 18px 60px;}}'
     + '#w122sheet .ft{display:flex;align-items:center;gap:10px;padding:12px 22px;border-top:1px solid rgba(16,63,57,.08);background:rgba(255,250,242,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);flex-wrap:wrap;}'
-    + '#w122sheet .ft .st{font-size:13px;color:#797773;display:flex;align-items:center;gap:8px;}'
+    + '#w122sheet .ft .st{font-size:13px;color:#585B57;display:flex;align-items:center;gap:8px;}'
     + '#w122sheet .ft .st .ok{color:' + TEAL + ';font-weight:700;}'
     + '#w122sheet .ft .sp{flex:1;}'
     /* reader content */
@@ -431,11 +431,11 @@
     + '#w122sheet .chh{font-size:12px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#B9851B;margin:0 0 8px;}'
     + '#w122sheet .cht{font-size:34px;font-weight:800;letter-spacing:-.9px;line-height:1.08;margin:0 0 20px;color:' + INK + ';}'
     + '#w122sheet .quote{border-left:4px solid ' + GOLD + ';padding:4px 0 4px 18px;margin:22px 0;font-size:19px;line-height:1.5;color:' + GREEN + ';font-weight:600;letter-spacing:-.2px;}'
-    + '#w122sheet .quote span{display:block;font-size:13px;color:#797773;font-weight:600;margin-top:8px;letter-spacing:0;}'
+    + '#w122sheet .quote span{display:block;font-size:13px;color:#585B57;font-weight:600;margin-top:8px;letter-spacing:0;}'
     + '#w122sheet .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:22px 0 8px;}'
     + '#w122sheet .stats div{background:#FFFAF2;border-radius:18px;padding:16px 18px;box-shadow:' + SH1 + ';}'
     + '#w122sheet .stats b{display:block;font-size:30px;font-weight:800;letter-spacing:-.8px;color:' + GREEN + ';line-height:1.05;}'
-    + '#w122sheet .stats span{font-size:13px;color:#797773;}'
+    + '#w122sheet .stats span{font-size:13px;color:#585B57;}'
     + '#w122sheet .snote{font-size:12px;color:#9a9893;margin:0 0 16px;}'
     + '#w122sheet .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:18px 0;}'
     + '#w122sheet .cards .c{background:#FFFAF2;border-radius:18px;padding:16px;box-shadow:' + SH1 + ';}'
@@ -494,7 +494,7 @@
     + '#w122sheet .kinds .k3 p{margin:0;font-size:14px;line-height:1.5;color:rgba(255,250,242,.9);}'
     + '#w122sheet .kinds .k3 .e{font-size:12.5px;background:rgba(255,250,242,.15);border-radius:12px;padding:8px 10px;line-height:1.45;margin-top:auto;}'
     + '#w122sheet .pgroups{display:flex;flex-direction:column;gap:18px;margin:14px 0;}'
-    + '#w122sheet .pg h4{margin:0 0 8px;font-size:13px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#797773;}'
+    + '#w122sheet .pg h4{margin:0 0 8px;font-size:13px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:#585B57;}'
     + '#w122sheet .pg .pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;}'
     + '#w122sheet .pg .p{background:#FFFAF2;border-radius:16px;padding:12px 14px;box-shadow:' + SH1 + ';display:flex;flex-direction:column;gap:5px;}'
     + '#w122sheet .pg .p b{font-size:14.5px;display:flex;align-items:flex-start;gap:8px;justify-content:space-between;}'
@@ -508,23 +508,23 @@
     + '#w122sheet .lnk2:hover{transform:translateY(-2px);}'
     + '#w122sheet .lnk2 .i{width:40px;height:40px;border-radius:12px;background:rgba(16,63,57,.07);color:' + GREEN + ';display:flex;align-items:center;justify-content:center;font-size:19px;flex:none;}'
     + '#w122sheet .lnk2 b{display:block;font-size:15px;}'
-    + '#w122sheet .lnk2 span{font-size:13px;color:#797773;}'
+    + '#w122sheet .lnk2 span{font-size:13px;color:#585B57;}'
     + '#w122sheet .lnk2 .ar{margin-left:auto;color:#9a9893;}'
     + '#w122sheet .chfoot{display:flex;gap:10px;align-items:center;margin:34px 0 0;padding:18px 0 0;border-top:1px solid rgba(16,63,57,.08);}'
     + '#w122sheet .chfoot .sp{flex:1;}'
-    + '#w122sheet .meta2{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#797773;margin:18px 0 0;}'
+    + '#w122sheet .meta2{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#585B57;margin:18px 0 0;}'
     + '#w122sheet .meta2 span{display:inline-flex;align-items:center;gap:6px;}'
     + '#w122sheet .docbox{background:#FFFAF2;border-radius:22px;padding:22px;box-shadow:' + SH1 + ';display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 22px;}'
     + '#w122sheet .docbox .i{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,#B9851B,#E4B84F);color:#FFFAF2;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none;}'
     + '#w122sheet .docbox .tx{flex:1;min-width:200px;}'
     + '#w122sheet .docbox .tx b{display:block;font-size:16px;}'
-    + '#w122sheet .docbox .tx span{font-size:13px;color:#797773;word-break:break-all;}'
+    + '#w122sheet .docbox .tx span{font-size:13px;color:#585B57;word-break:break-all;}'
     + '#w122sheet .pvw{border-radius:18px;overflow:hidden;background:#FFFAF2;box-shadow:' + SH1 + ';height:70vh;margin:0 0 22px;}'
     + '#w122sheet .pvw iframe{width:100%;height:100%;border:0;}'
     + '#w122sheet .tourlist{display:flex;flex-direction:column;gap:8px;margin:18px 0;}'
     + '#w122sheet .tourlist div{display:flex;gap:12px;align-items:flex-start;background:#FFFAF2;border-radius:14px;padding:11px 14px;box-shadow:' + SH1 + ';font-size:14px;line-height:1.4;}'
     + '#w122sheet .tourlist div i{font-style:normal;width:24px;height:24px;border-radius:50%;background:rgba(16,63,57,.08);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;}'
-    + '#w122sheet .tourlist div span{color:#797773;display:block;font-size:13px;}'
+    + '#w122sheet .tourlist div span{color:#585B57;display:block;font-size:13px;}'
     /* quiz */
     + '#w122sheet .quiz{max-width:720px;margin:0 auto;}'
     + '#w122sheet .quiz .qn{font-size:12.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:' + PURPLE + ';margin:0 0 10px;}'
@@ -556,7 +556,7 @@
     + '#w122sheet .pitem.ok .n{background:' + TEAL + ';color:#FFFAF2;}'
     + '#w122sheet .pitem .tx{flex:1;min-width:0;}'
     + '#w122sheet .pitem .tx b{display:block;font-size:15px;}'
-    + '#w122sheet .pitem .tx span{font-size:12.5px;color:#797773;}'
+    + '#w122sheet .pitem .tx span{font-size:12.5px;color:#585B57;}'
     + '#w122sheet .phero{border-radius:24px;padding:24px;color:#FFFAF2;position:relative;overflow:hidden;margin:0 0 8px;}'
     + '#w122sheet .phero .big{position:absolute;right:-10px;bottom:-30px;font-size:160px;opacity:.16;}'
     + '#w122sheet .phero h3{font-size:30px;font-weight:800;letter-spacing:-.8px;margin:0 0 8px;color:#FFFAF2;text-transform:none;}'
@@ -572,8 +572,8 @@
     + '#w122sheet .ppl{display:flex;flex-direction:column;gap:4px;max-height:52vh;overflow-y:auto;margin:10px 0;}'
     + '#w122sheet .ppl label{display:flex;align-items:center;gap:10px;background:#FFFAF2;border-radius:12px;padding:9px 12px;font-size:14px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(16,63,57,.08);}'
     + '#w122sheet .ppl label span{flex:1;}'
-    + '#w122sheet .ppl label em{font-style:normal;font-size:11.5px;color:#797773;}'
-    + '#w122sheet .ppl label.w258fin{cursor:default;opacity:.75;}#w122sheet .ppl label em.w258fint{color:#103F39;font-weight:700;}#w122sheet .w258finnote{margin:8px 0 0;font-size:12.5px;color:#797773;}'   /* wave258 */
+    + '#w122sheet .ppl label em{font-style:normal;font-size:11.5px;color:#585B57;}'
+    + '#w122sheet .ppl label.w258fin{cursor:default;opacity:.75;}#w122sheet .ppl label em.w258fint{color:#103F39;font-weight:700;}#w122sheet .w258finnote{margin:8px 0 0;font-size:12.5px;color:#585B57;}'   /* wave258 */
     + '#w122sheet .onbwrap .w37week{box-shadow:' + SH1 + ';border-radius:18px;}'
     /* celebration */
     + '#w122cel{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:20px;}'
@@ -590,7 +590,7 @@
     + '#w122cel .xp{display:inline-flex;align-items:center;gap:6px;background:rgba(220,165,39,.18);color:#6b4d05;border-radius:999px;padding:6px 14px;font-weight:800;font-size:15px;margin:0 0 14px;}'
     + '#w122cel .lv{background:#F6F5F0;border-radius:16px;padding:12px 14px;text-align:left;margin:0 0 14px;}'
     + '#w122cel .lv .t{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin:0 0 8px;}'
-    + '#w122cel .lv .t span{color:#797773;font-weight:600;}'
+    + '#w122cel .lv .t span{color:#585B57;font-weight:600;}'
     + '#w122cel .lv .bar{height:8px;border-radius:999px;background:rgba(16,63,57,.1);overflow:hidden;}'
     + '#w122cel .lv .bar i{display:block;height:100%;background:linear-gradient(90deg,' + TEAL + ',' + GOLD + ');border-radius:999px;transition:width 1.2s ' + EASE + ';}'
     + '#w122cel .lvup{background:linear-gradient(135deg,' + GREEN + ',#1d5a51);color:#FFFAF2;border-radius:18px;padding:14px;margin:0 0 14px;font-size:15px;}'
@@ -599,7 +599,7 @@
     + '#w122cel .aw{display:flex;align-items:center;gap:12px;text-align:left;background:#F6F5F0;border-radius:16px;padding:10px 12px;animation:w122pop .5s ' + EASE + ' both;}'
     + '#w122cel .aw .md{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#FFFAF2;font-size:21px;flex:none;box-shadow:inset 0 0 0 2px rgba(255,250,242,.35);}'
     + '#w122cel .aw b{display:block;font-size:14.5px;}'
-    + '#w122cel .aw span{font-size:12.5px;color:#797773;}'
+    + '#w122cel .aw span{font-size:12.5px;color:#585B57;}'
     + '#w122cel .aw.cert{background:linear-gradient(135deg,#FFFAF2,#F6EBD2);box-shadow:inset 0 0 0 1px rgba(185,133,27,.35);}'
     + '#w122cel .share{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13.5px;margin:0 0 14px;color:#4a4945;}'
     + '#w122cel .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}'
@@ -609,10 +609,10 @@
     + '.w122cert{background:#FFFAF2;border-radius:6px;position:relative;padding:44px 50px;text-align:center;color:' + GREEN + ';font-family:' + SF + ';box-shadow:inset 0 0 0 10px #FFFAF2,inset 0 0 0 12px ' + GOLD + ',inset 0 0 0 16px #FFFAF2,inset 0 0 0 17px rgba(16,63,57,.35);aspect-ratio:1.414/1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}'
     + '.w122cert .c-top{font-size:11px;font-weight:800;letter-spacing:3px;color:#9a7417;}'
     + '.w122cert .c-title{font-size:34px;font-weight:800;letter-spacing:-.8px;margin:8px 0 4px;color:' + GREEN + ';}'
-    + '.w122cert .c-sub{font-size:13px;color:#797773;letter-spacing:.3px;}'
+    + '.w122cert .c-sub{font-size:13px;color:#585B57;letter-spacing:.3px;}'
     + '.w122cert .c-name{font-size:40px;font-weight:300;letter-spacing:-.8px;color:' + INK + ';margin:6px 0;border-bottom:1.5px solid rgba(185,133,27,.5);padding:0 24px 6px;}'
     + '.w122cert .c-path{font-size:22px;font-weight:750;color:' + GREEN + ';margin:4px 0 10px;letter-spacing:-.3px;}'
-    + '.w122cert .c-meta{display:flex;gap:28px;font-size:12px;color:#797773;margin-top:10px;}'
+    + '.w122cert .c-meta{display:flex;gap:28px;font-size:12px;color:#585B57;margin-top:10px;}'
     + '.w122cert .c-seal{position:absolute;right:46px;bottom:40px;width:86px;height:86px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F4D27A,' + GOLD + ' 55%,#B9851B);display:flex;align-items:center;justify-content:center;color:' + GREEN + ';font-size:36px;box-shadow:0 8px 20px -8px rgba(0,0,0,.4),inset 0 0 0 4px rgba(255,250,242,.35);}'
     + '@media (max-width:640px){.w122cert{padding:28px 20px;}.w122cert .c-title{font-size:24px;}.w122cert .c-name{font-size:26px;}.w122cert .c-path{font-size:17px;}.w122cert .c-seal{width:54px;height:54px;font-size:22px;right:18px;bottom:18px;}}'
     /* page tours */
@@ -640,12 +640,12 @@
     + '#w122pk .lvrow .rg{position:relative;width:58px;height:58px;flex:none;}'
     + '#w122pk .lvrow .rg b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;color:' + GREEN + ';}'
     + '#w122pk .lvrow .tx b{display:block;font-size:15px;color:' + INK + ';}'
-    + '#w122pk .lvrow .tx span{font-size:12.5px;color:#797773;}'
+    + '#w122pk .lvrow .tx span{font-size:12.5px;color:#585B57;}'
     + '#w122pk .chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;}'
     + '#w122pk .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;background:linear-gradient(135deg,#FFFAF2,#F6EBD2);color:#7a5a0c;box-shadow:inset 0 0 0 1px rgba(185,133,27,.35);}'
     + '#w122pk .bdgs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px;}'
     + '#w122pk .bdgs i{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#FFFAF2;font-size:15px;box-shadow:inset 0 0 0 2px rgba(255,250,242,.3);}'
-    + '#w122pk .ln{font-size:12.5px;color:#797773;}'
+    + '#w122pk .ln{font-size:12.5px;color:#585B57;}'
     + '#w116kright #w116ktrain.w122hid{display:none !important;}'
     /* classic bar */
     + '#w122cbar{display:flex;align-items:center;gap:10px;background:#FFFAF2;border-radius:16px;padding:10px 14px;margin:0 0 12px;box-shadow:' + SH1 + ';font-family:' + SF + ';font-size:13.5px;}'
@@ -670,7 +670,7 @@
     + '#w122sheet .w122sop .sopnext .ev{display:flex;align-items:center;gap:12px;width:100%;border:none;background:#FFFAF2;border-radius:14px;padding:11px 14px;margin-top:7px;cursor:pointer;text-align:left;font:inherit;color:inherit;box-shadow:0 1px 2px rgba(16,63,57,.06);transition:transform .2s ' + EASE + ';}'
     + '#w122sheet .w122sop .sopnext .ev:hover{transform:translateX(2px);}'
     + '#w122sheet .w122sop .sopnext .ev b{font-size:14.5px;white-space:nowrap;}'
-    + '#w122sheet .w122sop .sopnext .ev span{font-size:13px;color:#797773;flex:1;min-width:0;}'
+    + '#w122sheet .w122sop .sopnext .ev span{font-size:13px;color:#585B57;flex:1;min-width:0;}'
     + '#w122sheet .w122sop .sopnext .ev.up b{color:' + GREEN + ';}'
     + '#w122sheet .w122sop .sopnext .ev .w122ic{color:#b8b5ad;}'
     + '#w122sheet .w122sop section.sops{margin:30px 0 0;}'
@@ -684,7 +684,7 @@
     + '#w122sheet .w122sop .eds{display:flex;flex-direction:column;gap:10px;}'
     + '#w122sheet .w122sop .ed{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;background:#FFFAF2;border-radius:18px;padding:15px 17px;box-shadow:' + SH1 + ';}'
     + '#w122sheet .w122sop .ed .yr b{display:block;font-size:17px;font-weight:700;color:' + GREEN + ';letter-spacing:-.2px;}'
-    + '#w122sheet .w122sop .ed .yr span{display:block;font-size:12.5px;color:#797773;margin-top:2px;line-height:1.35;}'
+    + '#w122sheet .w122sop .ed .yr span{display:block;font-size:12.5px;color:#585B57;margin-top:2px;line-height:1.35;}'
     + '#w122sheet .w122sop .ed p{margin:0;font-size:15px;line-height:1.58;}'
     + '#w122sheet .w122sop .roles{background:#FFFAF2;border-radius:18px;box-shadow:' + SH1 + ';overflow:hidden;}'
     + '#w122sheet .w122sop .ro{display:grid;grid-template-columns:210px minmax(0,1fr);gap:14px;padding:12px 17px;border-top:1px solid rgba(16,63,57,.07);}'
@@ -739,7 +739,7 @@
     + '.w122soprow .i .w122ic{width:16px;height:16px;}'
     + '.w122soprow .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;}'
     + '.w122soprow .tx b{font-size:13.5px;line-height:1.3;}'
-    + '.w122soprow .tx span{font-size:12px;color:var(--wa-muted,#797773);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
+    + '.w122soprow .tx span{font-size:12px;color:var(--wa-muted,#585B57);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'
     + '.w122soprow > .w122ic{width:15px;height:15px;color:#a09d96;flex:none;}'
     + 'html.w122lock,html.w122lock body{overflow:hidden !important;}'
     + '#toast{z-index:2147483300 !important;}';
@@ -928,6 +928,7 @@
   }
   function orgMine() {
     try {
+      if (window.__w169view) return window.__w169view;   /* wave330: HR previews show that person's plan, not the viewer's */
       if (typeof WA37 === 'undefined' || !WA37.onbs) return null;
       var n = me().name.toLowerCase();
       return WA37.onbs.filter(function (o) { return o.status !== 'cancelled' && String(o.person_name || '').toLowerCase() === n; })[0] || null;
@@ -944,8 +945,21 @@
     if (o.completed_at) {
       try { pending = (WA37.tmpl || []).filter(function (t) { if (!t.active || !t.updated_at) return false; if (String(t.updated_at) <= String(o.completed_at)) return false; var ack = A.acks[String(t.id)]; return !(ack && String(ack) >= String(t.updated_at)); }); } catch (e) { pending = []; }
     }
-    var complete = o.status === 'completed' || (total > 0 && done === total);
-    return { has: true, o: o, total: total, done: done, pct: total ? Math.round(100 * done / total) : (complete ? 100 : 0), next: next, week: curWeek, complete: complete, completedAt: o.completed_at, pending: pending };
+    /* wave285: the figure and the next step follow the one progress rule (real steps only); whether it is complete (and so the certificate) is the
+       raw count, or window.w285.completeKnown: every real step done with the rule's facts known, never more generous than the facts */
+    var rawT = total, rawD = done;
+    try {
+      var w285p = window.w285 && window.w285.plan ? window.w285.plan(o.id) : null;
+      if (w285p && w285p.total) {
+        total = w285p.total; done = w285p.done;
+        var w285n = window.w285.firstOpen ? window.w285.firstOpen(o.id) : null;
+        if (w285n) { var nt = (WA37.tmpl || []).filter(function (t) { return String(t.id) === String(w285n.tid); })[0]; if (nt) { next = nt; nextWeek = w285n.section; curWeek = w285n.section; } }
+        else { next = null; curWeek = null; }
+      }
+    } catch (e) { total = rawT; done = rawD; }
+    var known = false; try { known = !!(window.w285 && typeof window.w285.completeKnown === 'function' && window.w285.completeKnown(o.id)); } catch (e) { known = false; }
+    var complete = o.status === 'completed' || (rawT > 0 && rawD === rawT) || known;   /* wave285: or every real step done with the rule's facts known */
+    return { has: true, o: o, total: total, done: done, rawPct: rawT ? Math.round(100 * rawD / rawT) : (complete ? 100 : 0), pct: total ? Math.round(100 * done / total) : (complete ? 100 : 0), next: next, week: curWeek, complete: complete, completedAt: o.completed_at, pending: pending };
   }
   function hubState() {
     var api = window.w112Api;
@@ -1006,7 +1020,7 @@
     s.badges = BADGES.filter(function (b) { try { return b.test(s); } catch (e) { return false; } });
     var xp = 0;
     s.doneList.forEach(function (d) { xp += xpFor(d.t) + (kindOf(d.t) === 'lesson' && Number(d.r.score) === 100 ? 20 : 0); });
-    if (s.onb.org.has) xp += s.onb.org.complete ? 100 : Math.round((s.onb.org.pct || 0) * 0.6);
+    if (s.onb.org.has) xp += s.onb.org.complete ? 100 : Math.round((s.onb.org.rawPct != null ? s.onb.org.rawPct : (s.onb.org.pct || 0)) * 0.6);   /* wave285: XP is full when complete (completeKnown above), else the raw count, never more generous */
     if (s.onb.hub.has) xp += s.onb.hub.all ? 50 : s.onb.hub.done * 8;
     xp += s.polSigned * 10 + s.certCount * 100 + s.badges.length * 15;
     s.xp = xp; s.level = levelOf(xp);
@@ -1114,12 +1128,14 @@
     h += '<div class="foot"><button class="w122btn soft sm" data-w122tour="chrome">' + ic('map') + ' Take the 2 minute tour</button></div></div>';
     /* 3. policies */
     var p = o.pol;
+    /* wave279: the button waits for the reading time (wa279Pol, parts279/b_hooks.js): "Sign in N min", then "I have read it" */
+    function polSignBtn(k) { var W = window.wa279Pol, v = W ? W.view(k, 'I have read it', true) : { dis: false, txt: 'I have read it' }; return '<button class="go dark" data-w122sign="' + E(k) + '"' + (W ? W.attrs(k, 'I have read it', true) : '') + (v.dis ? ' disabled' : '') + '>' + E(v.txt) + '</button>'; }
     h += '<div class="w122trk" data-trk="policies"><div class="th"><div class="rg">' + ring(p.has ? p.pct : 0, 48, 5, PURPLE) + '<i>' + (p.has ? p.signed + '/' + p.total : '\u2013') + '</i></div><div><h3>Policies to sign</h3><div class="m">' + (p.has ? (p.all ? 'All signed' : 'Read each one, then sign off') : 'Nothing to sign') + '</div></div></div>';
     if (p.has) {
       h += '<div class="lst">' + p.list.map(function (x) {
         return '<div class="it' + (x.at ? ' done' : '') + '"><span class="ck' + (x.at ? ' on' : '') + '">' + ic('check') + '</span><div class="tx"><b>' + E(x.t) + '</b><span>' + (x.at ? 'Signed ' + E(fmtShort(x.at)) : 'Your sign-off is recorded for HR with the date') + '</span><div class="ia">' +
-          (x.url ? '<a class="go" href="' + E(x.url) + '" target="_blank" rel="noopener">' + (x.at ? 'Read again' : 'Open and read') + '</a>' : '') +
-          (x.at ? '' : '<button class="go dark" data-w122sign="' + E(x.key) + '">I have read it</button>') + '</div></div></div>';
+          (x.url ? '<a class="go" href="' + E(x.url) + '" target="_blank" rel="noopener"' + (x.at ? '' : ' data-w279polopen="' + E(x.key) + '"') + '>' + (x.at ? 'Read again' : 'Open and read') + '</a>' : '') +
+          (x.at ? '' : polSignBtn(x.key)) + '</div></div></div>';
       }).join('') + '</div>';
     } else h += '<div class="empty">There are no policies waiting for you.</div>';
     h += '</div></div>';
@@ -1197,7 +1213,7 @@
     if (!list.length) return '';
     var done = list.filter(function (t) { return isDone(t.id); }).length;
     return '<section class="w122sec" data-sec="tours"><div class="w122sech"><div><h2>Page tours</h2><div class="sub">A guided walkthrough of every page you can open, section by section. Each takes a minute or two, and a page opens for you once you have taken its tour.</div></div></div>' +
-      '<div class="w122tourbar">' + ic('map') + '<b>' + done + ' of ' + list.length + '</b><span>toured</span><div class="bar"><i style="width:' + Math.round(100 * done / list.length) + '%"></i></div><span style="color:#797773">Tour them all for the Hub Navigator certificate.</span></div>' +
+      '<div class="w122tourbar">' + ic('map') + '<b>' + done + ' of ' + list.length + '</b><span>toured</span><div class="bar"><i style="width:' + Math.round(100 * done / list.length) + '%"></i></div><span style="color:#585B57">Tour them all for the Hub Navigator certificate.</span></div>' +
       '<div class="w122tours">' + list.map(function (t) {
         var k = tourKeyOf(t), d = TOURS[k] || {}, ok = isDone(t.id);
         return '<button class="w122tile' + (ok ? ' on' : '') + '" data-w122tour="' + E(k) + '"><span class="ti">' + ic(ok ? 'check' : (d.icon || 'map')) + '</span><span><b>' + E(String(t.title).replace(/^Page tour:\s*/, '')) + '</b><span>' + (ok ? 'Toured' : mins(minutesOf(t))) + '</span></span></button>';
@@ -1225,7 +1241,7 @@
     var groups = {}; A.trainings.forEach(function (t) { if (t.category) groups[t.category] = 1; });
     return '<section class="w122sec" data-sec="library"><div class="w122sech"><div><h2>Library</h2><div class="sub">Every training: videos, lessons, reading and documents.</div></div></div>' +
       '<div class="w122lib"><div class="w122seg">' + kinds.map(function (k) { return '<button data-w122kind="' + k[0] + '" class="' + (A.ui.kind === k[0] ? 'on' : '') + '">' + k[1] + '</button>'; }).join('') + '</div>' +
-      '<select class="w122sel" data-w122cat="1"><option value="">All topics</option>' + Object.keys(groups).sort().map(function (c) { return '<option value="' + E(c) + '"' + (A.ui.cat === c ? ' selected' : '') + '>' + E(c) + '</option>'; }).join('') + '</select>' +
+      '<select class="w122sel" data-w122cat="1" aria-label="Topic"><option value="">All topics</option>' + Object.keys(groups).sort().map(function (c) { return '<option value="' + E(c) + '"' + (A.ui.cat === c ? ' selected' : '') + '>' + E(c) + '</option>'; }).join('') + '</select>' +
       '<label class="w122srch">' + ic('search') + '<input type="search" data-w122q="1" placeholder="Search the library" value="' + E(A.ui.q) + '"></label></div>' +
       '<div id="w122libgrid">' + libGridHtml() + '</div></section>';
   }
@@ -1542,7 +1558,7 @@
   function renderOnb(sh) {
     var g = orgState();
     if (!g.has) { sh.innerHTML = '<div class="hd"><div class="hi"><h2>Your onboarding plan</h2></div><div class="acts"><button class="xb" data-w122x="1">' + ic('x') + '</button></div></div><div class="bd"><div class="main"><div class="wrap"><p class="prose">HR has not assigned your onboarding plan yet.</p></div></div></div>'; return; }
-    var inner = ''; try { inner = wa37Checklist(g.o, true) || ''; } catch (e) { inner = '<p>The plan could not load.</p>'; }
+    var inner = ''; try { inner = wa37Checklist(g.o, !window.__w169view) || '';   /* wave330: a preview is read only */ } catch (e) { inner = '<p>The plan could not load.</p>'; }
     sh.innerHTML = '<div class="hd"><div class="hi"><div class="kk"><span class="kd" style="background:linear-gradient(135deg,#B9851B,' + GOLD + ')">' + ic('list') + ' Onboarding</span><span>' + g.done + ' of ' + g.total + ' steps</span></div><h2>Your onboarding plan</h2></div><div class="acts"><button class="xb" data-w122x="1">' + ic('x') + '</button></div></div>' +
       '<div class="pr"><i style="width:' + g.pct + '%"></i></div><div class="bd"><div class="main"><div class="wrap"><div class="prose"><p>Work top to bottom and tick each step as you go. Big steps fold their details away; open a week to see everything in it. Lean on your onboarding channel whenever something is unclear.</p></div><div class="onbwrap">' + inner + '</div></div></div></div>' +
       '<div class="ft"><div class="st">' + (g.complete ? '<span class="ok">' + ic('check') + ' Complete</span>' : g.done + ' of ' + g.total + ' done') + '</div><span class="sp"></span><button class="w122btn" data-w122x="1">Done</button></div>';
@@ -1746,9 +1762,11 @@
       S('#w262homebar', 'Show everything on Home', 'Home shows what matters first. In the loop, Updates for you, time commitments, Slack notifications and time off wait behind this button; one click shows them, another hides them again.', OPT)   /* wave262 */
     ] },
     team: { tab: 'dept', icon: 'people', hash: function () { return '#team/' + deptTab(); }, steps: [
-      S('#w116host .w116top', 'Your team\u2019s home', 'The team page brings together the team\u2019s pulse, decisions, updates and meetings. The line under the name is the Hub\u2019s read of how the team is doing, from recent meetings.'),
+      S('#w116host .w116top', 'Your team\u2019s home', 'The team page brings together what needs the team now, its projects, requests, updates and meetings. The line under the name is the Hub\u2019s read of how the team is doing, from recent meetings; More shows all of it.'),   /* wave287: the steps follow the rebuilt Overview */
       S('#w116host .w116seg', 'The team\u2019s pages', 'Switch between Overview, Agenda, Tasks and any boards the team runs, like Volunteering or the Content calendar.', OPT),
-      S('#w116host .w116kpis', 'Key numbers', 'Open and overdue tasks, work finished in the last 30 days, active projects and meetings coming up. Click a number to open the list behind it.', OPT),
+      S('#w116host .w116kpis', 'Now', 'One line on where the team stands, then open tasks, overdue and due this week. Click a tile to open that list on the Tasks page.', OPT),
+      S('#w287need', 'Needs attention', 'Overdue tasks and the ones due in the next seven days. Tick one to complete it (Undo is right there), or click it for its details.', OPT),
+      S('#w287proj', 'Projects', 'Every project of the team, General first: what is open, what is overdue and the next task due. Click a card to open that project\u2019s list.', OPT),
       H(/^Where the team is/i, '.w116card', 'Where the team is', 'The pulse score and the high priority list, rebuilt from the latest transcripts. Re-run it after a big meeting.', OPT),
       H(/^Executive decisions for this team/i, '.w116card', 'Decisions for this team', 'Calls waiting on an executive, with who decides and the Hub\u2019s recommendation. Decide them on the Executive dashboard.', OPT),
       S('#w123tcard', 'Team inbox', 'Requests to this team, emails the Hub inbox filed for it (Jev pings the team\u2019s Slack channel only when one needs you soon) and asks spotted in its meetings. Open one to set its status, hand it on or mark it done.', OPT),
@@ -1756,14 +1774,14 @@
       H(/^Mentions from other teams/i, '.w116card', 'Mentions from other teams', 'Where other teams talked about your people or your work, so nothing falls between teams.', OPT),
       S('#w116meet', 'Upcoming meetings', 'The team\u2019s next meetings, with a link to build or open the agenda.', OPT),
       H(/^KPIs we track/i, '.w116card', 'KPIs we track', 'The measures this team reports on, with the latest value.', OPT),
-      H(/^Projects/i, '.w116card', 'Projects', 'The team\u2019s projects with their open tasks. Add a project here, or open All projects.', OPT),
       S('#w122sopcard', 'Our SOPs', 'The team\u2019s standard operating procedures, kept in the Avenue Academy. Open one before running the event or process again, and update it afterwards.', OPT),
       H(/^Team org chart/i, '.w116card', 'The team', 'Who is on the team. Click a person to open their profile.', OPT),
       H(/^Tools/i, '.w116card', 'Tools', 'Shortcuts to the pages this team uses most.', OPT)
     ] },
     tasks: { tab: 'dept', icon: 'list', hash: function () { return '#team/' + deptTab() + '/tasks'; }, steps: [
-      S('#w116tasks .w116tb', 'Pick your view', 'See the team\u2019s work as a List, a Board, a Calendar or a Tree, grouped by project, workstream, status or owner.'),
-      S('#w116tasks .w116g', 'Groups', 'Each group folds open. Use + Add task inside a group to add a task straight into it.', OPT),
+      S('#w116tasks .w287side', 'Lists and projects', 'Smart lists (Today, Scheduled, All, Flagged, Mine, Completed) and the team\u2019s projects, General first. Pick one to see its tasks; drop a task on a project to move it there.', OPT),
+      S('#w116tasks .w116tb', 'Pick your view', 'See the list as a List, a Board, a Calendar or a Tree, grouped by project, due date, status or owner. Filters folds the rest away.'),
+      S('#w116tasks .w116g', 'Groups', 'Each group folds open. New task at the end of a group adds a task straight into it; the round tick completes one.', OPT),
       S('#w116tasks .w116note', 'Working with tasks', 'Click a task for its details, comments and history. Type @ and a name in a comment to bring someone in: they get a Slack message with a link. Drag to reorder a task or move it to another group.', OPT),
       S('#w116agHost || #w116host .w116agnote', 'The team agenda', 'Agendas for this team\u2019s meetings, drafted from transcripts and open work. Tick items off during the meeting.', { opt: 1, hash: function () { return '#team/' + deptTab() + '/agenda'; } })
     ] },
@@ -1914,11 +1932,16 @@
       S('#w93eng', 'Hub engagement', 'Who is using the Hub: last sign-in, visits and time on the Hub.', OPT)
     ] },
     finances: { tab: 'finances', icon: 'scale', hash: '#finances', steps: [
-      S('#finances > .w118mast', 'Finances and budgeting', 'Statements, the ledger and budgets per team. The fiscal year runs October 1 to September 30.'),
+      S('#finances > .w118mast', 'Finance', 'Where the money stands and what needs someone. The menu on the left is the app: Today, Match, Bank, Budget and Files, and More for the rest. The fiscal year runs October 1 to September 30.'),
+      S('#w302today .w302tiles', 'Today', 'What is in the bank (read from the latest BMO statement), the year so far, and last year against its budget.', { opt: 1, go: function () { if (window.w302) window.w302.go('today'); } }),
+      S('#w302today .w302need', 'Needs someone', 'Matches to confirm, bills with no bank line, Drive tidy-ups and anything else waiting on a person. Click a line to go straight to it.', OPT),
+      S('#w302match .w302seg', 'Match', 'Every bill, receipt and money email against the bank. The Hub matches what it is sure of; you confirm the rest, or tell it that is not the one.', { opt: 1, go: function () { if (window.w302) window.w302.go('match'); } }),
+      S('#w302bank .w302months', 'Bank', 'Each statement month: opening, in, out and closing, checked to the cent. Change a line\u2019s team or category right there; lines the Hub guessed say so.', { opt: 1, go: function () { if (window.w302) window.w302.go('bank'); } }),
+      S('#w302files .w302health', 'Files', 'The Accounting drive\u2019s Year End folders, checked on the 1st and the 15th. Proposed names and moves wait for your yes; nothing moves without it.', { opt: 1, go: function () { if (window.w302) window.w302.go('files'); } }),
+      S('#w92pills', 'Time frame', 'In Budget, Trends and the Money map: last fiscal year, this one, or the forecast.', { opt: 1, go: function () { if (window.w302) window.w302.go('budget'); } }),
       S('#finances .fin-head', 'The source', 'Which fiscal year you are looking at and where the budgets come from. Import a statement from here.', OPT),
-      S('#w92pills', 'Time frame', 'Last fiscal year, this one, or the forecast.', OPT),
-      S('#w94nav', 'Views', 'The overview, trends, the money map, budget against actual, and every transaction.', OPT),
-      S('#finances .fin-kpis', 'The headline', 'Income, spending and net for the fiscal year so far.', OPT),
+      S('#w94nav', 'Views', 'On a phone, the same sections as a strip at the top.', OPT),
+      S('#finances .fin-kpis', 'Year overview', 'Under More: income, spending and net for the fiscal year so far, the charity health measures, and the finance work and meetings.', { opt: 1, go: function () { if (window.w302) window.w302.go('overview'); } }),
       S('#w92health', 'Nonprofit health', 'Standard charity-sector measures computed from the ledger, with guidelines for a young Canadian charity.', OPT),
       S('#w93tasks', 'Finance tasks', 'Every finance task across the Hub in one list.', OPT),
       S('#w93meet', 'Finance meetings', 'The meetings where money was discussed.', OPT)
@@ -2095,7 +2118,7 @@
     var pop = document.querySelector('.w122tp .pop'); if (!pop || !T) return;
     var n = T.steps.length, i = T.i;
     var tt = T.tr ? String(T.tr.title).replace(/^Page tour:\s*/, '') : T.key;
-    var dots = n <= 16 ? '<div class="dots">' + T.steps.map(function (s, k) { return '<i class="' + (k === i ? 'on' : (k < i ? 'ok' : '')) + '"></i>'; }).join('') + '</div>' : '<div class="dots" style="font-size:12px;color:#797773">' + (i + 1) + ' of ' + n + '</div>';
+    var dots = n <= 16 ? '<div class="dots">' + T.steps.map(function (s, k) { return '<i class="' + (k === i ? 'on' : (k < i ? 'ok' : '')) + '"></i>'; }).join('') + '</div>' : '<div class="dots" style="font-size:12px;color:#585B57">' + (i + 1) + ' of ' + n + '</div>';
     pop.innerHTML = '<div class="tk">' + ic('map') + ' ' + E(tt) + '<span class="sp"></span><button data-w122tx="1" title="End the tour (Esc)">' + ic('x') + '</button></div><h4>' + E(st.t) + '</h4><p>' + E(st.p) + '</p>' +
       '<div class="pf">' + dots + (i > 0 ? '<button class="w122btn soft sm" data-w122tprev="1">Back</button>' : '') + '<button class="w122btn sm" data-w122tnext="1">' + (i >= n - 1 ? 'Finish' : 'Next') + '</button></div>';
     pop.style.opacity = '1';
@@ -2434,15 +2457,20 @@
   function hubGo(id) { var api = window.w112Api; if (api && api.go) { try { api.go(id); } catch (e) { /* fine */ } } }
   async function signPolicy(key, btn) {
     var m = me(); if (!m.email) return;
-    if (btn) btn.disabled = true;
+    if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
     try {
       var r = await db.from('wa_policy_signoffs').insert({ email: m.email, name: m.full || m.name, policy_key: key });
-      if (r && r.error && !/duplicate|unique/i.test(String(r.error.message || ''))) throw r.error;
+      if (r && r.error && !/duplicate|unique/i.test(String(r.error.message || ''))) throw { db: String(r.error.message || '') };
       A.signs[key] = nowIso();
       ['w105sign', 'w105signt'].forEach(function (id) { var el = document.getElementById(id); if (el) el.remove(); });
       toastS('Sign-off recorded, thank you');
       afterChange();
-    } catch (e) { if (btn) btn.disabled = false; toastS('Could not record the sign-off'); }
+    } catch (e) {
+      /* wave279: the database's refusal ("Read it for N more minutes first") shows as it is, and the count is read again */
+      if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+      toastS((e && e.db) || 'Could not record the sign-off');
+      if (window.wa279Pol) { window.wa279Pol.reload(); window.wa279Pol.refresh(); }
+    }
   }
   async function ackStep(el) {
     var g = orgState(); if (!g.has) return;

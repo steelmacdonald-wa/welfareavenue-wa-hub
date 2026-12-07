@@ -1,0 +1,457 @@
+/* =====================================================================
+   WA v301 The Executive dashboard tells the story (08/11/26)
+   =====================================================================
+   Steel (08/11/26): the board needs the Finance app and the Executive dashboard, and the dashboard "needs an
+   entire revamp ... pulling in everything, all the analytics and insights that we have across projects, goal
+   progression, volunteer engagement and insights, program development, survey insights, marketing analytics,
+   fundraising numbers, finance and budgeting numbers, all in graphs ... a story through the executive dashboard."
+
+   - #overview opens on the story: a hero with the headline numbers, then eight chapters, each a few
+     hand-drawn charts (SVG, no library): six years on the Avenue, feeding people, the people behind every
+     serving, getting the word out, money, our community, where we are going, how the work moves.
+   - The numbers are aggregates only, built by SQL from the Hub's own tables into app_config exec_story (and,
+     once it exists, the exec_story() function, which this page tries first). No names, no transactions.
+   - The older dashboard (the brief, decisions waiting, overdue tasks, delivery numbers) stays one click away:
+     "The working view" at the foot of the page.
+   - Directors open the Executive dashboard and the Finance app (wa40Allowed gains overview and finances for
+     anyone the board pages recognise as a director).
+   ===================================================================== */
+(function () {
+  if (window.__wa301) return; window.__wa301 = true;
+  var G = '#103F39', CR = '#FFFAF2', GO = '#DCA527', PU = '#6F64AB', INK = '#1F201E', MU = '#6b6e68', LN = 'rgba(16,63,57,.10)', FLAG = '#B3402F';
+  var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
+  var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
+  var OUT = 'cubic-bezier(.23,1,.32,1)';
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var CH = [['impact', 'Impact'], ['people', 'Volunteers'], ['reach', 'Reach'], ['money', 'Money'], ['community', 'Community'], ['goals', 'Goals'], ['work', 'The work']];
+  var TEAM = { opsmtl: 'Operations Montr\u00e9al', opsto: 'Operations Toronto', progdev: 'Program development', marketing: 'Marketing', fundraising: 'Fundraising', hr: 'Human resources', finance: 'Finance', board: 'Board' };
+  var KIND = { program: 'Programs', partnership: 'Partnerships', funding: 'Funding', event: 'Events', media: 'Media', team: 'Team', governance: 'Governance', expansion: 'Expansion', milestone: 'Milestones', recognition: 'Recognition' };
+  var ROLE = { server: 'Servers', cook: 'Cooks', volunteer: 'Volunteers', driver: 'Drivers', photographer: 'Photographers', dishwasher: 'Dishwashers', team_leader: 'Team leaders', community_debrief: 'Community leads', videographer: 'Videographers' };
+
+  function E(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function n0(v) { v = Number(v || 0); return Math.round(v).toLocaleString('en-CA'); }
+  function money(v) { v = Math.round(Number(v || 0)); return (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-CA'); }
+  function kmoney(v) { v = Number(v || 0); return Math.abs(v) >= 1000 ? '$' + (Math.round(v / 100) / 10).toLocaleString('en-CA') + 'K' : money(v); }
+  function mLab(m, yr) { var p = String(m).split('-'); var t = MON[Number(p[1]) - 1] || m; return yr ? t + ' ' + p[0].slice(2) : t; }
+  function reduce() { try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function boardMode() { try { return typeof MODE !== 'undefined' && MODE === 'board'; } catch (e) { return false; } }
+  function isDirector() { try { var b = window.w126 && window.w126.state ? window.w126.state() : null; return boardMode() || !!(b && b.me && (b.me.board || b.me.member_id != null)); } catch (e) { return boardMode(); } }
+  function staffLead() { if (boardMode()) return false; try { var b = window.w126 && window.w126.state ? window.w126.state() : null; var me = (b && b.me) || {}; if (me.board && !me.admin && !me.leader) return false; } catch (e) { /* fine */ } return true; }
+  function onPage() { var a = document.querySelector('.panel.active'); return !!(a && a.id === 'overview'); }
+  function arr(x) { return Array.isArray(x) ? x : []; }
+
+  /* ---------- directors open the dashboard and the Finance app ---------- */
+  function widen() {
+    if (typeof wa40Allowed !== 'function' || wa40Allowed.__w301) return;
+    var __al = wa40Allowed;
+    wa40Allowed = function () {
+      var a = __al.apply(this, arguments) || [];
+      try {
+        if (isDirector()) { var add = ['overview', 'finances'].filter(function (x) { return a.indexOf(x) < 0; }); if (add.length) a = a.concat(add); }
+      } catch (e) { /* fine */ }
+      return a;
+    };
+    Object.keys(__al).forEach(function (k) { try { wa40Allowed[k] = __al[k]; } catch (e) { /* fine */ } });
+    wa40Allowed.__w301 = true;
+  }
+  widen();
+
+  /* ---------- styles ---------- */
+  var css = document.createElement('style');
+  css.id = 'wa301css';
+  css.textContent = ''
+    + '#overview.w301on > :not(#w301):not(.w118mast){display:none !important;}'
+    + '#overview.w301on.w301classic > :not(#w301):not(.w118mast){display:revert !important;}'
+    + '#w301{font-family:' + BODY + ';color:' + INK + ';max-width:1320px;}'
+    + '#w301 .nav{position:sticky;top:0;z-index:6;padding:8px 0;margin:0 0 16px;background:linear-gradient(var(--wa-bg,' + CR + ') 78%,rgba(255,250,242,0));}'
+    + '#w301 .seg{position:relative;display:inline-flex;gap:2px;padding:4px;border-radius:14px;background:rgba(16,63,57,.07);max-width:100%;overflow-x:auto;scrollbar-width:none;}#w301 .seg::-webkit-scrollbar{display:none;}'
+    + '#w301 .seg a{position:relative;z-index:1;padding:8px 13px;border-radius:10px;font-size:13.5px;font-weight:700;color:#4a4d48;cursor:pointer;white-space:nowrap;flex:0 0 auto;user-select:none;transition:color 160ms ease,transform 160ms ' + OUT + ';}'
+    + '#w301 .seg a.on{color:' + CR + ';}#w301 .seg a:active{transform:scale(.97);}'
+    + '#w301 .thumb{position:absolute;z-index:0;top:4px;left:0;height:calc(100% - 8px);border-radius:10px;background:' + G + ';transition:transform 260ms ' + OUT + ',width 260ms ' + OUT + ';}'
+    + '@media (hover:hover) and (pointer:fine){#w301 .seg a:not(.on):hover{color:' + G + ';}}'
+    /* hero */
+    + '#w301 .hero{position:relative;overflow:hidden;border-radius:22px;background:' + G + ';color:' + CR + ';padding:30px 30px 26px;box-shadow:0 1px 2px rgba(16,63,57,.08),0 20px 44px rgba(16,63,57,.16);}'
+    + '#w301 .hero .blob{position:absolute;right:-90px;top:-110px;width:320px;height:320px;border-radius:50%;background:' + PU + ';opacity:.42;filter:blur(2px);pointer-events:none;}'
+    + '#w301 .hero .k{font-size:11.5px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:' + GO + ';}'
+    + '#w301 .hero h1{font-family:' + HEAD + ';font-weight:500;text-transform:uppercase;font-size:52px;line-height:.98;margin:10px 0 10px;max-width:880px;color:' + CR + ';}'
+    + '#w301 .hero h1 em{font-style:normal;color:' + GO + ';}'
+    + '#w301 .hero p{max-width:760px;font-size:15.5px;line-height:1.55;opacity:.9;margin:0 0 22px;}'
+    + '#w301 .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;}'
+    + '#w301 .kpi{background:rgba(255,250,242,.07);border:1px solid rgba(255,250,242,.12);border-radius:14px;padding:14px 16px;}'
+    + '#w301 .kpi b{display:block;font-family:' + HEAD + ';font-weight:500;font-size:40px;line-height:1;color:' + CR + ';font-variant-numeric:tabular-nums;}'
+    + '#w301 .kpi span{display:block;margin-top:6px;font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:' + GO + ';}'
+    + '#w301 .kpi small{display:block;margin-top:3px;font-size:12px;opacity:.75;}'
+    + '#w301 .asof{margin-top:16px;font-size:12px;opacity:.7;}'
+    /* chapters */
+    + '#w301 .ch{scroll-margin-top:72px;margin:40px 0 0;}'
+    + '#w301 .chh{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:end;margin:0 0 14px;}'
+    + '#w301 .chh i{grid-row:1 / span 2;font-style:normal;font-family:' + HEAD + ';font-size:56px;line-height:.8;color:' + GO + ';}'
+    + '#w301 .chh h2{margin:0;font-family:' + HEAD + ';font-weight:500;text-transform:uppercase;font-size:32px;line-height:1;color:' + G + ';}'
+    + '#w301 .chh p{margin:0;font-size:14.5px;color:#4d504a;max-width:820px;line-height:1.5;}'
+    + '#w301 .grid{display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr));}'
+    + '#w301 .c{grid-column:span 12;background:#fff;border:1px solid ' + LN + ';border-radius:16px;padding:18px 20px;box-shadow:0 1px 2px rgba(16,63,57,.04),0 8px 22px rgba(16,63,57,.05);min-width:0;}'
+    + '#w301 .s8{grid-column:span 8;}#w301 .s7{grid-column:span 7;}#w301 .s6{grid-column:span 6;}#w301 .s5{grid-column:span 5;}#w301 .s4{grid-column:span 4;}'
+    + '#w301 .c h3{margin:0 0 2px;font-size:15px;font-weight:700;color:' + G + ';}'
+    + '#w301 .c .sub{margin:0 0 12px;font-size:12.5px;color:' + MU + ';}'
+    + '#w301 .c.dark{background:' + G + ';border-color:' + G + ';color:' + CR + ';}#w301 .c.dark h3{color:' + GO + ';}#w301 .c.dark .sub{color:rgba(255,250,242,.7);}'
+    + '#w301 .lg{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 8px;font-size:12px;color:#4d504a;}#w301 .lg span{display:inline-flex;align-items:center;gap:6px;}#w301 .lg i{width:10px;height:10px;border-radius:3px;display:inline-block;}'
+    + '#w301 svg{display:block;width:100%;height:auto;overflow:visible;}'
+    + '#w301 svg text{font-family:' + BODY + ';fill:' + MU + ';font-size:11px;}'
+    + '#w301 svg .val{fill:' + INK + ';font-weight:700;}'
+    + '#w301 .big{font-family:' + HEAD + ';font-weight:500;font-size:44px;line-height:1;color:' + G + ';font-variant-numeric:tabular-nums;}'
+    + '#w301 .c.dark .big{color:' + CR + ';}'
+    + '#w301 .stat{display:flex;flex-direction:column;gap:4px;}#w301 .stat small{font-size:12px;color:' + MU + ';}#w301 .c.dark .stat small{color:rgba(255,250,242,.72);}'
+    + '#w301 .row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}'
+    + '#w301 .note{margin:10px 0 0;font-size:12px;color:' + MU + ';line-height:1.45;}#w301 .c.dark .note{color:rgba(255,250,242,.7);}'
+    + '#w301 .hbar{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 64px;gap:10px;align-items:center;margin:7px 0;font-size:13px;}'
+    + '#w301 .hbar .tr{height:12px;border-radius:6px;background:rgba(16,63,57,.07);overflow:hidden;}'
+    + '#w301 .hbar .fi{height:100%;border-radius:6px;transform-origin:left center;}'
+    + '#w301 .hbar b{font-variant-numeric:tabular-nums;text-align:right;color:' + INK + ';}'
+    + '#w301 .tl{display:flex;gap:0;overflow-x:auto;padding:6px 2px 4px;scrollbar-width:thin;}'
+    + '#w301 .tl .yr{flex:0 0 220px;padding:0 14px 0 0;}'
+    + '#w301 .tl .yr b{display:block;font-family:' + HEAD + ';font-size:30px;font-weight:500;color:' + GO + ';border-bottom:2px solid rgba(220,165,39,.35);padding-bottom:6px;margin-bottom:10px;}'
+    + '#w301 .tl .ev{position:relative;padding:0 0 10px 14px;font-size:13px;line-height:1.4;color:' + CR + ';}'
+    + '#w301 .tl .ev:before{content:"";position:absolute;left:0;top:6px;width:6px;height:6px;border-radius:50%;background:' + GO + ';}'
+    + '#w301 .tl .ev small{display:block;color:rgba(255,250,242,.6);font-size:11px;}'
+    + '#w301 .goal{display:grid;grid-template-columns:72px 1fr;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid ' + LN + ';}#w301 .goal:last-child{border-bottom:0;}'
+    + '#w301 .goal h4{margin:0 0 3px;font-family:' + HEAD + ';font-weight:500;font-size:22px;text-transform:uppercase;color:' + G + ';}'
+    + '#w301 .goal .m{font-size:13px;color:#4d504a;}#w301 .goal .m b{color:' + G + ';}'
+    + '#w301 .chip{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;background:rgba(111,100,171,.15);color:#4a4180;margin-left:6px;vertical-align:middle;}'
+    + '#w301 .post{display:grid;grid-template-columns:1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid ' + LN + ';font-size:13px;}#w301 .post:last-child{border-bottom:0;}#w301 .post a{color:' + G + ';font-weight:700;text-decoration:none;}#w301 .post small{color:' + MU + ';}'
+    + '#w301 .foot{margin:36px 0 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12.5px;color:' + MU + ';}'
+    + '#w301 .foot a{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:10px;background:rgba(16,63,57,.07);font-weight:700;color:' + G + ';cursor:pointer;transition:transform 160ms ' + OUT + ';}#w301 .foot a:active{transform:scale(.97);}'
+    + '#w301 details{margin-top:10px;font-size:12.5px;}#w301 details summary{cursor:pointer;color:' + G + ';font-weight:700;}#w301 details table{border-collapse:collapse;margin-top:8px;width:100%;}#w301 details td,#w301 details th{padding:4px 8px;border-bottom:1px solid ' + LN + ';text-align:right;font-variant-numeric:tabular-nums;}#w301 details th:first-child,#w301 details td:first-child{text-align:left;}'
+    + '#w301tip{position:fixed;z-index:9999;pointer-events:none;background:' + INK + ';color:' + CR + ';font-family:' + BODY + ';font-size:12.5px;line-height:1.35;padding:8px 10px;border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.18);opacity:0;transform:translateY(2px) scale(.98);transform-origin:bottom center;transition:opacity 125ms ease-out,transform 125ms ease-out;max-width:260px;}'
+    + '#w301tip.on{opacity:1;transform:none;}#w301tip b{color:' + GO + ';}'
+    /* motion: bars grow from the baseline, lines draw, once per chapter */
+    + '#w301 .gb{transform-box:fill-box;transform-origin:50% 100%;}#w301 .gbn{transform-box:fill-box;transform-origin:50% 0;}'
+    + '#w301 .ch.pre .gb,#w301 .ch.pre .gbn{transform:scaleY(.02);}#w301 .ch.pre .fi{transform:scaleX(.02);}#w301 .ch.pre .ln{stroke-dashoffset:var(--len);}#w301 .ch.pre .fade{opacity:0;}'
+    + '#w301 .gb,#w301 .gbn,#w301 .fi{transition:transform 620ms ' + OUT + ';transition-delay:calc(var(--i,0) * 22ms);}'
+    + '#w301 .ln{stroke-dasharray:var(--len);stroke-dashoffset:0;transition:stroke-dashoffset 900ms ' + OUT + ';}'
+    + '#w301 .fade{transition:opacity 500ms ease-out;transition-delay:calc(var(--i,0) * 22ms);}'
+    + '@media (hover:hover) and (pointer:fine){#w301 [data-tip]:hover{opacity:.82;}}'
+    + '@media (prefers-reduced-motion:reduce){#w301 .gb,#w301 .gbn,#w301 .fi,#w301 .ln,#w301 .fade,#w301 .thumb,#w301tip{transition:none !important;}#w301 .ch.pre .gb,#w301 .ch.pre .gbn,#w301 .ch.pre .fi{transform:none;}#w301 .ch.pre .ln{stroke-dashoffset:0;}#w301 .ch.pre .fade{opacity:1;}}'
+    + '@media (max-width:1000px){#w301 .s8,#w301 .s7,#w301 .s6,#w301 .s5,#w301 .s4{grid-column:span 12;}#w301 .kpis{grid-template-columns:repeat(2,minmax(0,1fr));}#w301 .hero h1{font-size:38px;}}'
+    + '@media (max-width:560px){#w301 .hero{padding:22px 18px;}#w301 .kpi b{font-size:32px;}#w301 .row3{grid-template-columns:1fr;}#w301 .hbar{grid-template-columns:minmax(0,110px) minmax(0,1fr) 52px;}}';
+  document.head.appendChild(css);
+
+  /* ---------- charts (plain SVG) ---------- */
+  var VW = 640, VW0 = 640;
+  function niceMax(v) { if (!(v > 0)) return 1; var p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+  function grid(h, top, max, fmt, x0) {
+    var s = '';
+    [0, .5, 1].forEach(function (f) { var y = top + (h - top) * (1 - f); s += '<line x1="' + x0 + '" x2="' + VW + '" y1="' + y + '" y2="' + y + '" stroke="' + (f === 0 ? 'rgba(16,63,57,.22)' : 'rgba(16,63,57,.07)') + '" stroke-width="1"/>' + (f > 0 && !(max < 20 && (max * f) % 1) ? '<text x="' + (x0 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + E(fmt(max * f)) + '</text>' : ''); });
+    return s;
+  }
+  /* grouped or stacked columns; series: [{k,label,color}] ; rows: [{m, ...}] */
+  function columns(rows, series, o) {
+    o = o || {}; VW = o.vw || VW0; var H = o.h || 220, top = 16, x0 = o.fmt === money || o.fmt === kmoney ? 46 : 30, bot = 22, ih = H - bot;
+    var stack = !!o.stack, n = rows.length, band = (VW - x0) / Math.max(n, 1), gap = Math.max(2, band * .22);
+    var max = niceMax(Math.max.apply(null, rows.map(function (r) { return stack ? series.reduce(function (a, s) { return a + Number(r[s.k] || 0); }, 0) : Math.max.apply(null, series.map(function (s) { return Number(r[s.k] || 0); })); }).concat([1])));
+    var fmt = o.fmt || n0, s = '<svg viewBox="0 0 ' + VW + ' ' + H + '" role="img" aria-label="' + E(o.aria || '') + '">' + grid(ih, top, max, fmt, x0);
+    rows.forEach(function (r, i) {
+      var bx = x0 + i * band + gap / 2, bw = band - gap, acc = 0;
+      series.forEach(function (sr, j) {
+        var v = Number(r[sr.k] || 0); if (!v) return;
+        var h = (ih - top) * v / max, w = stack ? bw : (bw - 2 * (series.length - 1)) / series.length, x = stack ? bx : bx + j * (w + 2), y = ih - h - (stack ? acc : 0);
+        if (stack) acc += h + (h > 3 ? 2 : 0);
+        var rr = Math.min(4, w / 2, h / 2);
+        s += '<path class="gb" style="--i:' + i + '" fill="' + sr.color + '" d="M' + x + ',' + (y + h) + 'V' + (y + rr) + 'Q' + x + ',' + y + ' ' + (x + rr) + ',' + y + 'H' + (x + w - rr) + 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + rr) + 'V' + (y + h) + 'Z" data-tip="' + E('<b>' + (o.tipLab ? o.tipLab(r) : mLab(r.m, true)) + '</b><br>' + sr.label + ': ' + fmt(v)) + '"/>';
+      });
+      var lab = o.lab ? o.lab(r, i) : (i % (o.every || 1) === 0 ? mLab(r.m, String(r.m).slice(5) === '01' || i === 0) : '');
+      if (lab) s += '<text x="' + (bx + bw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + E(lab) + '</text>';
+    });
+    return s + '</svg>';
+  }
+  /* money in above the line, money out below it */
+  function diverging(rows) {
+    VW = VW0;
+    var H = 250, x0 = 46, mid = 118, half = 100, n = rows.length, band = (VW - x0) / n, gap = Math.max(2, band * .24);
+    var max = niceMax(Math.max.apply(null, rows.map(function (r) { return Math.max(r['in'] || 0, r.out || 0); }).concat([1])));
+    var s = '<svg viewBox="0 0 ' + VW + ' ' + H + '" role="img" aria-label="Money in and money out, month by month">';
+    [1, .5].forEach(function (f) { [-1, 1].forEach(function (sg) { var y = mid - sg * half * f; s += '<line x1="' + x0 + '" x2="' + VW + '" y1="' + y + '" y2="' + y + '" stroke="rgba(16,63,57,.07)"/><text x="' + (x0 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + (sg < 0 ? '-' : '') + kmoney(max * f) + '</text>'; }); });
+    s += '<line x1="' + x0 + '" x2="' + VW + '" y1="' + mid + '" y2="' + mid + '" stroke="rgba(16,63,57,.3)"/>';
+    rows.forEach(function (r, i) {
+      var x = x0 + i * band + gap / 2, w = band - gap, a = half * (r['in'] || 0) / max, b = half * (r.out || 0) / max, rr = Math.min(3, w / 2);
+      var tip = E('<b>' + mLab(r.m, true) + '</b><br>In: ' + money(r['in']) + '<br>Out: ' + money(r.out) + '<br>Net: ' + money((r['in'] || 0) - (r.out || 0)));
+      if (a > 0.5) s += '<path class="gb" style="--i:' + i + '" fill="' + G + '" d="M' + x + ',' + (mid - 1) + 'V' + (mid - a + rr) + 'Q' + x + ',' + (mid - a) + ' ' + (x + rr) + ',' + (mid - a) + 'H' + (x + w - rr) + 'Q' + (x + w) + ',' + (mid - a) + ' ' + (x + w) + ',' + (mid - a + rr) + 'V' + (mid - 1) + 'Z" data-tip="' + tip + '"/>';
+      if (b > 0.5) s += '<path class="gbn" style="--i:' + i + '" fill="' + GO + '" d="M' + x + ',' + (mid + 1) + 'V' + (mid + b - rr) + 'Q' + x + ',' + (mid + b) + ' ' + (x + rr) + ',' + (mid + b) + 'H' + (x + w - rr) + 'Q' + (x + w) + ',' + (mid + b) + ' ' + (x + w) + ',' + (mid + b - rr) + 'V' + (mid + 1) + 'Z" data-tip="' + tip + '"/>';
+      if (i % 3 === 0) s += '<text x="' + (x + w / 2) + '" y="' + (H - 4) + '" text-anchor="middle">' + mLab(r.m, String(r.m).slice(5) === '01' || i === 0) + '</text>';
+    });
+    return s + '</svg>';
+  }
+  /* one or more lines over months */
+  function lines(rows, series, o) {
+    o = o || {}; VW = o.vw || VW0; var H = o.h || 200, top = 14, x0 = 34, ih = H - 22, n = rows.length;
+    var vals = []; series.forEach(function (sr) { rows.forEach(function (r) { if (r[sr.k] != null) vals.push(Number(r[sr.k])); }); });
+    var lo = o.zero === false ? Math.min.apply(null, vals) * .96 : 0, max = niceMax(Math.max.apply(null, vals.concat([1])));
+    var X = function (i) { return x0 + (VW - x0 - 6) * (n <= 1 ? 0 : i / (n - 1)); }, Y = function (v) { return ih - (ih - top) * (v - lo) / (max - lo || 1); };
+    var fmt = o.fmt || n0, s = '<svg viewBox="0 0 ' + VW + ' ' + H + '" role="img" aria-label="' + E(o.aria || '') + '">';
+    [0, .5, 1].forEach(function (f) { var v = lo + (max - lo) * f, y = Y(v); s += '<line x1="' + x0 + '" x2="' + VW + '" y1="' + y + '" y2="' + y + '" stroke="' + (f === 0 ? 'rgba(16,63,57,.22)' : 'rgba(16,63,57,.07)') + '"/>' + (f > 0 ? '<text x="' + (x0 - 6) + '" y="' + (y + 4) + '" text-anchor="end">' + E(fmt(v)) + '</text>' : ''); });
+    series.forEach(function (sr) {
+      var pts = []; rows.forEach(function (r, i) { if (r[sr.k] != null) pts.push([X(i), Y(Number(r[sr.k])), r]); });
+      if (!pts.length) return;
+      var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(''), len = 0;
+      for (var i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (o.area) s += '<path class="fade" d="' + d + 'L' + pts[pts.length - 1][0] + ',' + ih + 'L' + pts[0][0] + ',' + ih + 'Z" fill="' + sr.color + '" opacity=".1"/>';
+      s += '<path class="ln" style="--len:' + Math.ceil(len) + '" d="' + d + '" fill="none" stroke="' + sr.color + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+      pts.forEach(function (p, k) { s += '<circle class="fade" style="--i:' + k + '" cx="' + p[0] + '" cy="' + p[1] + '" r="' + (k === pts.length - 1 ? 4.5 : 3) + '" fill="' + (k === pts.length - 1 ? sr.color : '#fff') + '" stroke="' + sr.color + '" stroke-width="2" data-tip="' + E('<b>' + mLab(p[2].m, true) + '</b><br>' + sr.label + ': ' + fmt(p[2][sr.k])) + '"/>'; });
+      var lp = pts[pts.length - 1]; if (o.endLabel) s += '<text class="val" x="' + (lp[0] - 6) + '" y="' + (lp[1] - 10) + '" text-anchor="end">' + E(fmt(lp[2][sr.k])) + '</text>';
+    });
+    rows.forEach(function (r, i) { if (i % (o.every || 2) === 0 || i === n - 1) s += '<text x="' + X(i) + '" y="' + (H - 4) + '" text-anchor="middle">' + mLab(r.m, String(r.m).slice(5) === '01' || i === 0) + '</text>'; });
+    return s + '</svg>';
+  }
+  /* a heatmap: rows x columns, one hue light to dark */
+  function heat(rowKeys, colKeys, val, o) {
+    o = o || {}; VW = o.vw || VW0; var lw = o.lw || 120, cw = (VW - lw) / colKeys.length, rh = o.rh || 26, H = rowKeys.length * rh + 24;
+    var max = 1; rowKeys.forEach(function (r) { colKeys.forEach(function (c) { max = Math.max(max, val(r, c) || 0); }); });
+    var s = '<svg viewBox="0 0 ' + VW + ' ' + H + '" role="img" aria-label="' + E(o.aria || '') + '">';
+    rowKeys.forEach(function (r, i) {
+      s += '<text x="' + (lw - 8) + '" y="' + (i * rh + rh / 2 + 4) + '" text-anchor="end">' + E(o.rowLab ? o.rowLab(r) : r) + '</text>';
+      colKeys.forEach(function (c, j) {
+        var v = val(r, c) || 0, t = v / max, a = v ? .12 + .88 * Math.pow(t, .7) : 0;
+        s += '<rect class="fade" style="--i:' + (i + j) + '" x="' + (lw + j * cw + 1) + '" y="' + (i * rh + 1) + '" width="' + (cw - 2) + '" height="' + (rh - 2) + '" rx="4" fill="' + (v ? (o.color || G) : 'rgba(16,63,57,.05)') + '" fill-opacity="' + (v ? a.toFixed(3) : 1) + '" data-tip="' + E('<b>' + (o.rowLab ? o.rowLab(r) : r) + ', ' + (o.colLab ? o.colLab(c) : c) + '</b><br>' + (o.unit ? o.unit(v) : v)) + '"/>';
+        if (v && o.showVal) s += '<text x="' + (lw + j * cw + cw / 2) + '" y="' + (i * rh + rh / 2 + 4) + '" text-anchor="middle" style="fill:' + (t > .55 ? CR : INK) + ';font-weight:700">' + v + '</text>';
+      });
+    });
+    colKeys.forEach(function (c, j) { if (!o.colEvery || j % o.colEvery === 0 || j === colKeys.length - 1) s += '<text x="' + (lw + j * cw + cw / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + E(o.colLab ? o.colLab(c) : c) + '</text>'; });
+    return s + '</svg>';
+  }
+  function ring(p, color, size) {
+    size = size || 72; var r = size / 2 - 6, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, p || 0));
+    return '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '" role="img" aria-label="' + Math.round(v * 100) + ' percent"><circle cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="rgba(16,63,57,.08)" stroke-width="7"/>'
+      + '<circle class="ln" style="--len:' + c.toFixed(1) + '" cx="' + size / 2 + '" cy="' + size / 2 + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (c * v).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 ' + size / 2 + ' ' + size / 2 + ')"/>'
+      + '<text x="50%" y="54%" text-anchor="middle" style="font-family:' + HEAD + ';font-size:20px;fill:' + G + '">' + Math.round(v * 100) + '%</text></svg>';
+  }
+  function hbars(list, o) {
+    o = o || {}; var max = Math.max.apply(null, list.map(function (x) { return x[1]; }).concat([1]));
+    return list.map(function (x, i) { return '<div class="hbar" data-tip="' + E('<b>' + x[0] + '</b><br>' + (o.fmt || n0)(x[1])) + '"><span>' + E(x[0]) + '</span><div class="tr"><div class="fi" style="--i:' + i + ';width:' + Math.max(1.5, 100 * x[1] / max) + '%;background:' + (x[2] || G) + '"></div></div><b>' + E((o.fmt || n0)(x[1])) + '</b></div>'; }).join('');
+  }
+  function legend(items) { return '<div class="lg">' + items.map(function (x) { return '<span><i style="background:' + x[1] + '"></i>' + E(x[0]) + '</span>'; }).join('') + '</div>'; }
+  function table(head, rows) { return '<details><summary>The numbers</summary><table><tr>' + head.map(function (h) { return '<th>' + E(h) + '</th>'; }).join('') + '</tr>' + rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + E(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></details>'; }
+
+  /* ---------- the story ---------- */
+  function chapter(key, num, title, lead, body) { return '<section class="ch pre" id="w301-' + key + '" data-w301ch="' + key + '"><div class="chh"><i>' + num + '</i><h2>' + E(title) + '</h2><p>' + lead + '</p></div><div class="grid">' + body + '</div></section>'; }
+  function card(span, title, sub, inner, dark) { return '<div class="c ' + span + (dark ? ' dark' : '') + '">' + (title ? '<h3>' + E(title) + '</h3>' : '') + (sub ? '<p class="sub">' + sub + '</p>' : '') + inner + '</div>'; }
+  function last12(a) { return arr(a).slice(-12); }
+  function build(S) {
+    var h = S.headline || {}, f = S.finance || {}, fu = S.fund || {}, so = S.social || {}, cr = S.crm || {}, sv = S.survey || {}, rt = S.retention || {};
+    var asOf = S.built_at ? new Date(S.built_at).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Toronto' }) : '';
+    var years = (function () { var y0 = 2020, y1 = new Date().getFullYear(), out = []; for (var y = y0; y <= y1; y++) out.push(y); return out; })();
+    var html = '';
+    /* hero */
+    html += '<div class="hero"><span class="blob" aria-hidden="true"></span><div class="k">Executive dashboard \u00b7 where Welfare Avenue stands</div>'
+      + '<h1>Six years on the Avenue. <em>' + n0(h.servings_all) + ' servings</em>, ' + n0(h.volunteers_all) + ' volunteers, one community.</h1>'
+      + '<p>Everything below comes from the Hub\u2019s own records: the serving calendar and its rosters, the bank statements, the CRM, our social accounts and the goals. Scroll it like a story, or jump to a chapter.</p>'
+      + '<div class="kpis">'
+      + [[h.servings_all, 'Servings', 'since our first in 2020'], [h.volunteer_shifts_all, 'Volunteer shifts', n0(h.volunteers_all) + ' different people'], [h.contacts, 'In our community', 'contacts in the CRM'], [f.fy_prev_in, 'Raised in FY2026', 'money in, Oct 2025 to Sep 2026', true], [h.team, 'On the team', n0(h.projects_active) + ' active projects']]
+        .map(function (k) { return '<div class="kpi"><b data-w301count="' + Number(k[0] || 0) + '"' + (k[3] ? ' data-money="1"' : '') + '>' + (k[3] ? money(k[0]) : n0(k[0])) + '</b><span>' + E(k[1]) + '</span><small>' + E(k[2]) + '</small></div>'; }).join('')
+      + '</div><div class="asof">Numbers as of ' + E(asOf) + '. Bank figures are unaudited.</div></div>';
+    html += '<div class="nav"><div class="seg" role="tablist"><span class="thumb" aria-hidden="true"></span>' + CH.map(function (c) { return '<a role="tab" data-w301go="' + c[0] + '">' + E(c[1]) + '</a>'; }).join('') + '</div></div>';
+
+    /* 1 impact */
+    var hl = arr(S.history_highlights), byY = {}; hl.forEach(function (x) { (byY[x.y] = byY[x.y] || []).push(x); });
+    var tl = '<div class="tl">' + Object.keys(byY).sort().map(function (y) { return '<div class="yr"><b>' + y + '</b>' + byY[y].map(function (x) { return '<div class="ev">' + E(x.t) + (x.c ? '<small>' + E(x.c) + '</small>' : '') + '</div>'; }).join('') + '</div>'; }).join('') + '</div>';
+    var hh = arr(S.history_heat), kinds = Object.keys(KIND).filter(function (k) { return hh.some(function (x) { return x.k === k; }); });
+    var srv = arr(S.servings);
+    var impact = card('', 'Milestones that made us', 'From a car and a GoFundMe to two cities and a registered charity.', tl, true)
+      + card('s7', 'Servings, month by month', 'Completed servings in the last two years. Montr\u00e9al and Toronto.', legend([['Montr\u00e9al', G], ['Toronto', GO]]) + columns(srv, [{ k: 'mtl', label: 'Montr\u00e9al', color: G }, { k: 'to', label: 'Toronto', color: GO }], { stack: true, every: 3, aria: 'Servings per month' })
+        + table(['Month', 'Montr\u00e9al', 'Toronto', 'Cancelled'], srv.map(function (r) { return [mLab(r.m, true), r.mtl, r.to, r.cancelled]; })))
+      + card('s5', 'What each year was about', 'How many milestones of each kind we recorded, by year.', heat(kinds, years, function (k, y) { var x = hh.filter(function (z) { return z.k === k && z.y === y; })[0]; return x ? x.n : 0; }, { vw: 400, lw: 92, rh: 26, rowLab: function (k) { return KIND[k] || k; }, unit: function (v) { return v + (v === 1 ? ' milestone' : ' milestones'); }, color: PU, aria: 'Milestones by kind and year' }))
+      + card('s4', '', '', '<div class="stat"><span class="big">' + n0(h.servings_fy_prev) + '</span><small>servings in FY2026 (Oct 2025 to Sep 2026)</small></div><div class="stat" style="margin-top:14px"><span class="big">' + n0(h.servings_fy) + '</span><small>so far in FY2027</small></div><p class="note">Toronto\u2019s events count here too: gold on the chart. Its 2026 events came in from the Toronto team’s year-end review.</p>')
+      + card('s8', 'Goal 1: feed more people, more reliably', 'Meals served a year.', '<div class="row3"><div class="stat"><span class="big">2,269</span><small>meals in 2025 (our baseline)</small></div><div class="stat"><span class="big" style="color:' + PU + '">4,000</span><small>a year by FY2029</small></div><div class="stat"><span class="big" style="color:#9a7414">6,000</span><small>a year by FY2031</small></div></div>');
+    /* wave314 (12/11/26): Toronto on the Executive dashboard, from the Toronto Volunteer Manager and Tate's 2026 review */
+    impact += (function (t) {
+      if (!t) return '';
+      var MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      function fd(d) { var p = String(d || '').split('-'); return p.length < 3 ? String(d || '') : Number(p[2]) + ' ' + MS[Number(p[1]) - 1] + ' ' + p[0]; }
+      var ev = arr(t.events), nx = arr(t.next), yr = new Date().getFullYear();
+      var stats = '<div class="row3"><div class="stat"><span class="big">' + n0(t.done_year) + '</span><small>free meal events in ' + yr + ' (aim: ' + n0(t.target_events) + ' a year)</small></div>'
+        + '<div class="stat"><span class="big">' + n0(t.meals_year) + '</span><small>meals recorded in ' + yr + (t.meals_unrecorded ? '; ' + n0(t.meals_unrecorded) + ' events still to count' : '') + '</small></div>'
+        + '<div class="stat"><span class="big">' + n0(t.volunteers_crm) + '</span><small>Toronto volunteers in our CRM</small></div></div>';
+      var next = '<p class="note">' + n0(t.shelters) + ' shelters and partners served so far.' + (nx.length ? ' Coming up: ' + nx.map(function (x) { return E(fd(x.d)); }).join(' and ') + '.' : '') + '</p>';
+      var tb = table(['Date', 'Event', 'Who we served', 'Meals', 'Status'], ev.map(function (x) { return [fd(x.d), x.t || '', x.served || '', x.meals == null ? 'not recorded' : n0(x.meals), x.s === 'completed' ? 'done' : (x.s || '')]; }))
+        .replace('<details><summary>The numbers</summary>', '<details open><summary>Every Toronto event</summary>');
+      return card('', 'Toronto', 'Free meals cooked for youth and women’s shelters, with the Toronto Youth Food Policy Council. From the Toronto Volunteer Manager.', stats + next + tb);
+    })(S.toronto);
+    html += chapter('impact', '1', 'Feeding people', 'The meal is the mission. This is how often we show up, and how far we have come since 2020.', impact);
+
+    /* 2 people */
+    var vol = arr(S.volunteers).filter(function (r) { return r.m >= '2026-01'; }), rm = arr(S.roles_m), months12 = last12(S.volunteers).map(function (r) { return r.m; });
+    var roleKeys = Object.keys(ROLE).filter(function (k) { return rm.some(function (x) { return x.r === k; }); }).sort(function (a, b) { var sa = 0, sb = 0; rm.forEach(function (x) { if (x.r === a) sa += x.n; if (x.r === b) sb += x.n; }); return sb - sa; });
+    /* wave348 (15/11/26): the survey card reads every volunteer survey (the Hub's and the old Google Form answers in the Program Builder) */ var surveyIn = sv.n ? (function () { var ag = sv.again || {}; function pc(a, b) { return b ? Math.round(100 * a / b) + '%' : '\u2013'; } var sp = String(sv.since || '').split('-'), since = sp.length > 1 ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(sp[1]) - 1] + ' ' + sp[0] : ''; return '<div class="row3"><div class="stat"><span class="big">' + pc(sv.good || 0, sv.rated || 0) + '</span><small>rated their serving good or excellent</small></div><div class="stat"><span class="big">' + n0(ag.yes || 0) + '/' + n0(sv.n) + '</span><small>would volunteer again</small></div><div class="stat"><span class="big">' + pc(sv.comm_ok || 0, sv.comm_n || 0) + '</span><small>felt the team communicated well</small></div></div><p class="note">From ' + n0(sv.n) + ' post-serving surveys' + (since ? ' since ' + E(since) : '') + (sv.imported ? ' (' + n0(sv.imported) + ' from the old Google Form, ' + n0(sv.hub || 0) + ' in the Hub)' : '') + '. Program development brings every survey into the Hub, so this grows with each serving.</p>'; })() : '<p class="note">Post-serving surveys start arriving with the Program Builder.</p>';
+    var people = card('s8', 'Volunteers at our servings', 'Different people on the roster each month, and how many were there for the first time.', legend([['People who served', G], ['First-timers', GO]]) + columns(vol, [{ k: 'people_mtl', label: 'People who served', color: G }, { k: 'new', label: 'First-timers', color: GO }], { every: 2, aria: 'Volunteers per month' }) + '<p class="note">Rosters live in the Hub from January 2026; earlier servings were tracked elsewhere.</p>')
+      + card('s4', 'Coming back', '', '<div class="stat"><span class="big">' + n0(rt.returned) + '</span><small>people who served in FY2025 came back in FY2026, of ' + n0(rt.fy_prev_people) + '</small></div><div class="stat" style="margin-top:14px"><span class="big">' + n0(rt.fy_people) + '</span><small>different people served in FY2026</small></div><p class="note">Goal 3 is to have 35% of volunteers return the next year by FY2029.</p>', true)
+      + card('s7', 'Who fills each role', 'Roster spots filled each month, by role (last 12 months).', heat(roleKeys, months12, function (r, m) { var x = rm.filter(function (z) { return z.r === r && z.m === m; })[0]; return x ? x.n : 0; }, { vw: 560, lw: 104, rh: 28, rowLab: function (k) { return ROLE[k] || k; }, colLab: function (m) { return mLab(m); }, unit: function (v) { return v + ' filled'; }, showVal: true, aria: 'Roster spots by role and month' }))
+      + card('s5', 'What volunteers tell us', 'After each serving, volunteers tell us how it went.', surveyIn);
+    html += chapter('people', '2', 'The people behind every serving', 'Youth-powered means people showing up, again and again. Here is who comes, what they do, and whether they come back.', people);
+
+    /* 3 reach */
+    var fol = so.followers || {}, rch = arr(so.reach_m), mk = {}; rch.forEach(function (x) { (mk[x.m] = mk[x.m] || { m: x.m })[x.p] = x.v; });
+    var rRows = Object.keys(mk).sort().map(function (k) { return mk[k]; }).slice(-12);
+    var web = arr(so.web_m).slice().sort(function (a, b) { return a.m < b.m ? -1 : 1; }).filter(function (r) { return Number(r.users) > 50; });
+    var st = so.studio || {};
+    var reach = card('s4', 'Followers today', '', hbars([['Instagram', fol.instagram || 0, PU], ['LinkedIn', fol.linkedin || 0, G], ['Facebook', fol.facebook || 0, GO]]) + '<p class="note">' + n0((fol.instagram || 0) + (fol.linkedin || 0) + (fol.facebook || 0)) + ' followers across the three accounts.</p>')
+      + card('s8', 'People reached each month', 'Accounts that saw our posts, by platform.', legend([['Instagram', PU], ['LinkedIn', G], ['Facebook', GO]]) + columns(rRows, [{ k: 'instagram', label: 'Instagram', color: PU }, { k: 'linkedin', label: 'LinkedIn', color: G }, { k: 'facebook', label: 'Facebook', color: GO }], { stack: true, every: 2, aria: 'Reach per month by platform' }))
+      + card('s7', 'Visitors to welfareavenue.com', 'Monthly users, from Google Analytics.', lines(web, [{ k: 'users', label: 'Visitors', color: G }], { vw: 560, area: true, endLabel: true, every: 2, aria: 'Website visitors per month' }))
+      + card('s5', 'Our best posts lately', 'By engagement, last four months.', arr(so.top_posts).slice(0, 4).map(function (p) { return '<div class="post"><div><a href="' + E(p.url || '#') + '" target="_blank" rel="noopener">' + E(p.cap || 'A post') + '\u2026</a><br><small>' + E(p.p) + ' \u00b7 ' + E(p.at) + '</small></div><small><b style="color:' + G + '">' + n0(p.eng) + '</b> engaged<br>' + n0(p.reach) + ' reached</small></div>'; }).join('') + '<p class="note">The Content Studio holds ' + n0(st.draft || 0) + ' drafts and ' + n0((st.published || 0) + (st.posted || 0)) + ' published posts.</p>');
+    html += chapter('reach', '3', 'Getting the word out', 'Every serving, event and story we share brings someone new to the Avenue.', reach);
+
+    /* 4 money */
+    var fm = arr(f.months), net = Number(f.fy_prev_in || 0) - Number(f.fy_prev_out || 0), net2 = Number(f.fy2_in || 0) - Number(f.fy2_out || 0);
+    var cats = f.cats_fy_prev || {}, food = (cats['5020 Purchases - COS'] || 0) + (cats['Supplies and materials - COS'] || 0);
+    var catList = [['Food and program supplies', food, G], ['Subscriptions', cats['6030 Subscription fees'] || 0, GO], ['Storage unit', cats['7145 Lease payments'] || 0, PU]];
+    var rest = Object.keys(cats).reduce(function (a, k) { return a + Number(cats[k] || 0); }, 0) - catList.reduce(function (a, x) { return a + x[1]; }, 0); catList.push(['Everything else', Math.max(0, rest), 'rgba(16,63,57,.35)']);
+    var evs = arr(fu.events).filter(function (e) { return e.status === 'done' || (e.target && e.d <= new Date().toISOString().slice(0, 10)); });
+    var gr = fu.grants || {}, go = arr(fu.grants_open);
+    var gstages = [['Submitted, waiting', gr.submitted], ['Drafting', gr.drafting], ['Found, to apply', gr.found], ['Awarded', gr.awarded], ['Declined', gr.declined]].filter(function (x) { return x[1] && x[1].n; });
+    var moneyHtml = card('s8', 'Money in and money out', 'Every month for two years, from the bank statements. Money in above the line, out below.', legend([['Money in', G], ['Money out', GO]]) + diverging(fm.slice(-24))
+        + table(['Month', 'In', 'Out', 'Net'], fm.slice(-24).map(function (r) { return [mLab(r.m, true), money(r['in']), money(r.out), money((r['in'] || 0) - (r.out || 0))]; })))
+      + card('s4', 'The year that closed', 'FY2026 against FY2025.', '<div class="stat"><span class="big">' + money(f.fy_prev_in) + '</span><small>money in (FY2025: ' + money(f.fy2_in) + ')</small></div><div class="stat" style="margin-top:12px"><span class="big">' + money(f.fy_prev_out) + '</span><small>money out (FY2025: ' + money(f.fy2_out) + ')</small></div><div class="stat" style="margin-top:12px"><span class="big" style="color:' + (net >= 0 ? GO : '#f1b5a8') + '">' + (net >= 0 ? '+' : '') + money(net) + '</span><small>for the year (FY2025: ' + (net2 >= 0 ? '+' : '') + money(net2) + ')</small></div><p class="note">Bank statements to ' + E(f.last_statement || '') + '. FY2027 so far: ' + money(f.fy_in) + ' in, ' + money(f.fy_out) + ' out.</p>', true)
+      + card('s6', 'Where the money went in FY2026', 'Spending by kind.', hbars(catList, { fmt: money }))
+      + card('s6', 'What our events raised', 'Against each event\u2019s goal.', evs.length ? evs.map(function (e) { var t = Number(e.target || 0), r = Number(e.raised || 0); return '<div class="hbar" data-tip="' + E('<b>' + e.t + '</b><br>Raised ' + money(r) + (t ? ' of ' + money(t) : '')) + '"><span>' + E(e.t) + '</span><div class="tr"><div class="fi" style="width:' + (t ? Math.min(100, 100 * r / t) : (r ? 100 : 1.5)) + '%;background:' + (r ? G : 'rgba(16,63,57,.2)') + '"></div></div><b>' + (r ? money(r) : e.status === 'done' ? 'to log' : 'underway') + '</b></div>'; }).join('') + '<p class="note">Rally Paper 2026 placed third (a $1,000 prize) and is still to be logged.</p>' : '<p class="note">No event results logged yet.</p>')
+      + card('s5', 'Grants in the pipeline', 'Applications by stage, with what we asked for.', hbars(gstages.map(function (x) { return [x[0], x[1].n, x[0] === 'Awarded' ? GO : x[0] === 'Declined' ? 'rgba(16,63,57,.3)' : G]; })) + '<p class="note">' + kmoney((gr.submitted || {}).ask || 0) + ' asked across the submitted applications that state an amount.</p>')
+      + card('s7', 'Coming up', 'Grant deadlines and decisions we are waiting on.', go.slice(0, 8).map(function (g) { return '<div class="post"><div><b style="color:' + G + '">' + E(g.f) + '</b><br><small>' + E(g.stage === 'submitted' ? 'Submitted' + (g.submitted ? ' ' + g.submitted : '') : g.stage === 'drafting' ? 'Drafting' : 'To apply') + '</small></div><small>' + (g.ask ? money(g.ask) + '<br>' : '') + (g.deadline ? 'Due ' + E(g.deadline) : '') + '</small></div>'; }).join(''));
+    html += chapter('money', '4', 'Money: where it comes from, where it goes', 'Income is still event-driven and seasonal. Grants are the upside we are building toward.', moneyHtml);
+
+    /* 5 community */
+    var kd = cr.kinds || {}, chp = cr.chapters || {}, cons = cr.consent || {}, gro = arr(cr.growth);
+    var cTot = (cons.express || 0) + (cons.implied || 0) + (cons.none || 0) || 1;
+    var community = card('s7', 'Our community, growing', 'People in the CRM, month by month.', lines(gro, [{ k: 'n', label: 'Contacts', color: G }], { vw: 560, area: true, endLabel: true, every: 3, aria: 'CRM contacts over time' }))
+      + card('s5', 'Who they are', 'A person can be more than one.', hbars([['Supporters', kd.supporter || 0, G], ['Volunteers', kd.volunteer || 0, PU], ['Donors', kd.donor || 0, GO], ['Team', kd.staff || 0, 'rgba(16,63,57,.5)'], ['Alumni', kd.alumni || 0, 'rgba(16,63,57,.35)'], ['Partners', kd.partner || 0, 'rgba(16,63,57,.35)']]))
+      + card('s6', 'Two chapters', 'Contacts tied to each city.', hbars([['Montr\u00e9al', chp.montreal || 0, G], ['Toronto', chp.toronto || 0, GO]]))
+      + card('s6', 'Who we can email', 'Consent on file (Canada\u2019s anti-spam law).', '<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:6px 0 10px">' + [['express', G], ['implied', PU], ['none', 'rgba(16,63,57,.15)']].map(function (x) { return '<div data-tip="' + E('<b>' + x[0] + '</b><br>' + n0(cons[x[0]] || 0)) + '" style="flex:' + (cons[x[0]] || 0) + ';background:' + x[1] + '"></div>'; }).join('') + '</div>' + legend([['Express ' + n0(cons.express || 0), G], ['Implied ' + n0(cons.implied || 0), PU], ['Not recorded ' + n0(cons.none || 0), 'rgba(16,63,57,.15)']]) + '<p class="note">' + Math.round(100 * ((cons.express || 0) + (cons.implied || 0)) / cTot) + '% of contacts have consent on file.</p>');
+    html += chapter('community', '5', 'Our community', 'Volunteers, donors, partners and supporters: everyone who has walked the Avenue with us.', community);
+
+    /* 6 goals */
+    var gl = arr(S.goals);
+    var goals = card('', 'Five goals for FY2027 to FY2029', 'Draft until the board approves them. Each ring is the share of linked tasks done so far.', gl.map(function (g) { var tot = (g.done || 0) + (g.open || 0); return '<div class="goal">' + ring(tot ? g.done / tot : 0, [G, PU, GO, G, PU][(g.n - 1) % 5]) + '<div><h4>' + E(g.n + '. ' + g.t) + (g.approval === 'draft' ? '<span class="chip">Draft</span>' : '') + '</h4><div class="m">' + E(g.measure || '') + ': <b>' + E(g.baseline || 'not tracked') + '</b> today, <b>' + E(g.fy29 || '') + '</b> by FY2029 \u00b7 ' + n0(g.projects) + ' projects \u00b7 ' + n0(g.done) + ' tasks done, ' + n0(g.open) + ' open \u00b7 ' + E(g.owner || '') + '</div></div></div>'; }).join(''));
+    html += chapter('goals', '6', 'Where we are going', 'The work of every team links to one of five goals. This is how far each has moved.', goals);
+
+    /* 7 work */
+    var wk = arr(S.work).filter(function (r) { return (r.opened || 0) + (r.closed || 0) > 0; }), tm = S.teams || {};
+    var tl2 = Object.keys(tm).sort(function (a, b) { return (tm[b].open || 0) - (tm[a].open || 0); });
+    var work = card('s7', 'Tasks opened and finished', 'Since the Hub started turning meetings into tasks.', legend([['Opened', PU], ['Finished', G]]) + columns(wk, [{ k: 'opened', label: 'Opened', color: PU }, { k: 'closed', label: 'Finished', color: G }], { aria: 'Tasks opened and finished per month' }) + '<p class="note">' + n0(h.tasks_done_fy) + ' tasks finished since 1 October.</p>')
+      + card('s5', 'Open work by team', 'Open tasks, and how many are past due.', tl2.map(function (k, i) { var o = tm[k].open || 0, od = tm[k].overdue || 0, mx = Math.max.apply(null, tl2.map(function (z) { return tm[z].open || 0; }).concat([1])); return '<div class="hbar" data-tip="' + E('<b>' + (TEAM[k] || k) + '</b><br>' + o + ' open, ' + od + ' overdue') + '"><span>' + E(TEAM[k] || k) + '</span><div class="tr" style="display:flex;gap:2px"><div class="fi" style="--i:' + i + ';width:' + (100 * (o - od) / mx) + '%;background:' + G + '"></div><div class="fi" style="--i:' + i + ';width:' + (100 * od / mx) + '%;background:' + FLAG + '"></div></div><b>' + o + '</b></div>'; }).join('') + legend([['Open', G], ['Overdue', FLAG]]));
+    html += chapter('work', '7', 'How the work moves', 'Meetings become tasks, tasks link to projects, projects link to goals. Here is the flow.', work);
+
+    html += '<div class="foot"><span>Built from the Hub on ' + E(asOf) + '. Refreshed from the Hub\u2019s data; bank figures are unaudited.</span><span style="flex:1"></span>' + (staffLead() ? '<a data-w301classic="1">The working view</a>' : '') + '</div>';
+    return html;
+  }
+
+  /* ---------- loading ---------- */
+  var STATE = { data: null, at: 0, loading: null, err: '' };
+  function load(force) {
+    if (STATE.loading) return STATE.loading;
+    if (STATE.data && !force && Date.now() - STATE.at < 120000) return Promise.resolve(STATE.data);
+    STATE.loading = (async function () {
+      var d = null;
+      try { var r = await db.rpc('exec_story'); if (r && !r.error && r.data) d = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (e) { /* the function is optional */ }
+      if (!d) { try { var q = await db.from('app_config').select('value,updated_at').eq('key', 'exec_story').maybeSingle(); if (q && q.data && q.data.value) d = JSON.parse(q.data.value); } catch (e) { STATE.err = String(e && e.message || e); } }
+      STATE.data = d; STATE.at = Date.now(); STATE.loading = null; return d;
+    })();
+    return STATE.loading;
+  }
+
+  /* ---------- painting, motion and the tooltip ---------- */
+  var IO = null, SPY = null, CUR = 'impact', LOCK = 0;
+  function host() {
+    var sec = document.getElementById('overview'); if (!sec) return null;
+    var h = document.getElementById('w301');
+    if (!h) { h = document.createElement('div'); h.id = 'w301'; var ms = sec.querySelector(':scope > .w118mast'); if (ms && ms.nextSibling) sec.insertBefore(h, ms.nextSibling); else sec.insertBefore(h, sec.firstChild); }
+    sec.classList.add('w301on');
+    return h;
+  }
+  function count(el) {
+    var to = Number(el.getAttribute('data-w301count') || 0), m = el.hasAttribute('data-money');
+    if (reduce() || !to) return;
+    var t0 = performance.now(), d = 900;
+    (function step(t) { var p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3), v = to * e; el.textContent = m ? money(v) : n0(v); if (p < 1) requestAnimationFrame(step); })(t0);
+  }
+  function reveal(root) {
+    if (!('IntersectionObserver' in window) || reduce()) { root.querySelectorAll('.ch.pre').forEach(function (c) { c.classList.remove('pre'); }); return; }
+    if (IO) IO.disconnect();
+    IO = new IntersectionObserver(function (ents) { ents.forEach(function (e) { if (e.isIntersecting) { e.target.classList.remove('pre'); IO.unobserve(e.target); } }); }, { rootMargin: '0px 0px -12% 0px', threshold: .05 });
+    root.querySelectorAll('.ch.pre').forEach(function (c) { IO.observe(c); });
+    root.querySelectorAll('[data-w301count]').forEach(count);
+  }
+  function mark(k) {
+    CUR = k || CUR; var nav = document.querySelector('#w301 .nav'); if (!nav) return;
+    var on = null; nav.querySelectorAll('.seg a').forEach(function (a) { var y = a.getAttribute('data-w301go') === CUR; a.classList.toggle('on', y); if (y) on = a; });
+    var th = nav.querySelector('.thumb'); if (th && on) { th.style.width = on.offsetWidth + 'px'; th.style.transform = 'translateX(' + on.offsetLeft + 'px)'; var sg = nav.querySelector('.seg'); if (sg.scrollWidth > sg.clientWidth) { var l = on.offsetLeft - 8, r = on.offsetLeft + on.offsetWidth + 8; if (l < sg.scrollLeft) sg.scrollLeft = l; else if (r > sg.scrollLeft + sg.clientWidth) sg.scrollLeft = r - sg.clientWidth; } }
+  }
+  function spy(root) {
+    if (!('IntersectionObserver' in window)) return;
+    if (SPY) SPY.disconnect();
+    SPY = new IntersectionObserver(function (ents) { if (Date.now() < LOCK) return; ents.forEach(function (e) { if (e.isIntersecting) mark(e.target.getAttribute('data-w301ch')); }); }, { rootMargin: '-90px 0px -65% 0px' });
+    root.querySelectorAll('.ch').forEach(function (c) { SPY.observe(c); });
+  }
+  function rename() {
+    var ms = document.querySelector('#overview > .w118mast'); if (!ms) return;
+    var h1 = ms.querySelector('h1'), p = ms.querySelector('p');
+    if (h1 && h1.textContent !== 'Executive dashboard') h1.textContent = 'Executive dashboard';
+    var bl = 'Where Welfare Avenue stands, told as a story from the Hub\u2019s own records.'; if (p && p.textContent !== bl) p.textContent = bl;
+  }
+  async function show() {
+    var h = host(); if (!h) return;
+    rename();
+    if (!h.__w301) h.innerHTML = '<div class="hero"><div class="k">Executive dashboard</div><h1>Gathering the numbers\u2026</h1></div>';
+    var d = await load();
+    if (!onPage()) return;
+    if (!d) { h.innerHTML = '<div class="hero"><div class="k">Executive dashboard</div><h1>The story is not ready yet</h1><p>The numbers are rebuilt from the Hub every night. If this stays empty, tell Steel.</p></div>'; return; }
+    if (h.__w301 !== d) { h.innerHTML = build(d); h.__w301 = d; reveal(h); spy(h); setTimeout(function () { mark('impact'); }, 30); }
+  }
+
+  var tip = null;
+  function tipEl() { if (!tip) { tip = document.createElement('div'); tip.id = 'w301tip'; tip.setAttribute('role', 'tooltip'); tip.setAttribute('aria-hidden', 'true');   /* wave320 */ document.body.appendChild(tip); } return tip; }
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    var t = e.target && e.target.closest ? e.target.closest('#w301 [data-tip]') : null, el = tipEl();
+    if (!t) { el.classList.remove('on'); return; }
+    var html = t.getAttribute('data-tip'); if (el.__h !== html) { el.innerHTML = html; el.__h = html; }
+    var w = el.offsetWidth, x = Math.min(window.innerWidth - w - 8, Math.max(8, e.clientX - w / 2)), y = e.clientY - el.offsetHeight - 14;
+    if (y < 8) y = e.clientY + 18;
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.classList.add('on');
+  }, { passive: true });
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return; var el;
+    if ((el = t.closest('#w301 [data-w301go]'))) { var c = document.getElementById('w301-' + el.getAttribute('data-w301go')); if (c) { LOCK = Date.now() + 800; mark(el.getAttribute('data-w301go')); try { c.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' }); } catch (x) { c.scrollIntoView(); } } return; }
+    if ((el = t.closest('#w301 [data-w301classic]'))) { var sec = document.getElementById('overview'); var on = sec.classList.toggle('w301classic'); el.textContent = on ? 'Hide the working view' : 'The working view'; if (on) { var nx = document.querySelector('#overview > :not(#w301):not(.w118mast)'); if (nx) try { nx.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth' }); } catch (x) { /* fine */ } } return; }
+  });
+  window.addEventListener('resize', function () { if (onPage()) mark(); });
+
+  if (typeof showPanel === 'function') {
+    var __sp301 = showPanel;
+    showPanel = function (id) {
+      var out = __sp301.apply(this, arguments);
+      try { var a = document.querySelector('.panel.active'); if (a && a.id === 'overview') { show(); setTimeout(rename, 400); } } catch (e) { console.warn('wave301', e); }
+      return out;
+    };
+  }
+  function tours() {
+    try {
+      var T = window.w122; if (!T || !T.tours || !T.tours.overview || T.tours.overview.__w301) return;
+      var S = function (sel, t, p) { return { s: sel, t: t, p: p, opt: 1 }; };
+      T.tours.overview.steps = [
+        S('#w301 .hero', 'Where Welfare Avenue stands', 'The headline numbers, built from the Hub\u2019s own records: servings, volunteers, our community, money and the team.'),
+        S('#w301 .nav', 'Seven chapters', 'Jump to a chapter, or scroll it like a story. Hover a bar or a dot for its number.'),
+        S('#w301-impact', 'Feeding people', 'Our milestones since 2020, servings month by month, and Goal 1.'),
+        S('#w301-people', 'Volunteers', 'Who comes, which roles they fill, whether they come back, and what they tell us after each serving.'),
+        S('#w301-money', 'Money', 'Money in and out every month, the year that closed, where the money went, our events and the grants pipeline.'),
+        S('#w301-goals', 'The goals', 'Five goals for FY2027 to FY2029, and how far the linked work has moved.'),
+        S('#w301 .foot', 'The working view', 'The decisions waiting, the overdue tasks and the delivery numbers are one click away here.')
+      ];
+      T.tours.overview.__w301 = true; T.tours.overview.__w128 = true;
+    } catch (e) { /* fine */ }
+  }
+  if (typeof startApp === 'function') {
+    var __sa301 = startApp;
+    startApp = async function () {
+      var out = await __sa301.apply(this, arguments);
+      try { widen(); tours(); setTimeout(tours, 1500); if (onPage()) show(); } catch (e) { console.warn('wave301 boot', e); }
+      return out;
+    };
+  }
+  window.w301 = { show: show, load: load, build: build, state: function () { return STATE; } };
+})();
+

@@ -1,0 +1,258 @@
+/* =====================================================================
+   WA v298 Program Builder: the Program Development team's app (09/11/26)
+   =====================================================================
+   Steel (08/11/26): "make an app for the program development team called program builder that brings in the survey
+   feedback from beneficiaries, volunteers, and community leads to a dashboard for reporting", with their SOPs; then
+   "replace the Google Forms with the Hub survey and Tally ... keep every data point ... put it in a dashboard".
+   Page #programs (Apps menu, gate member; access profile key 'programs'):
+   - Dashboard (#programs): a period (the last 12 months by default; fiscal years run Oct to Sep) and Montreal | Toronto | Both; people served
+     from the tally (age, sex, Indigenous, meal), servings, needs and barriers heard, the community leads' meal and service
+     ratings, volunteer experience, clothing given, conversations, every serving in a table, and what people said.
+     "Print or save as PDF" prints the page alone, for the board and funders. One call: pb_dashboard(from, to, city).
+   - Programs and KPIs (#programs/kpis): the three programs' indicators (pb_kpis); the ones the Hub counts fill themselves
+     for the period, the others take a value per month and city (pb_kpi_values).
+   - Improvements (#programs/improve): issue, action, owner, status (pb_improvements), "you said, we did".
+   - Library (#programs/library): the Program Development drive, read nightly by program-pull as hub@ (pb_library).
+   Data: build/data/wa298_program_builder.sql (applied 09/11/26). The tally itself is on the team leader's and the community
+   lead's own page (c/index.html, wave298). Survey questions stay in Volunteer Manager, Text settings.
+   window.w298: show, load, state. */
+(function () {
+  'use strict';
+  if (window.w298) return;
+  var TEAL = '#2E7D74', GREEN = '#103F39', GOLD = '#DCA527';
+  var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
+  var P = { tab: 'dash', city: '', range: 'year', data: null, kpis: null, kv: null, imp: null, lib: null, pull: null, busy: false, err: '' };
+  function E(s) { return (typeof esc === 'function') ? esc(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function staff() { try { return typeof isStaff === 'function' && isStaff(); } catch (e) { return false; } }
+  function canSee() { try { return typeof wa40Allowed !== 'function' || wa40Allowed().indexOf('programs') >= 0; } catch (e) { return true; } }
+  function say(t) { try { toast(t); } catch (e) { /* fine */ } }
+  function me() { try { return (USER && USER.email) || ''; } catch (e) { return ''; } }
+  function iso(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function range() {
+    var t = new Date(), y = t.getFullYear(), fy = t.getMonth() >= 9 ? y : y - 1;
+    if (P.range === 'fy') return { from: fy + '-10-01', to: (fy + 1) + '-09-30', label: 'Fiscal year ' + fy + '-' + String(fy + 1).slice(2) };
+    if (P.range === 'lastfy') return { from: (fy - 1) + '-10-01', to: fy + '-09-30', label: 'Fiscal year ' + (fy - 1) + '-' + String(fy).slice(2) };
+    if (P.range === 'q') { var a = new Date(t); a.setMonth(a.getMonth() - 3); return { from: iso(a), to: iso(t), label: 'The last 3 months' }; }
+    if (P.range === 'year') { var b = new Date(t); b.setFullYear(b.getFullYear() - 1); return { from: iso(b), to: iso(t), label: 'The last 12 months' }; }
+    if (P.range === 'cal') return { from: y + '-01-01', to: y + '-12-31', label: 'Calendar ' + y };
+    return { from: '2020-01-01', to: iso(t), label: 'Since we started counting' };
+  }
+  var NEED = { food: 'Food insecurity', clothing: 'Clothing', hygiene: 'Hygiene products', housing: 'Housing', social: 'Social connection', employment: 'Employment', mental_health: 'Mental health support', health: 'Health care', other: 'Other' };
+  var BARR = { language: 'Language barriers', intoxication: 'Someone intoxicated', more_food: 'Requests for more food', escalation: 'Escalated behaviour', short_staffed: 'Not enough volunteers', other: 'Other' };
+  var AGE = { child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', unknown: 'Not noted' };
+  var SEX = { man: 'Man', woman: 'Woman', non_binary: 'Other', unknown: 'Not noted' };
+  var BG = { indigenous: 'Indigenous', non_indigenous: 'Not Indigenous', unknown: 'Not noted' };
+  var MEAL = { standard: 'Standard meal', special: 'Special request' };
+  var OVR = { excellent: 'Excellent', good: 'Good', fair: 'Fair', poor: 'Poor' };
+  var COMM = { strongly_agree: 'Strongly agree', agree: 'Agree', neutral: 'Neutral', disagree: 'Disagree', strongly_disagree: 'Strongly disagree' };
+  var AGAIN = { yes: 'Yes', maybe: 'Maybe', not_now: 'Not now' };
+  var KIND = { best_moment: 'Best moment', improve: 'Do better', voices: 'What people told us', shoutout: 'Shout-out', services: 'Services people use', follow_up: 'To follow up', easier: 'Cooks', resources: 'Would have helped', safety: 'Safety' };
+  var ROLE = { server: 'Server', cook: 'Cook', team_leader: 'Team leader', community_debrief: 'Community lead', driver: 'Driver', photographer: 'Photographer', dishwasher: 'Dishwasher', community_talker: 'Community welcome', volunteer_survey: 'Volunteer (form)', debrief: 'Community lead (form)' };
+  function sum(o) { var n = 0; Object.keys(o || {}).forEach(function (k) { n += Number(o[k]) || 0; }); return n; }
+  function pct(a, b) { return b ? Math.round(100 * a / b) : null; }
+  function css() {
+    if (document.getElementById('w298css')) return;
+    var st = document.createElement('style'); st.id = 'w298css';
+    st.textContent = '#programs .pb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}#programs .pb-tabs button{border:1.5px solid rgba(16,63,57,.18);background:#fff;color:' + GREEN + ';border-radius:999px;padding:7px 14px;font:600 13.5px "Space Grotesk",Arial,sans-serif;cursor:pointer}#programs .pb-tabs button.on{background:' + GREEN + ';color:#fff;border-color:' + GREEN + '}'
+      + '#programs .pb-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 16px}#programs .pb-bar select,#programs .pb-in{border:1.5px solid rgba(16,63,57,.18);border-radius:10px;padding:7px 10px;font:500 14px "Space Grotesk",Arial,sans-serif;background:#fff;color:#1F201E}'
+      + '#programs .pb-btn{border:0;border-radius:10px;padding:8px 14px;font:600 13.5px "Space Grotesk",Arial,sans-serif;cursor:pointer;background:rgba(16,63,57,.08);color:' + GREEN + '}#programs .pb-btn.pri{background:' + GREEN + ';color:#fff}#programs .pb-btn:active{transform:scale(.97)}'
+      + '#programs .pb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 18px}#programs .pb-tile{background:#fff;border:1px solid rgba(16,63,57,.12);border-radius:14px;padding:12px 14px}#programs .pb-tile b{display:block;font:500 34px/1.05 ' + HEAD + ';color:' + GREEN + '}#programs .pb-tile span{font-size:12.5px;color:#6B6A66}'
+      + '#programs .pb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 18px}#programs .pb-card{background:#fff;border:1px solid rgba(16,63,57,.12);border-radius:14px;padding:14px 16px}#programs .pb-card h3{font:500 20px ' + HEAD + ';text-transform:uppercase;letter-spacing:.3px;color:' + GREEN + ';margin:0 0 10px}'
+      + '#programs .pb-row{display:grid;grid-template-columns:minmax(110px,40%) 1fr auto;gap:8px;align-items:center;font-size:13.5px;margin:6px 0}#programs .pb-track{height:10px;border-radius:99px;background:rgba(16,63,57,.08);overflow:hidden}#programs .pb-fill{height:100%;border-radius:99px;background:' + TEAL + ';transform-origin:left;animation:pbGrow .6s cubic-bezier(.23,1,.32,1)}#programs .pb-row em{font-style:normal;color:#6B6A66;font-variant-numeric:tabular-nums}'
+      + '@keyframes pbGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media (prefers-reduced-motion:reduce){#programs .pb-fill{animation:none}}'
+      + '#programs table.pb-t{width:100%;border-collapse:collapse;font-size:13.5px}#programs .pb-t th{text-align:left;font-weight:600;color:#6B6A66;border-bottom:1px solid rgba(16,63,57,.15);padding:6px 8px}#programs .pb-t td{border-bottom:1px solid rgba(16,63,57,.08);padding:7px 8px;font-variant-numeric:tabular-nums}'
+      + '#programs .pb-q{border-left:3px solid ' + GOLD + ';padding:6px 10px;margin:8px 0;font-size:14px;background:rgba(220,165,39,.07);border-radius:0 8px 8px 0}#programs .pb-q small{display:block;color:#6B6A66;font-size:12px;margin-top:3px}'
+      + '#programs .pb-note{font-size:13px;color:#6B6A66;margin:0 0 14px}#programs .pb-empty{color:#6B6A66;font-size:14px;padding:10px 0}#programs .pb-st{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600}#programs .pb-st.planned{background:rgba(220,165,39,.2)}#programs .pb-st.in_progress{background:rgba(46,125,116,.15);color:' + TEAL + '}#programs .pb-st.done{background:rgba(16,63,57,.1);color:' + GREEN + '}'
+      + '#programs .pb-lib a{color:' + GREEN + ';font-weight:600;text-decoration:none}#programs .pb-lib li{margin:6px 0;font-size:14px}#programs .pb-lib small{color:#6B6A66}'
+      + '@media print{body.pb-printing *{visibility:hidden!important}body.pb-printing #programs,body.pb-printing #programs *{visibility:visible!important}body.pb-printing #programs{position:absolute;left:0;top:0;width:100%}body.pb-printing .pb-noprint{display:none!important}body.pb-printing #programs .pb-card,body.pb-printing #programs .pb-tile{break-inside:avoid}}';
+    document.head.appendChild(st);
+  }
+  function bars(obj, labels, total) {
+    var ks = Object.keys(obj || {}).filter(function (k) { return Number(obj[k]) > 0; }).sort(function (a, b) { return obj[b] - obj[a]; });
+    if (!ks.length) return '<p class="pb-empty">Nothing recorded for this period yet.</p>';
+    var mx = Math.max.apply(null, ks.map(function (k) { return Number(obj[k]); })), tot = total || sum(obj);
+    return ks.map(function (k) { var n = Number(obj[k]); return '<div class="pb-row"><span>' + E((labels && labels[k]) || k) + '</span><div class="pb-track"><div class="pb-fill" style="width:' + Math.max(3, Math.round(100 * n / mx)) + '%"></div></div><em>' + n + (tot ? ' · ' + pct(n, tot) + '%' : '') + '</em></div>'; }).join('');
+  }
+  function head(sub) {
+    return '<div class="w116crumb pb-noprint"><a data-w116go="#mypage">Home</a> &middot; Apps &middot; Program Builder</div>'
+      + '<div class="w116top"><div><h2><span class="dot" style="background:' + TEAL + '"></span>Program Builder</h2><p class="sub">' + sub + '</p></div></div>'
+      + '<div class="pb-tabs pb-noprint">' + [['dash', 'Dashboard'], ['forms', 'Forms'], ['kpis', 'Programs and KPIs'], ['improve', 'Improvements'], ['library', 'Library']].map(function (t) {   /* WA v347: Forms */
+        return '<button type="button" data-pbtab="' + t[0] + '"' + (P.tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>';
+  }
+  function filters() {
+    return '<div class="pb-bar pb-noprint"><select data-pbrange>' + [['year', 'Last 12 months'], ['fy', 'This fiscal year'], ['lastfy', 'Last fiscal year'], ['q', 'Last 3 months'], ['cal', 'This calendar year'], ['all', 'Since we started']].map(function (o) {
+      return '<option value="' + o[0] + '"' + (P.range === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+      + '<select data-pbcity>' + [['', 'Montreal and Toronto'], ['Montreal', 'Montreal'], ['Toronto', 'Toronto']].map(function (o) { return '<option value="' + o[0] + '"' + (P.city === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+      + (P.tab === 'dash' ? '<button type="button" class="pb-btn" data-pbprint="1">Print or save as PDF</button>' : '') + '</div>';
+  }
+  function dashHtml() {
+    var d = P.data, r = range();
+    if (!d) return '<p class="pb-empty">' + (P.err ? E(P.err) : 'Loading the numbers…') + '</p>';
+    var pe = d.people || {}, v = d.volunteers || {}, sv = d.servings || [];
+    var meals = sv.reduce(function (n, s) { return n + (Number(s.meals) || 0); }, 0);
+    var sat = pct((Number((v.overall || {}).excellent) || 0) + (Number((v.overall || {}).good) || 0), sum(v.overall));
+    var back = pct(Number((v.again || {}).yes) || 0, sum(v.again));
+    var tiles = [[pe.total || 0, 'people counted on the tally'], [sv.length, 'servings held'], [meals || '–', 'meals served (team leaders)'], [(d.ratings || {}).meal != null ? d.ratings.meal + ' / 5' : '–', 'meal rating from the people we serve'],
+      [v.responses || 0, 'volunteer survey answers'], [sat != null ? sat + '%' : '–', 'volunteers who had a good or excellent day'], [back != null ? back + '%' : '–', 'volunteers who want to come back'], [d.clothing || 0, 'clothing items given'], [d.conversations || 0, 'real conversations (community leads)']];
+    var h = '<p class="pb-note">' + E(r.label) + (P.city ? ' · ' + E(P.city) : ' · Montreal and Toronto') + '. People served come from the tally (and, before November 2026, the WA Event Tracking Form); everything else from the surveys the Hub texts after each serving' + ((d.history || {}).forms ? ' and the earlier Google Forms' : '') + '.</p>';
+    h += '<div class="pb-tiles">' + tiles.map(function (t) { return '<div class="pb-tile"><b>' + E(t[0]) + '</b><span>' + E(t[1]) + '</span></div>'; }).join('') + '</div>';
+    h += '<div class="pb-grid">'
+      + '<div class="pb-card"><h3>Who we serve: age</h3>' + bars(pe.age, AGE) + '</div>'
+      + '<div class="pb-card"><h3>Who we serve: sex</h3>' + bars(pe.sex, SEX) + '</div>'
+      + '<div class="pb-card"><h3>Indigenous</h3>' + bars(pe.background, BG) + '</div>'
+      + '<div class="pb-card"><h3>Meals</h3>' + bars(pe.meal, MEAL) + '</div>'
+      + '<div class="pb-card"><h3>Needs we heard</h3>' + bars(d.needs, NEED) + '</div>'
+      + '<div class="pb-card"><h3>What slowed the serving</h3>' + bars(d.barriers, BARR) + '</div>'
+      + '<div class="pb-card"><h3>Volunteers: their day</h3>' + bars(v.overall, OVR) + '</div>'
+      + '<div class="pb-card"><h3>Volunteers: communication was clear</h3>' + bars(v.communication, COMM) + '</div>'
+      + '</div>';
+    h += '<div class="pb-card" style="margin:0 0 18px"><h3>Every serving</h3>' + (sv.length ? '<div style="overflow-x:auto"><table class="pb-t"><thead><tr><th>Date</th><th>City</th><th>People (tally)</th><th>Meals</th><th>Volunteers confirmed</th><th>Survey answers</th><th>Meal rating</th><th>Service rating</th></tr></thead><tbody>'
+      + sv.slice().reverse().map(function (s) { return '<tr><td>' + E(s.date) + '</td><td>' + E(s.city) + '</td><td>' + (s.tally || '–') + '</td><td>' + (s.meals != null ? s.meals : (s.planned ? s.planned + ' planned' : '–')) + '</td><td>' + (s.confirmed || '–') + '</td><td>' + (s.responses || '–') + '</td><td>' + (s.meal_rating != null ? s.meal_rating : '–') + '</td><td>' + (s.service_rating != null ? s.service_rating : '–') + '</td></tr>'; }).join('')
+      + '</tbody></table></div>' : '<p class="pb-empty">No servings in this period.</p>') + '</div>';
+    var vs = (d.voices || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    h += '<div class="pb-card"><h3>What people said</h3>' + (vs.length ? vs.slice(0, 40).map(function (q) {
+      return '<div class="pb-q">' + E(q.text) + '<small>' + E(KIND[q.kind] || q.kind) + ' · ' + E(ROLE[q.role] || q.role) + ' · ' + E(q.date) + (q.city && !P.city ? ' · ' + E(q.city) : '') + '</small></div>'; }).join('') : '<p class="pb-empty">No comments in this period yet.</p>') + '</div>';
+    return h;
+  }
+  function autoVal(key) {
+    var d = P.data; if (!d) return null; var v = d.volunteers || {};
+    switch (key) {
+      case 'people_served': return (d.people || {}).total || 0;
+      case 'servings': return (d.servings || []).length;
+      case 'meals': return (d.servings || []).reduce(function (n, s) { return n + (Number(s.meals) || 0); }, 0);
+      case 'clothing_given': return d.clothing || 0;
+      case 'conversations': return d.conversations || 0;
+      case 'meal_rating': return (d.ratings || {}).meal;
+      case 'survey_responses': return v.responses || 0;
+      case 'volunteer_satisfaction': return pct((Number((v.overall || {}).excellent) || 0) + (Number((v.overall || {}).good) || 0), sum(v.overall));
+      case 'volunteer_return': return pct(Number((v.again || {}).yes) || 0, sum(v.again));
+    }
+    return null;
+  }
+  function kpiHtml() {
+    if (!P.kpis) return '<p class="pb-empty">Loading the indicators…</p>';
+    var r = range(), month = new Date(); var per = month.getFullYear() + '-' + String(month.getMonth() + 1).padStart(2, '0') + '-01';
+    var cityK = P.city || 'Montreal';
+    var vals = P.kv || [];
+    function total(id) { return vals.filter(function (x) { return x.kpi_id === id && x.period >= r.from && x.period <= r.to && (!P.city || x.city === P.city); }).reduce(function (n, x) { return n + (Number(x.value) || 0); }, 0); }
+    function thisMonth(id) { var x = vals.filter(function (y) { return y.kpi_id === id && y.period === per && y.city === cityK; })[0]; return x ? x.value : ''; }
+    var progs = []; P.kpis.forEach(function (k) { if (progs.indexOf(k.program) < 0) progs.push(k.program); });
+    return '<p class="pb-note">' + E(r.label) + '. The Hub counts the indicators marked "counted"; enter the others once a month for ' + E(cityK) + ' (pick Toronto above for Toronto’s).</p>'
+      + progs.map(function (p) {
+        return '<div class="pb-card" style="margin:0 0 12px"><h3>' + E(p) + '</h3><table class="pb-t"><thead><tr><th>Indicator</th><th>For the period</th><th>Target</th><th class="pb-noprint">This month</th></tr></thead><tbody>'
+          + P.kpis.filter(function (k) { return k.program === p; }).map(function (k) {
+            var a = k.auto_key ? autoVal(k.auto_key) : total(k.id);
+            return '<tr><td>' + E(k.indicator) + (k.auto_key ? ' <small style="color:#6B6A66">counted</small>' : '') + '</td><td><b>' + (a == null ? '–' : E(a)) + '</b> <small style="color:#6B6A66">' + E(k.unit || '') + '</small></td>'
+              + '<td><input class="pb-in" style="width:80px" type="number" data-pbtarget="' + k.id + '" value="' + (k.target == null ? '' : E(k.target)) + '" aria-label="Target"></td>'
+              + '<td class="pb-noprint">' + (k.auto_key ? '<small style="color:#6B6A66">automatic</small>' : '<input class="pb-in" style="width:80px" type="number" data-pbkv="' + k.id + '" data-period="' + per + '" value="' + E(thisMonth(k.id)) + '" aria-label="This month">') + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }).join('');
+  }
+  function impHtml() {
+    if (!P.imp) return '<p class="pb-empty">Loading…</p>';
+    var rows = P.imp.filter(function (x) { return !P.city || x.city === P.city; });
+    return '<p class="pb-note">What volunteers and the people we serve told us, and what we did about it. Change a status as things move.</p>'
+      + '<div class="pb-card pb-noprint" style="margin:0 0 12px"><h3>Add one</h3><div class="pb-bar" style="margin:0"><input class="pb-in" id="pbIssue" placeholder="What we heard" style="flex:2 1 220px"><input class="pb-in" id="pbAction" placeholder="What we will do" style="flex:2 1 220px"><input class="pb-in" id="pbOwner" placeholder="Who owns it" style="flex:1 1 120px"><button type="button" class="pb-btn pri" data-pbimpadd="1">Add</button></div></div>'
+      + (rows.length ? '<div class="pb-card"><table class="pb-t"><thead><tr><th>What we heard</th><th>What we are doing</th><th>Owner</th><th>Status</th></tr></thead><tbody>' + rows.map(function (x) {
+        return '<tr><td>' + E(x.issue) + (x.source ? '<br><small style="color:#6B6A66">' + E(x.source) + '</small>' : '') + '</td><td>' + E(x.action || '') + '</td><td>' + E(x.owner || '') + '</td><td><select class="pb-in" data-pbimpst="' + x.id + '">' + [['planned', 'Planned'], ['in_progress', 'In progress'], ['done', 'Done']].map(function (o) { return '<option value="' + o[0] + '"' + (x.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></td></tr>';
+      }).join('') + '</tbody></table></div>' : '<p class="pb-empty">Nothing logged for this city yet.</p>');
+  }
+  function libHtml() {
+    if (!P.lib) return '<p class="pb-empty">Loading…</p>';
+    var groups = [['guide', 'Guides and SOPs'], ['survey', 'Surveys (the Google Forms are retired; their answers are on the dashboard)'], ['plan', 'Plans and trackers'], ['role', 'Role descriptions'], ['partnership', 'Partnerships'], ['report', 'Presentations and summaries'], ['admin', 'Admin (leaders only)'], ['other', 'Other']];
+    var pull = P.pull ? (function () { try { var x = typeof P.pull === 'string' ? JSON.parse(P.pull) : P.pull; return x.at ? new Date(x.at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }) : ''; } catch (e) { return ''; } })() : '';
+    return '<p class="pb-note">The Program Development shared drive, read every night' + (pull ? ' (last read ' + E(pull) + ')' : '') + '. Edit the files in Drive; they open from here.</p>'
+      + groups.map(function (g) {
+        var fs = P.lib.filter(function (f) { return (f.kind || 'other') === g[0]; }); if (!fs.length) return '';
+        return '<div class="pb-card pb-lib" style="margin:0 0 12px"><h3>' + E(g[1]) + '</h3><ul style="margin:0;padding-left:18px">' + fs.map(function (f) {
+          return '<li><a href="' + E(f.url || '#') + '" target="_blank" rel="noopener">' + E(f.name) + '</a> <small>' + E(f.folder || '') + (f.modified_time ? ' · ' + E(String(f.modified_time).slice(0, 10)) : '') + '</small></li>'; }).join('') + '</ul></div>';
+      }).join('');
+  }
+  function paint() {
+    var sec = document.getElementById('programs'); if (!sec) return;
+    css();
+    try { document.title = 'Program Builder · Welfare Avenue Hub'; } catch (e) { /* fine */ }
+    if (!staff() || !canSee()) { sec.innerHTML = head('The Program Development team’s app.') + '<p class="pb-empty">Program Builder is for the Program Development and operations teams. Ask an admin for access.</p>'; return; }
+    var body = P.tab === 'forms' ? (window.w347 && w347.html ? w347.html() : '') : P.tab === 'kpis' ? kpiHtml() : P.tab === 'improve' ? impHtml() : P.tab === 'library' ? libHtml() : dashHtml();
+    sec.innerHTML = head('What the people we serve, our volunteers and our community leads tell us, in one place, for reporting and for making the programs better.')
+      + (P.tab === 'library' || P.tab === 'forms' ? '' : filters()) + '<div id="pbBody">' + body + '</div>';
+  }
+  async function loadDash() {
+    var r = range(); P.err = '';
+    try { var x = await db.rpc('pb_dashboard', { p_from: r.from, p_to: r.to, p_city: P.city || null }); if (x.error) throw x.error; P.data = x.data; }
+    catch (e) { P.data = null; P.err = 'Could not load the numbers: ' + String((e && e.message) || e).slice(0, 120); }
+  }
+  async function load(what) {
+    if (!db) return;
+    try {
+      if (!what || what === 'dash' || what === 'kpis') await loadDash();
+      if (!what || what === 'kpis') { var k = await db.from('pb_kpis').select('*').eq('active', true).order('sort'); P.kpis = k.data || []; var v = await db.from('pb_kpi_values').select('*'); P.kv = v.data || []; }
+      if (!what || what === 'improve') { var i = await db.from('pb_improvements').select('*').order('status').order('created_at', { ascending: false }); P.imp = i.data || []; }
+      if (what === 'forms' && window.w347 && w347.load) await w347.load();   /* WA v347 */
+      if (!what || what === 'library') { var l = await db.from('pb_library').select('*').eq('gone', false).order('name'); P.lib = l.data || []; var c = await db.from('app_config').select('value').eq('key', 'program_pull').maybeSingle(); P.pull = c.data ? c.data.value : null; }
+    } catch (e) { console.warn('w298 load', e); }
+    paint();
+  }
+  function show(h) {
+    var parts = String(h || '').split('/'); var t = parts[1];
+    P.tab = t === 'kpis' || t === 'improve' || t === 'library' || t === 'forms' ? t : 'dash';
+    paint(); load(P.tab);
+  }
+  document.addEventListener('click', async function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('#programs [data-pbtab],#programs [data-pbprint],#programs [data-pbimpadd]') : null; if (!t) return;
+    if (t.hasAttribute('data-pbtab')) { var v = t.getAttribute('data-pbtab'); location.hash = v === 'dash' ? '#programs' : '#programs/' + v; return; }
+    if (t.hasAttribute('data-pbprint')) { document.body.classList.add('pb-printing'); setTimeout(function () { window.print(); setTimeout(function () { document.body.classList.remove('pb-printing'); }, 500); }, 50); return; }
+    if (t.hasAttribute('data-pbimpadd')) {
+      var iss = (document.getElementById('pbIssue') || {}).value || ''; if (!iss.trim()) { say('Say what we heard first'); return; }
+      var row = { issue: iss.trim(), action: ((document.getElementById('pbAction') || {}).value || '').trim() || null, owner: ((document.getElementById('pbOwner') || {}).value || '').trim() || null, city: P.city || 'Montreal', source: 'Added in Program Builder', updated_by: me() };
+      t.disabled = true; var r = await db.from('pb_improvements').insert(row); t.disabled = false;
+      if (r.error) { say('Could not add it: ' + r.error.message.slice(0, 80)); return; }
+      say('Added to the improvement log'); load('improve');
+    }
+  });
+  document.addEventListener('change', async function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#programs')) return;
+    if (t.hasAttribute('data-pbrange')) { P.range = t.value; P.data = null; paint(); load(P.tab); return; }
+    if (t.hasAttribute('data-pbcity')) { P.city = t.value; P.data = null; paint(); load(P.tab); return; }
+    if (t.hasAttribute('data-pbimpst')) { var r = await db.from('pb_improvements').update({ status: t.value, updated_at: new Date().toISOString(), updated_by: me() }).eq('id', t.getAttribute('data-pbimpst')); say(r.error ? 'Could not save' : 'Saved'); return; }
+    if (t.hasAttribute('data-pbtarget')) { var v1 = t.value === '' ? null : Number(t.value); var r1 = await db.from('pb_kpis').update({ target: v1, updated_at: new Date().toISOString(), updated_by: me() }).eq('id', t.getAttribute('data-pbtarget')); say(r1.error ? 'Could not save' : 'Target saved'); return; }
+    if (t.hasAttribute('data-pbkv')) {
+      var id = Number(t.getAttribute('data-pbkv')), per = t.getAttribute('data-period'), city = P.city || 'Montreal';
+      var r2 = t.value === '' ? await db.from('pb_kpi_values').delete().match({ kpi_id: id, period: per, city: city })
+        : await db.from('pb_kpi_values').upsert({ kpi_id: id, period: per, city: city, value: Number(t.value), updated_at: new Date().toISOString(), updated_by: me() }, { onConflict: 'kpi_id,period,city' });
+      say(r2.error ? 'Could not save' : 'Saved for ' + city); load('kpis');
+    }
+  });
+  function register() {
+    if (!window.WA_NAV || typeof WA_NAV.register !== 'function') return;
+    if (!WA_NAV.pages.some(function (p) { return p.id === 'programs'; })) WA_NAV.register({ id: 'programs', label: 'Program Builder', group: 'apps', dot: TEAL, gate: 'member', onShow: function (h) { show(h); } });
+    try { if (window.w272 && typeof window.w272.paint === 'function') window.w272.paint(); } catch (e) { /* fine */ }
+  }
+  /* ---------- the page tour (wave122's engine; trainings row tour:programs) ---------- */
+  function addTour() {
+    try {
+      var W = window.w122; if (!W || !W.tours) return false; if (W.tours.programs) return true;
+      var OPT = { opt: 1 };
+      var Tt = function (sel, t, p, o) { var x = { s: sel, t: t, p: p }; if (o) Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; };
+      W.tours.programs = { tab: 'programs', icon: 'target', hash: '#programs', steps: [
+        Tt('#programs .w116top', 'Program Builder', 'The Program Development team’s app: what the people we serve, our volunteers and our community leads tell us, in one place.'),
+        Tt('#programs .pb-bar', 'The period and the city', 'Pick a period (the fiscal year runs October to September) and Montreal, Toronto or both. Print or save as PDF gives you a report for the board or a funder.', OPT),
+        Tt('#programs .pb-tiles', 'The headline numbers', 'People served come from the tally the team leader and community lead tap on their own page at each serving. The rest come from the surveys the Hub texts after every serving.', OPT),
+        Tt('#programs [data-pbtab="kpis"]', 'Programs and KPIs', 'The three programs and their indicators. The Hub fills the ones it counts; enter the others once a month.', OPT),
+        Tt('#programs [data-pbtab="improve"]', 'Improvements', 'What we heard and what we are doing about it. Keep the statuses current: it is our "you said, we did".', OPT),
+        Tt('#programs [data-pbtab="library"]', 'Library', 'The Program Development drive, read every night: guides, plans, role descriptions and partnership templates.', OPT)
+      ] };
+      return true;
+    } catch (e) { return false; }
+  }
+  if (!addTour()) { var tries = 0, iv = setInterval(function () { if (addTour() || ++tries > 40) clearInterval(iv); }, 500); }
+  if (typeof startApp === 'function') {
+    var __sa298 = startApp;
+    startApp = async function () {
+      var out = await __sa298.apply(this, arguments);
+      try { register(); if (decodeURIComponent(location.hash || '').replace(/^#/, '').split('/')[0] === 'programs') { try { applyHash(); } catch (e) { /* fine */ } } } catch (e) { console.warn('wave298 boot', e); }
+      return out;
+    };
+  }
+  window.w298 = { show: show, load: load, state: function () { return P; } };
+})();

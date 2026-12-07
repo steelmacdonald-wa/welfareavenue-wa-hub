@@ -20,7 +20,7 @@
    ===================================================================== */
 (function () {
   if (window.__wa138) return; window.__wa138 = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', INK = '#1F201E', MUTED = '#797773', SLACK = '#4A154B';
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', FLAG = '#B3402F', INK = '#1F201E', MUTED = '#585B57', SLACK = '#4A154B';
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var PAL = [['#103F39', '#FFFAF2'], ['#DCA527', '#1F201E'], ['#2A8C7A', '#FFFAF2'], ['#E9DCC4', '#103F39'], ['#8C6A2E', '#FFFAF2'], ['#B3402F', '#FFFAF2']];

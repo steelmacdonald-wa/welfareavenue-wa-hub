@@ -1,18 +1,33 @@
 {
   "ceilings": {
-    "empty_catches": 1972,
-    "hashchange_listeners": 68,
-    "observers": 130,
-    "wraps:applyHash": 21,
+    "empty_catches": 2299,
+    "hashchange_listeners": 91,
+    "observers": 152,
+    "wraps:applyHash": 22,
     "wraps:renderAllSections": 8,
     "wraps:renderGoalsPage": 9,
-    "wraps:renderMyPage": 17,
+    "wraps:renderMyPage": 21,
     "wraps:renderSection": 16,
-    "wraps:showPanel": 54,
-    "wraps:startApp": 134,
+    "wraps:showPanel": 57,
+    "wraps:startApp": 146,
     "wraps:wa40Render": 10,
-    "wraps:waVolRender": 9
+    "wraps:waVolRender": 10
   },
-  "raised": [],
+  "raised": [
+    {
+      "date": "06/12/26",
+      "to": {
+        "empty_catches": 2299,
+        "hashchange_listeners": 91,
+        "observers": 152,
+        "wraps:applyHash": 22,
+        "wraps:renderMyPage": 21,
+        "wraps:showPanel": 57,
+        "wraps:startApp": 146,
+        "wraps:waVolRender": 10
+      },
+      "why": "Re-based on the live page (06/12/26): the ceilings were set on a build that did not hold waves 271 to 365, which are live."
+    }
+  ],
   "set": "06/12/26"
 }

@@ -25,14 +25,14 @@
   var css = document.createElement('style');
   css.textContent =
     '.w105card table{width:100%;border-collapse:collapse;font-size:12px;}' +
-    '.w105card th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--wa-muted,#797773);padding:4px 6px;}' +
+    '.w105card th{text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--wa-muted,#585B57);padding:4px 6px;}' +
     '.w105card td{padding:5px 6px;border-top:1px solid rgba(127,127,127,.18);vertical-align:top;}' +
-    '.w105mut{color:var(--wa-muted,#797773);font-size:11px;}' +
+    '.w105mut{color:var(--wa-muted,#585B57);font-size:11px;}' +
     '.w105pend{background:rgba(255,171,0,.14);color:#a06f00;border-radius:6px;padding:1px 8px;font-size:10.5px;font-weight:700;}' +
     '.w105ok{background:rgba(16,63,57,.14);color:#103F39;border-radius:6px;padding:1px 8px;font-size:10.5px;font-weight:700;}' +
     '.w105no{background:rgba(255,62,29,.12);color:#c4402a;border-radius:6px;padding:1px 8px;font-size:10.5px;font-weight:700;}' +
     '.w105form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px dashed #DEE0D8;}' +
-    '.w105form label{display:block;font-size:10.5px;font-weight:700;color:var(--wa-muted,#797773);margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em;}' +
+    '.w105form label{display:block;font-size:10.5px;font-weight:700;color:var(--wa-muted,#585B57);margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em;}' +
     '.w105form select,.w105form input{padding:7px 10px;font-size:13px;}' +
     '.w105sign{background:#FFFAF2;border:1px solid rgba(16,63,57,.35);border-radius:10px;padding:10px 12px;margin:8px 0;}' +
     '.w105sign b{color:#103F39;}';
@@ -450,7 +450,9 @@
         if (mine[p.key]) {
           html += '<div class="w105sign"><b>' + esc(p.title) + '</b> <span class="w105ok">signed ' + esc(String(mine[p.key]).slice(0, 10)) + '</span> <a class="w105mut" href="' + esc(p.url) + '" target="_blank" rel="noopener">read again</a></div>';
         } else {
-          html += '<div class="w105sign"><b>' + esc(p.title) + '</b><div style="margin-top:6px"><a class="btn ghost mini" href="' + esc(p.url) + '" target="_blank" rel="noopener" style="text-decoration:none">Open and read</a> <button class="btn mini" data-w105sk="' + esc(p.key) + '">I have read and reviewed this</button></div></div>';
+          /* wave279: the button waits for the reading time (wa279Pol, parts279/b_hooks.js): "Sign in N min", then the old label */
+          var W = window.wa279Pol, OK = 'I have read and reviewed this', v = W ? W.view(p.key, OK, true) : { dis: false, txt: OK };
+          html += '<div class="w105sign"><b>' + esc(p.title) + '</b><div style="margin-top:6px"><a class="btn ghost mini" href="' + esc(p.url) + '" target="_blank" rel="noopener" style="text-decoration:none" data-w279polopen="' + esc(p.key) + '">Open and read</a> <button class="btn mini" data-w105sk="' + esc(p.key) + '"' + (W ? W.attrs(p.key, OK, true) : '') + (v.dis ? ' disabled' : '') + '>' + esc(v.txt) + '</button></div></div>';
         }
       });
       card.innerHTML = html;
@@ -458,9 +460,10 @@
       else panel.appendChild(card);
       card.querySelectorAll('[data-w105sk]').forEach(function (b) {
         b.addEventListener('click', async function () {
-          this.disabled = true;
+          this.disabled = true; this.setAttribute('aria-busy', 'true');
           var ins = await db.from('wa_policy_signoffs').insert({ email: me.email, name: me.name, policy_key: this.getAttribute('data-w105sk') });
-          if (ins.error) { this.disabled = false; toast('Could not record the sign-off'); return; }
+          /* wave279: the database's refusal ("Read it for N more minutes first") shows as it is */
+          if (ins.error) { this.disabled = false; this.removeAttribute('aria-busy'); toast(String(ins.error.message || '') || 'Could not record the sign-off'); if (window.wa279Pol) { window.wa279Pol.reload(); window.wa279Pol.refresh(); } return; }
           toast('Sign-off recorded, thank you');
           card.remove();
           w105SignCard(panel, id, prepend);

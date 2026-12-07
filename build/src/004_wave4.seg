@@ -10,7 +10,7 @@
    ===================================================================== */
 (function () {
   var css = ''
-    + ':root{--wa-ink:#1F201E;--wa-green:#103F39;--wa-green-soft:#5d9070;--wa-gold:#6F64AB;--wa-gold-soft:#e6def7;--wa-paper:#F4F2EA;--wa-line:#dfd7c9;--wa-text:#262523;--wa-muted:#797773;}'
+    + ':root{--wa-ink:#1F201E;--wa-green:#103F39;--wa-green-soft:#5d9070;--wa-gold:#6F64AB;--wa-gold-soft:#e6def7;--wa-paper:#F4F2EA;--wa-line:#dfd7c9;--wa-text:#262523;--wa-muted:#585B57;}'
     + '.wa-logo{background:#6F64AB;color:#FFFAF2;}'
     + '.setup-banner{color:#3d2f7a;}'
     + '.wn-badge{color:#FFFAF2;}'
@@ -227,7 +227,7 @@ async function renderInfoPage() {
   body.innerHTML = kinds.map(function (K) {
     var rows = INFO_CACHE.filter(function (i) { return i.kind === K.k; });
     return '<h3>' + K.title + '</h3>' + K.note + (rows.length ? rows.map(function (i) {
-      var dep = i.department && DEPT_LABEL[i.department] ? '<span class="dep" style="background:' + (DEPT_COLOR[i.department] || "#797773") + '">' + DEPT_LABEL[i.department] + '</span>' : '';
+      var dep = i.department && DEPT_LABEL[i.department] ? '<span class="dep" style="background:' + (DEPT_COLOR[i.department] || "#585B57") + '">' + DEPT_LABEL[i.department] + '</span>' : '';
       var main2 = '<span class="lbl">' + esc(i.label) + '</span>' + dep;
       if (K.k === "password") {
         main2 += (i.username ? ' <span style="color:var(--wa-muted);font-size:12px;">' + esc(i.username) + '</span>' : '')
@@ -375,7 +375,7 @@ function waInitChat() {
           b.dataset.tab = "importantinfo";
           b.innerHTML = '<span class="tabdot" style="background:#6F64AB"></span>Important info';
           var act = document.getElementById("actTabBtn");
-          if (act) bar.insertBefore(b, act); else bar.appendChild(b);
+          if (act && act.parentNode === bar) bar.insertBefore(b, act); else bar.appendChild(b); /* wave366: Activity may already sit in a menu group */
         }
         waInitChat();
       }

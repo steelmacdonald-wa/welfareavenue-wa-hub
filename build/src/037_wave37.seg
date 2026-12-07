@@ -13,7 +13,7 @@
    ===================================================================== */
 
 var WA37 = { tmpl: [], onbs: [], steps: [], loaded: false };
-var WA37_WEEK_ORDER = { 'WEEK 1': 1, 'WEEK 2': 2, 'WEEK 3': 3, 'WEEK 4': 4, '60 DAYS': 5 };
+var WA37_WEEK_ORDER = { 'WEEK 1': 1, 'WEEK 2': 2, 'WEEK 3': 3, 'WEEK 4': 4, '60 DAYS': 5, '90 DAYS': 6 };   /* wave279: 90 DAYS is part of every plan */
 
 (function () {
   if (document.getElementById('wa37css')) return;
@@ -33,12 +33,12 @@ var WA37_WEEK_ORDER = { 'WEEK 1': 1, 'WEEK 2': 2, 'WEEK 3': 3, 'WEEK 4': 4, '60 
     '.w37step.child{margin-left:26px;}' +
     '.w37step .nm{font-size:13.5px;font-weight:600;color:var(--wa-ink,#103F39);}' +
     '.w37step .nm .pr{font-size:10px;border:1px solid #c87a2f;color:#c87a2f;border-radius:999px;padding:0 7px;margin-left:6px;vertical-align:middle;}' +
-    '.w37step .ds{font-size:12.5px;color:#797773;line-height:1.5;margin-top:2px;}' +
+    '.w37step .ds{font-size:12.5px;color:#585B57;line-height:1.5;margin-top:2px;}' +
     '.w37step .ds a{color:#103F39;}' +
-    '.w37step.done .nm{color:#797773;text-decoration:line-through;}' +
+    '.w37step.done .nm{color:#585B57;text-decoration:line-through;}' +
     '.w37hr-row{display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #F4F2EA;font-size:13px;flex-wrap:wrap;}' +
     '.w37hr-row b{min-width:110px;}' +
-    '.w37hr-row .mini{font-size:11px;color:#797773;}' +
+    '.w37hr-row .mini{font-size:11px;color:#585B57;}' +
     '.w37edit{font-size:11.5px;color:#103F39;cursor:pointer;text-decoration:underline;}';
   document.head.appendChild(st);
 })();
@@ -101,7 +101,7 @@ async function wa37Mount() {
     var p = wa37Pct(mine.id);
     html += '<h3>' + (mine.status === 'completed' ? 'Your onboarding: complete!' : 'Your onboarding') + '</h3>'
       + '<div style="display:flex;gap:10px;align-items:center;margin:4px 0 10px"><span class="w37bar"><i style="width:' + p.pct + '%"></i></span>'
-      + '<b style="font-size:13px;color:#103F39">' + p.pct + '%</b><span style="font-size:12px;color:#797773">' + p.done + ' of ' + p.total + ' steps</span></div>'
+      + '<b style="font-size:13px;color:#103F39">' + p.pct + '%</b><span style="font-size:12px;color:#585B57">' + p.done + ' of ' + p.total + ' steps</span></div>'
       + '<p class="read" style="margin:0 0 8px">Each module below opens up. Work top to bottom, tick things off as you go, and lean on your onboarding channel whenever something is unclear. The '
       + '<a href="https://docs.google.com/document/d/1OWeVlCHCSLPMCDD7DbfpO_OidcuBvPRvRNE5VueqWpg/edit" target="_blank" rel="noopener" style="color:#103F39">Onboarding SOP</a> is the companion doc.</p>'
       + wa37Checklist(mine, true);
@@ -173,7 +173,7 @@ async function wa37Profile(mid) {
     var html = '<div class="w37profbar" style="display:flex;gap:10px;align-items:center;margin:2px 0 10px;max-width:520px">'
       + '<span style="font-size:12px;font-weight:700;color:#103F39;white-space:nowrap">Onboarding' + (o.status === 'completed' ? ': complete' : '') + '</span>'
       + '<span class="w37bar"><i style="width:' + p.pct + '%"></i></span>'
-      + '<span style="font-size:12px;color:#797773;white-space:nowrap">' + p.done + ' of ' + p.total + '</span></div>';
+      + '<span style="font-size:12px;color:#585B57;white-space:nowrap">' + p.done + ' of ' + p.total + '</span></div>';
     if (stats) stats.insertAdjacentHTML('afterend', html);
     else card.insertAdjacentHTML('afterbegin', html);
   } catch (e) { /* non-fatal */ }
@@ -213,13 +213,24 @@ if (typeof wa36Render === 'function') {
         var row = null;
         WA37.steps.forEach(function (s) { if (String(s.id) === String(sid)) { s.done = patch.done; s.done_at = patch.done_at; s.done_by = patch.done_by; row = s; } });
         if (row) {
-          var p = wa37Pct(row.onboarding_id);
+          var p = (typeof window.wa37PctRaw === 'function' ? window.wa37PctRaw : wa37Pct)(row.onboarding_id);
           var o = WA37.onbs.filter(function (x) { return String(x.id) === String(row.onboarding_id); })[0];
-          if (o && p.total > 0 && p.done === p.total && o.status === 'active') {
+          /* wave285: complete when every row is ticked, or when the one progress rule's facts are all known and every real step is done (window.w285.completeKnown) */
+          var W285 = window.w285, full = W285 && typeof W285.completeKnown === 'function' ? W285.completeKnown(row.onboarding_id) : (p.total > 0 && p.done === p.total);
+          if (o && full && o.status === 'active') {
+            /* wave285: the rows the rule counted (a header whose steps are done, a step setup covered or done in the Academy) are written done first, so the table says what people saw */
+            try {
+              var fill = W285 && typeof W285.derivedRows === 'function' ? W285.derivedRows(row.onboarding_id) : [];
+              for (var fi = 0; fi < fill.length; fi++) {
+                var fp = { done: true, done_at: new Date().toISOString(), done_by: fill[fi].by };
+                var fr = await db.from('onboarding_steps').update(fp).eq('id', fill[fi].id);
+                if (!fr.error) WA37.steps.forEach(function (s) { if (String(s.id) === String(fill[fi].id)) { s.done = true; s.done_at = fp.done_at; s.done_by = fp.done_by; } });
+              }
+            } catch (e3) { /* the plan is still complete by the rule */ }
             await db.from('onboardings').update({ status: 'completed', completed_at: new Date().toISOString() }).eq('id', o.id);
             o.status = 'completed';
             toast('Onboarding complete. Congratulations!');
-          } else if (o && o.status === 'completed' && p.done < p.total) {
+          } else if (o && o.status === 'completed' && !full && p.done < p.total) {
             await db.from('onboardings').update({ status: 'active', completed_at: null }).eq('id', o.id);
             o.status = 'active';
             toast('Saved');

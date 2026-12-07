@@ -52,7 +52,7 @@
     { k: 'hours', l: 'Hours', ic: 'target', g: 'People', tab: null, d: 'Time given through The Loop against each person\u2019s weekly minimum, what people shared, and who came to their team\u2019s meetings.' },
     { k: 'timeoff', l: 'Time off', ic: 'cal', g: 'People', tab: null, d: 'Requests waiting on a decision, logging time off, and the days taken this fiscal year.' },
     { k: 'recognition', l: 'Recognition', ic: 'star', g: 'People', tab: 'people', d: 'Shout-outs: good work, noticed. They also rotate on the loading screen.' },
-    { k: 'applications', l: 'Applications', ic: 'search', g: 'Hiring', tab: 'recruitment', d: 'Every application from hub@ and the job boards, by stage. Drag a card to move it, or open it to read, decide and take notes.' },
+    { k: 'applications', l: 'Applications', ic: 'search', g: 'Hiring', tab: 'recruitment', d: 'Every application from hub@ and the job boards, one stage at a time. Open someone to read, decide and take notes.' },
     { k: 'positions', l: 'Positions', ic: 'list', g: 'Hiring', tab: 'recruitment', d: 'Every role by department, from the HR drive: its job description, CVs, applications and the people who hold it.' },
     { k: 'playbook', l: 'Playbook', ic: 'book', g: 'Hiring', tab: 'recruitment', d: 'How we recruit: the playbook, interview and offer templates, and the team structure.' },
     { k: 'onboarding', l: 'Onboarding', ic: 'clip', g: 'Growth', tab: 'onboarding', d: 'Who is onboarding and how far along, assigning an onboarding, the quizzes and what new members said.' },
@@ -389,14 +389,14 @@
       (window.w199 ? w199.barBits() : '') + btn('Refresh', 'data-w197a="reload"', 'sm') + '</div>';
     var cols = STAGES.map(function (s) {
       var list = rows.filter(function (c) { return c.status === s[0] || (s[0] === 'new' && !c.status); });
-      if (s[0] === 'hired') list = list.filter(function (c) { return daysIn(c) <= 90; });
+      if (s[0] === 'hired') list = list.filter(function (c) { return daysIn(c) <= 90 && !(window.w354 && w354.doneHire && w354.doneHire(c)); });   /* wave357: onboarded hires move to Closed */
       list.sort(function (a, b) { if (window.w199 && w199.sortGrade()) { var d = w199.gradeAvg(b) - w199.gradeAvg(a); if (d) return d; } if (s[0] === 'interview') return String(a.interview_at || '9').localeCompare(String(b.interview_at || '9')); return String(a.created_at).localeCompare(String(b.created_at)); });   /* wave199: interviews in date order, the ones with no time last */
       return '<div class="w197col" data-w197col="' + s[0] + '"><h4>' + E(s[1]) + ' <small>' + list.length + '</small></h4>' + (list.length ? list.map(function (c) { return candCard(c); }).join('') : '<p class="w197note" style="margin:4px">' + (s[0] === 'new' ? 'No new applications.' : 'Drop a card here.') + '</p>') + '</div>';
     }).join('');
-    var closed = rows.filter(function (c) { return c.status === 'declined' || c.status === 'withdrawn' || c.status === 'volunteering'; });
+    var closed = rows.filter(function (c) { return c.status === 'declined' || c.status === 'withdrawn' || c.status === 'volunteering' || (window.w354 && w354.doneHire && w354.doneHire(c)); });   /* wave357 */
     return bar + '<div class="w197board" id="w197board">' + cols + '</div>' +
-      '<div class="w197closed">' + (closed.length ? '<button type="button" class="w197b sm" data-w197a="closed">' + (S.showClosed ? 'Hide' : 'Show') + ' the ' + closed.length + ' closed (declined, withdrawn or volunteering)</button>' + (S.showClosed ? '<div>' + closed.map(function (c) { return candCard(c, true); }).join('') + '</div>' : '') : '') +
-      '<p class="w197note">Applications emailed to hub@ (label Hub/Recruitment) and from the job boards land in New. Hired shows the last 90 days.</p></div>';
+      '<div class="w197closed">' + (closed.length ? '<button type="button" class="w197b sm" data-w197a="closed">' + (S.showClosed ? 'Hide' : 'Show') + ' the ' + closed.length + ' closed (declined, withdrawn, volunteering or onboarded)</button>' + (S.showClosed ? '<div>' + closed.map(function (c) { return window.w354 && w354.closedCard ? w354.closedCard(c, candCard(c, true)) : candCard(c, true); }).join('') + '</div>' : '') : '') +
+      '<p class="w197note">Applications emailed to hub@ (label Hub/Recruitment) and from the job boards land in New. Hires move to Closed 30 days after Hired, once their onboarding is complete.</p></div>';
   }
   function paintBoard() { var h = host('w197apps'); if (!h) return; var a = document.activeElement, qf = a && a.id === 'w197q'; h.innerHTML = boardHtml(); if (qf) { var x = document.getElementById('w197q'); if (x) { x.focus(); try { x.setSelectionRange(x.value.length, x.value.length); } catch (e) { /* fine */ } } } }
 
@@ -421,8 +421,8 @@
     var s = sheetEl();
     s.innerHTML = '<div class="bk" data-w197a="shut"></div><div class="pn">' + btn('Close', 'data-w197a="shut"', 'sm x') +
       '<h3>' + E(c.name || 'Someone') + '</h3><p class="role">' + E(window.w199 ? w199.roleOf(c) : (c.role || 'No role given')) + ' \u00b7 applied ' + E(ago(c.created_at)) + (c.source ? ' \u00b7 ' + E(c.source) : '') + '</p>' +
-      '<label>Stage</label><div class="stg">' + STAGES.map(function (p) { return '<button type="button" data-w197st="' + p[0] + '" class="' + (c.status === p[0] ? 'on' : '') + '">' + E(p[1]) + '</button>'; }).join('') +
-      CLOSED.map(function (p) { return '<button type="button" data-w197st="' + p[0] + '" class="cl' + (c.status === p[0] ? ' on' : '') + '">' + E(p[1]) + '</button>'; }).join('') + '</div>' +
+      '<label>Stage</label>' + (window.w354 && w354.flow ? w354.flow(c, STAGES, CLOSED) : '<div class="stg">' + STAGES.map(function (p) { return '<button type="button" data-w197st="' + p[0] + '" class="' + (c.status === p[0] ? 'on' : '') + '">' + E(p[1]) + '</button>'; }).join('') +
+      CLOSED.map(function (p) { return '<button type="button" data-w197st="' + p[0] + '" class="cl' + (c.status === p[0] ? ' on' : '') + '">' + E(p[1]) + '</button>'; }).join('') + '</div>') +   /* wave356: the flow, with closing set apart */
       '<div class="next"><b>Next:</b> ' + E(NEXT[c.status || 'new'] || '') + (c.status === 'hired' ? ' ' + btn('Go to Onboarding', 'data-w197go="onboarding"', 'sm pri') : '') + '</div>' +
       '<label>Contact</label><div class="ct">' + (c.email ? '<a href="mailto:' + E(c.email) + '">' + E(c.email) + '</a>' : 'No email') + (c.phone ? '<br><a href="tel:' + E(String(c.phone).replace(/[^\d+]/g, '')) + '">' + E(c.phone) + '</a>' : '') + (links ? '<br>' + links : '') + '</div>' +
       '<div class="acts">' + (c.cv_path ? btn('Open the CV' + (c.cv_name ? ' (' + E(String(c.cv_name).slice(0, 28)) + ')' : ''), 'data-w197cv="' + E(c.cv_path) + '"', 'pri sm') : '<span class="w197pill mut">No CV attached</span>') + (c.mail_id ? '<a class="w197b sm" href="#hubmail">The original email</a>' : '') + '</div>' +
@@ -652,8 +652,9 @@
     if (m) {
       var acts = m.querySelector('.w197acts');
       var src = Array.prototype.slice.call(document.querySelectorAll('#w153bar .w153btn[data-w153act]'));
-      if (!acts && src.length) { acts = document.createElement('div'); acts.className = 'w197acts'; m.appendChild(acts); var help = m.querySelector('.w43help'); if (help) acts.appendChild(help); }
+      if (!acts && src.length) { acts = document.createElement('div'); acts.className = 'w197acts'; m.appendChild(acts); }
       if (acts) {
+        var help = m.querySelector(':scope > .w43help'); if (help) acts.appendChild(help);   /* WA v342: the page help joins the row whenever it arrives (it sat on top of the app's button) */
         var want = src.map(function (b) { return b.getAttribute('data-w153act'); }).join('|');
         if (acts.getAttribute('data-w197a') !== want) {
           Array.prototype.forEach.call(acts.querySelectorAll('[data-w197proxy]'), function (x) { x.remove(); });

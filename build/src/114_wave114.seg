@@ -40,7 +40,7 @@
     if (!body || document.getElementById('w114switch')) return;
     var d = document.createElement('div');
     d.id = 'w114switch';
-    d.style.cssText = 'margin:22px 0 4px;font-size:12px;color:#797773;text-align:center;';
+    d.style.cssText = 'margin:22px 0 4px;font-size:12px;color:#585B57;text-align:center;';
     d.innerHTML = CLASSIC
       ? 'You are on the classic look. <a data-w114sw="new" style="color:' + GREEN + ';cursor:pointer;text-decoration:underline">Try the new look</a>'
       : 'New look. <a data-w114sw="classic" style="color:' + GREEN + ';cursor:pointer;text-decoration:underline">Switch to the classic look</a>';
@@ -76,7 +76,7 @@
 
   var css = ''
     /* ---------- tokens ---------- */
-    + ':root{--wa-paper:#F4F2EA;--wa-card:' + CREAM + ';--wa-line:#DEE0D8;--wa-ink:' + GREEN + ';--wa-text:' + GROUND + ';--wa-muted:#797773;--wa-green:' + GREEN + ';--wa-green-soft:' + GREEN + ';--wa-gold:' + GOLD + ';--wa-gold-soft:#F5E1B5;--wa-flag:#B3402F;}'
+    + ':root{--wa-paper:#F4F2EA;--wa-card:' + CREAM + ';--wa-line:#DEE0D8;--wa-ink:' + GREEN + ';--wa-text:' + GROUND + ';--wa-muted:#585B57;--wa-green:' + GREEN + ';--wa-green-soft:' + GREEN + ';--wa-gold:' + GOLD + ';--wa-gold-soft:#F5E1B5;--wa-flag:#B3402F;}'
     + 'html{background:var(--wa-paper);}'
     + 'body{font-family:' + BODY + ';font-size:15px;line-height:1.5;background:var(--wa-paper);color:var(--wa-text);-webkit-font-smoothing:antialiased;}'
     + 'a{color:' + GREEN + ';}'

@@ -15,7 +15,7 @@
   if (window.__wa85) return; window.__wa85 = true;
 
   var css = document.createElement('style');
-  css.textContent = '.w85p{font-size:12.5px;color:#797773;margin:-6px 0 12px;}';
+  css.textContent = '.w85p{font-size:12.5px;color:#585B57;margin:-6px 0 12px;}';
   document.head.appendChild(css);
 
   /* ---------- 1. purpose lines ---------- */
@@ -27,7 +27,7 @@
     goals: 'Every team\'s quarterly goals, SMART, with tasks and comments.',
     requests: 'How teams ask each other for work, with a form for every kind of ask.',
     importantinfo: 'Logins, links and documents the team reaches for most.',
-    finances: 'The year so far: what came in, what went out, how healthy the numbers are, and the finance work in flight.',   /* wave164: the Overview's line (164_wave164 changes it with the section) */
+    finances: 'Where the money stands, and what needs someone.',   /* wave164: the first section's line (164_wave164 changes it with the section); wave302: Today */
     orgchart: 'Who reports to whom, team by team, with the open positions. Click anyone for their reporting line and profile.',
     training: 'Your onboarding and the training catalog, tracked per person.',
     volunteering: 'The serving programme: events, volunteers, the master SOP and inventory.',

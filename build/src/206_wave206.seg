@@ -78,7 +78,7 @@
     d.textContent = 'Not linked to one of the five goals yet. Link it from Goals (Strategy).';
     desc.insertAdjacentElement('afterend', d);
   }
-  css.textContent += '#projectpage .w206ng{font-size:12.5px;color:var(--wa-muted,#797773);border:1px dashed rgba(16,63,57,.25);border-radius:9px;padding:8px 12px;margin:0 0 14px;max-width:720px;}';
+  css.textContent += '#projectpage .w206ng{font-size:12.5px;color:var(--wa-muted,#585B57);border:1px dashed rgba(16,63,57,.25);border-radius:9px;padding:8px 12px;margin:0 0 14px;max-width:720px;}';
 
   if (typeof wa27RenderProject === 'function') {
     var __rp206 = wa27RenderProject;
