@@ -50,14 +50,20 @@ segments, 150 refreshed) and the plain build now reproduces the live page byte f
 - `test/compare.sh` against the live page: fundevents changes for staff, board and member, as meant. Overview (staff)
   also differed, and differs between two renders of the live page itself (names decorated on a timer), so it is noise.
 - The database functions were run as a signed-in staff account in a rolled-back transaction against event 4.
-- Not done: the Supabase security advisor run, `docs/DATA_MODEL.md` regeneration, a French pass, and the older
-  `w124drive.js` (it no longer boots against any current build).
+- Released 06/12/26 21:45 Toronto: the database fetched `build/data/wa366_release.sql` at commit 6208b6c, checked its md5
+  and ran it; the live page's md5 is 428b7aeeed264971385f92c846888c73.
+- Security advisor (06/12/26, after the release): nothing about the wa366 functions beyond the standing "signed-in users
+  can execute" warning every Hub function carries; none is open to signed-out visitors. One ERROR that is older than this
+  wave: the view `public.volunteer_people` is SECURITY DEFINER.
+- `docs/DATA_MODEL.md` regenerated. French: new interface words are picked up by i18n-translate overnight (wave198);
+  typed content carries `data-w198skip`.
+- Not done: the older `w124drive.js` (it no longer boots against any current build).
 
 ## Not in this wave
 
 Recording a gift from the event (it links to the CRM's Gifts page), paid sign-ups, turning on giving for a new event
 from its page (the donation page's campaign setting is still an admin setting), costs and net, and the new-event flow
-with switches. One Bag Challenge's own event row (id 3) is still there; its campaign can be ticked on the drive.
+with switches. One Bag Challenge (06/12/26, Steel): its campaign is archived and its event row (id 3) is cancelled with a note and unlinked from the drive's project.
 
 ## Undo
 
