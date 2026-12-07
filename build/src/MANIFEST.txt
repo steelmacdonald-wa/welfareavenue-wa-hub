@@ -325,7 +325,7 @@
 346_wave346
 347_wave347
 353_wave353
-# 366_wave366: the fundraising event page (Steel, 06/12/26): the events as cards behind three filters and each event's own page at #fundevents/<id> (Overview, Money, Forms, Volunteers, Links, Tasks) that reads what the CRM, the Volunteer Manager, Projects and the Content Studio hold and links or unlinks the pieces (wa366_list, wa366_event, wa366_form_peek, wa366_link). Hooks in 124 (fundPaint, the card clicks, the exports, the tour) and 320 (ask). Data: build/data/wa366_event_page.sql.
+# 366_wave366: the fundraising event page (Steel, 06/12/26): the events as cards behind three filters and each event's own page at #fundevents/<id> (Overview, Money, Forms, Volunteers, Links, Tasks) that reads what the CRM, the Volunteer Manager, Projects and the Content Studio hold and links or unlinks the pieces (wa366_list, wa366_event, wa366_form_peek, wa366_link). Hooks in 124 (fundPaint, the card clicks, the exports, the tour) and 320 (ask). Data: build/data/wa366_event_page.sql. wave367 (06/12/26): the Emails tab (wa367_event_emails; data build/data/wa367_event_emails.sql).
 366_wave366
 # 110_wave110: last before the tail; its startApp wrapper sets html.wa-ready, which shows the page. wave222 (09/10/26): it waits for the start chain, the menu and a still page, never a clock (the 9 s cut-off made pages rebuild in front of the reader); 120 and 121's menu entries follow the access list.
 110_wave110
