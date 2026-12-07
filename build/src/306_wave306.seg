@@ -13,7 +13,7 @@
    - The area tabs (#w306tabs): one row under the masthead of every Studio page, the area's pages in order with their counts.
      It is not a second menu: the rail names the area, the tabs its pages.
        Plan: Calendar #contentcal, Queue #studio/queue, Approvals #studio/approvals
-       Inbox: Comments #studio/inbox, Messages #studio/messages, Hashtags #studio/hashtags
+       Inbox: Comments #studio/inbox, Messages #studio/messages, Hashtags #studio/hashtags, Keyword replies #studio/flows (wave369)
        Results: Website #studio/web, Social #socialstats, Paid and organic #studio/ads, Report #studio/report
        Toolkit: Library #studio/library, Link in bio #studio/pages, Short links #studio/links, Connections #studio/connections
    - Today (#studio, replaces wave225's Overview through w225's paint): what needs me first (approvals, posts sent back,
@@ -52,7 +52,7 @@
   var AREAS = [
     { k: 'today', l: 'Today', h: '#studio', tabs: [] },
     { k: 'plan', l: 'Plan', h: '#contentcal', tabs: [['#contentcal', 'Calendar'], ['#studio/queue', 'Queue'], ['#studio/approvals', 'Approvals', 'approvals']] },
-    { k: 'inbox', l: 'Inbox', h: '#studio/inbox', tabs: [['#studio/inbox', 'Comments', 'inbox'], ['#studio/messages', 'Messages', 'messages'], ['#studio/hashtags', 'Hashtags', 'hashtags']] },
+    { k: 'inbox', l: 'Inbox', h: '#studio/inbox', tabs: [['#studio/inbox', 'Comments', 'inbox'], ['#studio/messages', 'Messages', 'messages'], ['#studio/hashtags', 'Hashtags', 'hashtags'], ['#studio/flows', 'Keyword replies']] },   /* wave369 */
     { k: 'results', l: 'Results', h: '#studio/web', tabs: [['#studio/web', 'Website'], ['#socialstats', 'Social'], ['#studio/ads', 'Paid and organic'], ['#studio/report', 'Report']] },
     { k: 'toolkit', l: 'Toolkit', h: '#studio/library', tabs: [['#studio/library', 'Library'], ['#studio/pages', 'Link in bio'], ['#studio/links', 'Short links'], ['#studio/connections', 'Connections']] }
   ];

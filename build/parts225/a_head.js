@@ -21,7 +21,7 @@
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   var HUB = 'https://hub.welfareavenue.com';
-  var SECTIONS = ['overview', 'queue', 'approvals', 'inbox', 'messages', 'hashtags', 'library', 'pages', 'links', 'ads', 'report', 'connections'];   /* wave251 messages, wave253 ads */
+  var SECTIONS = ['overview', 'queue', 'approvals', 'inbox', 'messages', 'hashtags', 'flows', 'library', 'pages', 'links', 'ads', 'report', 'connections'];   /* wave251 messages, wave253 ads, wave369 flows */
   var SECT = {
     overview: ['Content Studio', 'The week ahead, what waits for you, and how the content is doing.'],
     queue: ['Queue and schedule', 'When each platform posts, the free slots in the next two weeks, and the weekly goals.'],
@@ -29,6 +29,7 @@
     inbox: ['Comments', 'Every comment on our posts, in one place. Reply, hide, resolve.'],
     messages: ['Messages', 'Direct messages to our Facebook Page and Instagram, read and answered here.'],   /* wave251 */
     hashtags: ['Hashtags', 'Public Instagram posts under our campaign hashtags, so the team spots one that needs attention early.'],   /* wave262c */
+    flows: ['Keyword replies', 'When someone comments a keyword on our Instagram, the Hub sends them a direct message with the link.'],   /* wave369 */
     library: ['Library', 'Templates, hashtag groups, saved replies and tags the whole team shares.'],
     pages: ['Link pages', 'Our link in bio and campaign, event and city pages: who clicks what, where they came from, and who signs up or gives.'],
     links: ['Short links', 'Short links that count clicks, for captions, emails and print.'],
