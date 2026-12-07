@@ -39,7 +39,7 @@
   }
   var NEED = { food: 'Food insecurity', clothing: 'Clothing', hygiene: 'Hygiene products', housing: 'Housing', social: 'Social connection', employment: 'Employment', mental_health: 'Mental health support', health: 'Health care', other: 'Other' };
   var BARR = { language: 'Language barriers', intoxication: 'Someone intoxicated', more_food: 'Requests for more food', escalation: 'Escalated behaviour', short_staffed: 'Not enough volunteers', other: 'Other' };
-  var AGE = { child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', unknown: 'Not noted' };
+  var AGE = { child: 'Child (0-12)', youth: 'Teen (13-19)', young_adult: 'Young adult (20-29)', adult: 'Adult', senior: 'Senior (60+)', unknown: 'Not noted' };   /* wave368: the Tracking form's bands; Adult was 20-59 until 06/12/26, 30-59 since */
   var SEX = { man: 'Man', woman: 'Woman', non_binary: 'Other', unknown: 'Not noted' };
   var BG = { indigenous: 'Indigenous', non_indigenous: 'Not Indigenous', unknown: 'Not noted' };
   var MEAL = { standard: 'Standard meal', special: 'Special request' };

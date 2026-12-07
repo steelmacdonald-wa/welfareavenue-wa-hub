@@ -5,6 +5,7 @@ md5=lambda s: hashlib.md5(s.encode()).hexdigest()
 a=open('/tmp/live/idx.html',encoding='utf8').read(); seg=open(R+'build/src/368_wave368.seg',encoding='utf8').read()
 anchor="  setTimeout(fold, 700);\n})();\n</script>\n</body>"
 i_ed=[(anchor,"  setTimeout(fold, 700);\n})();\n"+seg+"</script>\n</body>")]
+i_ed.insert(0,("  var AGE = { child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', unknown: 'Not noted' };","  var AGE = { child: 'Child (0-12)', youth: 'Teen (13-19)', young_adult: 'Young adult (20-29)', adult: 'Adult', senior: 'Senior (60+)', unknown: 'Not noted' };   /* wave368: the Tracking form's bands; Adult was 20-59 until 06/12/26, 30-59 since */"))
 b=a
 for o,n in i_ed: assert b.count(o)==1; b=b.replace(o,n)
 assert b==open('/tmp/cand368.html',encoding='utf8').read()

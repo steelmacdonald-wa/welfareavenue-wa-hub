@@ -24,9 +24,10 @@ builder app and visible on the itinerary page of the volunteer manager event pag
 
 ## Where the Hub and the Google Forms still differ (left for the team to decide)
 
-- Tracking form: Young Adult (20-29) is its own band there; the Hub counts it inside Adult. Perceived race or ethnicity
-  (nine choices) is asked there; the Hub asks Indigenous yes or no only (the open question from 08/11/26 on recording
-  ethnicity by appearance, Quebec's Law 25). The four age values and Indigenous feed the dashboard and past reports.
+- Tracking form: aligned on 06/12/26 (wave368b, Steel's yes to both). Young adult (20-29) is its own band (stored as
+  `young_adult`; Adult is 30-59 from now on, and 20-59 in everything counted before), and Perceived race/ethnicity is on
+  the count with the form's nine choices (question `eth`, switched on; it can be switched off in Program Builder). The
+  count still asks Indigenous yes or no as well, because the dashboard and past reports are built on it.
 - Volunteer form: needs and barriers are asked of every volunteer there. In the Hub, needs sit with the community leads
   (Conversations and the debrief) and barriers with the servers (Steel's decision of 12/11/26 on double counting).
 - Debrief form: barriers are asked there; in the Hub's debrief the question is switched off (same decision).

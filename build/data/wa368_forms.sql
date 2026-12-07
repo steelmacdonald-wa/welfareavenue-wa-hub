@@ -49,3 +49,8 @@ insert into public.change_log (entity_type, entity_id, field, old_value, new_val
 values ('pb_forms', 'count', 'def', 'Child, Youth, Adult, Senior', 'Child 0-12, Teen 13-19, Adult 20-59, Senior 60+ (the Tracking form''s bands; values unchanged)', 'Claude (for Steel, 06/12/26)'),
        ('volunteer_survey_questions', 'needs', 'options', 'Housing, Employment', 'Housing assistance, Employment assistance (the Google Forms'' words)', 'Claude (for Steel, 06/12/26)'),
        ('volunteer_survey_questions', 'community_debrief', 'sort', 'clothes_after 110, services 180', 'services 175, clothes_after 178 (the Debrief form''s order)', 'Claude (for Steel, 06/12/26)');
+
+-- 4. wave368b (Steel, 06/12/26: yes to both, to align with the Tracking form). Applied as migration
+-- wa368b_count_like_the_tracking_form: pb_tally's age check takes 'young_adult'; volunteer_tally_add and pb_link_add accept it;
+-- pb_form_save's fixed age list takes it and the count allows 10 choices a question; the count's form gains Young adult 20-29
+-- (Adult becomes 30-59) and the question eth, Perceived race/ethnicity, with the form's nine choices (stored in pb_tally.extra).

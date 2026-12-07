@@ -1,5 +1,5 @@
 -- 06/12/26 - wave368: each person's page and forms on the Itinerary tab, and the forms listed on the volunteer's page (release).
--- A good run ends with index.html at dc6fc863c2c68424ef107ad39c921163 and c/index.html at a4a35d5a802be60c690736a2d1f707bf. It changes only site_files ('c/index.html' and 'index.html'),
+-- A good run ends with index.html at 0f7dff3ae3182af4dbba4768b26fea81 and c/index.html at a4a35d5a802be60c690736a2d1f707bf. It changes only site_files ('c/index.html' and 'index.html'),
 -- logs two change_log rows and asks host-sync to publish. Run it as one transaction: a failed check changes nothing.
 do $rel$
 declare
@@ -90,11 +90,13 @@ do $rel$
 declare
   v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int;
   edits text[][] := array[
-    array[$wi368_0$  setTimeout(fold, 700);
+    array[$wi368_0$  var AGE = { child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', unknown: 'Not noted' };$wi368_0$,
+          $wi368_1$  var AGE = { child: 'Child (0-12)', youth: 'Teen (13-19)', young_adult: 'Young adult (20-29)', adult: 'Adult', senior: 'Senior (60+)', unknown: 'Not noted' };   /* wave368: the Tracking form's bands; Adult was 20-59 until 06/12/26, 30-59 since */$wi368_1$],
+    array[$wi368_2$  setTimeout(fold, 700);
 })();
 </script>
-</body>$wi368_0$,
-          $wi368_1$  setTimeout(fold, 700);
+</body>$wi368_2$,
+          $wi368_3$  setTimeout(fold, 700);
 })();
 /* =====================================================================
    WA v368 (06/12/26): each person's page and forms, on the serving's Itinerary tab.
@@ -216,19 +218,19 @@ declare
   window.w368 = { paint: paint, state: function () { return ST; }, formsOf: formsOf };
 })();
 </script>
-</body>$wi368_1$]
+</body>$wi368_3$]
   ];
 begin
   select string_agg(content, '' order by part) into v from public.site_files where path = 'index.html';
   v_md5 := md5(v);
-  if v_md5 = 'dc6fc863c2c68424ef107ad39c921163' then raise notice 'index.html is already released, left as it is.'; return; end if;
+  if v_md5 = '0f7dff3ae3182af4dbba4768b26fea81' then raise notice 'index.html is already released, left as it is.'; return; end if;
   if v_md5 <> 'f95060ef6dd70715952ede0acb8cd0b1' then raise exception 'Nothing was changed: the live index.html is not the one this file was built on (%).', v_md5; end if;
   for i in 1 .. array_length(edits, 1) loop
     n := (length(v) - length(replace(v, edits[i][1], ''))) / length(edits[i][1]);
     if n <> 1 then raise exception 'Nothing was changed: edit % of index.html matches % places.', i, n; end if;
     v := replace(v, edits[i][1], edits[i][2]);
   end loop;
-  if md5(v) <> 'dc6fc863c2c68424ef107ad39c921163' or octet_length(v) <> 9521011 then raise exception 'Nothing was changed: the edited index.html does not match the tested build (%).', md5(v); end if;
+  if md5(v) <> '0f7dff3ae3182af4dbba4768b26fea81' or octet_length(v) <> 9521155 then raise exception 'Nothing was changed: the edited index.html does not match the tested build (%).', md5(v); end if;
   if right(v, 8) <> E'</html>\n' then raise exception 'Nothing was changed: tail mismatch in index.html.'; end if;
   len := length(v); chunk := ceil(len / 10.0);
   for i in 1 .. 10 loop
@@ -237,8 +239,8 @@ begin
     pos := pos + chunk;
   end loop;
   select md5(string_agg(content, '' order by part)) into v_md5 from public.site_files where path = 'index.html';
-  if v_md5 <> 'dc6fc863c2c68424ef107ad39c921163' then raise exception 'post-check failed for index.html: %', v_md5; end if;
+  if v_md5 <> '0f7dff3ae3182af4dbba4768b26fea81' then raise exception 'post-check failed for index.html: %', v_md5; end if;
   insert into public.change_log (entity_type, entity_id, field, old_value, new_value, changed_by)
-  values ('site_deploy', 'index.html', 'wave368 release', 'f95060ef6dd70715952ede0acb8cd0b1', 'dc6fc863c2c68424ef107ad39c921163', 'Claude (for Steel, 06/12/26)');
+  values ('site_deploy', 'index.html', 'wave368 release', 'f95060ef6dd70715952ede0acb8cd0b1', '0f7dff3ae3182af4dbba4768b26fea81', 'Claude (for Steel, 06/12/26)');
 end $rel$;
 select public.call_edge('host-sync', '{}'::jsonb) as rid, (select md5(string_agg(content, '' order by part)) from public.site_files where path = 'index.html') as live_md5, (select md5(string_agg(content, '' order by part)) from public.site_files where path = 'c/index.html') as c_md5;

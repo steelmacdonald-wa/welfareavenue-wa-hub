@@ -1,6 +1,6 @@
 -- 06/12/26 - wave368, undo (only if needed): puts index.html and c/index.html back as they were before the release.
 -- A good run ends with index.html at f95060ef6dd70715952ede0acb8cd0b1 and c/index.html at 264a878642b25da276e467ef53d41859.
--- The function wa368_people and the reworded choices can stay: nothing breaks without the page.
+-- The database changes can stay: nothing breaks without the pages.
 do $rel$
 declare
   v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int;
@@ -90,7 +90,9 @@ do $rel$
 declare
   v text; v_md5 text; n int; i int; chunk int; pos int := 1; len int;
   edits text[][] := array[
-    array[$wi368_1$  setTimeout(fold, 700);
+    array[$wi368_1$  var AGE = { child: 'Child (0-12)', youth: 'Teen (13-19)', young_adult: 'Young adult (20-29)', adult: 'Adult', senior: 'Senior (60+)', unknown: 'Not noted' };   /* wave368: the Tracking form's bands; Adult was 20-59 until 06/12/26, 30-59 since */$wi368_1$,
+          $wi368_0$  var AGE = { child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', unknown: 'Not noted' };$wi368_0$],
+    array[$wi368_3$  setTimeout(fold, 700);
 })();
 /* =====================================================================
    WA v368 (06/12/26): each person's page and forms, on the serving's Itinerary tab.
@@ -212,17 +214,17 @@ declare
   window.w368 = { paint: paint, state: function () { return ST; }, formsOf: formsOf };
 })();
 </script>
-</body>$wi368_1$,
-          $wi368_0$  setTimeout(fold, 700);
+</body>$wi368_3$,
+          $wi368_2$  setTimeout(fold, 700);
 })();
 </script>
-</body>$wi368_0$]
+</body>$wi368_2$]
   ];
 begin
   select string_agg(content, '' order by part) into v from public.site_files where path = 'index.html';
   v_md5 := md5(v);
   if v_md5 = 'f95060ef6dd70715952ede0acb8cd0b1' then raise notice 'index.html is already back as it was, left as it is.'; return; end if;
-  if v_md5 <> 'dc6fc863c2c68424ef107ad39c921163' then raise exception 'Nothing was changed: the live index.html is not the one this file was built on (%).', v_md5; end if;
+  if v_md5 <> '0f7dff3ae3182af4dbba4768b26fea81' then raise exception 'Nothing was changed: the live index.html is not the one this file was built on (%).', v_md5; end if;
   for i in 1 .. array_length(edits, 1) loop
     n := (length(v) - length(replace(v, edits[i][1], ''))) / length(edits[i][1]);
     if n <> 1 then raise exception 'Nothing was changed: edit % of index.html matches % places.', i, n; end if;
@@ -239,6 +241,6 @@ begin
   select md5(string_agg(content, '' order by part)) into v_md5 from public.site_files where path = 'index.html';
   if v_md5 <> 'f95060ef6dd70715952ede0acb8cd0b1' then raise exception 'post-check failed for index.html: %', v_md5; end if;
   insert into public.change_log (entity_type, entity_id, field, old_value, new_value, changed_by)
-  values ('site_deploy', 'index.html', 'wave368 undo', 'dc6fc863c2c68424ef107ad39c921163', 'f95060ef6dd70715952ede0acb8cd0b1', 'Claude (for Steel, 06/12/26)');
+  values ('site_deploy', 'index.html', 'wave368 undo', '0f7dff3ae3182af4dbba4768b26fea81', 'f95060ef6dd70715952ede0acb8cd0b1', 'Claude (for Steel, 06/12/26)');
 end $rel$;
 select public.call_edge('host-sync', '{}'::jsonb) as rid, (select md5(string_agg(content, '' order by part)) from public.site_files where path = 'index.html') as live_md5, (select md5(string_agg(content, '' order by part)) from public.site_files where path = 'c/index.html') as c_md5;
