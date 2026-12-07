@@ -334,4 +334,6 @@
 365_wave365
 # 368_wave368: each person's page and forms on the serving's Itinerary tab (Steel, 06/12/26): who gets which form, See their page and See their itinerary as previews, the links to a form on its own and the way into Program Builder (wa368_people). The volunteer's own page (c/index.html) lists the forms for their role on the confirmed page and in the itinerary. Data: build/data/wa368_forms.sql.
 368_wave368
+# 369_wave369: Program Builder's look, numbers that count to their value, a milestone card once per person, and four questions that open Ask the Hub (Steel, 06/12/26). Styles over wave298's; wave298's paint calls w369.enhance. Ask the Hub answers from hub_knowledge 'program-data' (pb_knowledge_refresh; data: build/data/wa369_program_data.sql).
+369_wave369
 999_tail

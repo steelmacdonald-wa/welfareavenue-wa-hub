@@ -92,8 +92,9 @@
     var meals = sv.reduce(function (n, s) { return n + (Number(s.meals) || 0); }, 0);
     var sat = pct((Number((v.overall || {}).excellent) || 0) + (Number((v.overall || {}).good) || 0), sum(v.overall));
     var back = pct(Number((v.again || {}).yes) || 0, sum(v.again));
-    var tiles = [[pe.total || 0, 'people counted on the tally'], [sv.length, 'servings held'], [meals || '–', 'meals served (team leaders)'], [(d.ratings || {}).meal != null ? d.ratings.meal + ' / 5' : '–', 'meal rating from the people we serve'],
-      [v.responses || 0, 'volunteer survey answers'], [sat != null ? sat + '%' : '–', 'volunteers who had a good or excellent day'], [back != null ? back + '%' : '–', 'volunteers who want to come back'], [d.clothing || 0, 'clothing items given'], [d.conversations || 0, 'real conversations (community leads)']];
+    var one369 = function (n, one, many) { return Number(n) === 1 ? one : many; };   /* WA v369: "1 serving held", never "1 servings" */
+    var tiles = [[pe.total || 0, one369(pe.total, 'person counted on the tally', 'people counted on the tally')], [sv.length, one369(sv.length, 'serving held', 'servings held')], [meals || '–', one369(meals, 'meal served (team leaders)', 'meals served (team leaders)')], [(d.ratings || {}).meal != null ? d.ratings.meal + ' / 5' : '–', 'meal rating from the people we serve'],
+      [v.responses || 0, one369(v.responses, 'volunteer survey answer', 'volunteer survey answers')], [sat != null ? sat + '%' : '–', 'volunteers who had a good or excellent day'], [back != null ? back + '%' : '–', 'volunteers who want to come back'], [d.clothing || 0, one369(d.clothing, 'clothing item given', 'clothing items given')], [d.conversations || 0, one369(d.conversations, 'real conversation (community leads)', 'real conversations (community leads)')]];
     var h = '<p class="pb-note">' + E(r.label) + (P.city ? ' · ' + E(P.city) : ' · Montreal and Toronto') + '. People served come from the tally (and, before November 2026, the WA Event Tracking Form); everything else from the surveys the Hub texts after each serving' + ((d.history || {}).forms ? ' and the earlier Google Forms' : '') + '.</p>';
     h += '<div class="pb-tiles">' + tiles.map(function (t) { return '<div class="pb-tile"><b>' + E(t[0]) + '</b><span>' + E(t[1]) + '</span></div>'; }).join('') + '</div>';
     h += '<div class="pb-grid">'
@@ -176,6 +177,7 @@
     var body = P.tab === 'forms' ? (window.w347 && w347.html ? w347.html() : '') : P.tab === 'kpis' ? kpiHtml() : P.tab === 'improve' ? impHtml() : P.tab === 'library' ? libHtml() : dashHtml();
     sec.innerHTML = head('What the people we serve, our volunteers and our community leads tell us, in one place, for reporting and for making the programs better.')
       + (P.tab === 'library' || P.tab === 'forms' ? '' : filters()) + '<div id="pbBody">' + body + '</div>';
+    if (window.w369 && w369.enhance) { try { w369.enhance(); } catch (e369) { console.warn('w369', e369); } }   /* WA v369: the look, the numbers and the milestone, in the same frame as the paint; never in the page's way */
   }
   async function loadDash() {
     var r = range(); P.err = '';
