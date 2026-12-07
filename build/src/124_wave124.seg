@@ -609,7 +609,7 @@
   var PLAN_START = mk(2026, 9, 1, 12), PLAN_END = mk(2027, 9, 1, 12);
   function fundHost() {
     var sec = document.getElementById('fundevents'); if (!sec) return null;
-    mast('fundevents', tabOk('fundraising') ? 'Fundraising' : 'Home', 'Events calendar', 'The year\u2019s fundraising events, season by season: partners, targets, and where each one stands.');
+    mast('fundevents', tabOk('fundraising') ? 'Fundraising' : 'Home', 'Events calendar', 'The year\u2019s fundraising events. Open one for its money, forms, volunteers and tasks in one place.');
     var h = document.getElementById('w124fund');
     if (!h) { h = document.createElement('div'); h.id = 'w124fund'; sec.appendChild(h); }
     return h;
@@ -663,6 +663,8 @@
   }
   function fundPaint() {
     var h = fundHost(); if (!h) return;
+    /* wave366: the events as cards and each event's own page (#fundevents/<id>); this painter stays as the fallback */
+    if (window.w366 && window.w366.paint && window.w366.paint(h)) return;
     var edit = canEditFund();
     var html = goalsHtml() + stripHtml();
     SEASONS.forEach(function (s) {
@@ -686,7 +688,7 @@
     if (!C.loadedBase) h.innerHTML = '<div class="w124card"><p class="w124empty">Loading the events\u2026</p></div>';
     await loadBase();
     fundPaint();
-    if (sub && /^\d+$/.test(sub)) { var f = fundById(sub); if (f) openFund(f); }
+    if (sub && /^\d+$/.test(sub) && !(window.w366 && window.w366.paint)) { var f = fundById(sub); if (f) openFund(f); }   /* wave366: the event has a page of its own */
   }
   function onFund() { var a = document.querySelector('.panel.active'); return !!(a && a.id === 'fundevents'); }
   function fundById(id) { return C.fund.filter(function (f) { return String(f.id) === String(id); })[0] || null; }
@@ -1034,12 +1036,12 @@
         S('#w124cal .w124side [data-w124bday]', 'Your birthday', 'Add your birthday (month and day only) and choose who sees it: everyone, your team, or only you. You can also add it from your profile.', OPT)
       ] };
       if (!W.tours.fundevents) W.tours.fundevents = { tab: 'fundevents', icon: 'target', hash: '#fundevents', steps: [
-        S('#fundevents > .w118mast', 'Events calendar', 'The year\u2019s fundraising events, season by season, from the 2026-27 plan.'),
+        S('#fundevents > .w118mast', 'Events calendar', 'The year\u2019s fundraising events. Each one keeps its money, forms, volunteers and tasks together.'),
         S('#w124fund .w124goals', 'The goals', 'What the events raised this fiscal year (from October 1) against the minimum, healthy and target amounts.', OPT),
         S('#w124fund .w124sw', 'The year at a glance', 'Every dated event on one line, month by month. The mark before October is where the fiscal year starts.', OPT),
-        S('#w124fund .w124evs', 'Season by season', 'Each card shows its photo, the partners, the target, where it stands and links to its project board and SOP. Open one for its page: the photos, past fundraisers like it (their posters open full size) and the details.', OPT),
-        S('#w124fund .w124ideas', 'Ideas', 'Ideas parked for later. Open one to give it a season and a date.', OPT),
-        S('#w124fund [data-w124fadd]', 'Add and update', 'Leaders and the fundraising team add events, edit them (a cover photo from the Photo library, the photos shown and past fundraisers like it) and record what each one raised once it is done.', OPT)
+        S('#w124fund .w366bar', 'Now, done and ideas', 'Switch between the events that are on or coming up, the ones that are done, and the ideas parked for later.', OPT),
+        S('#w124fund .w124evs', 'One card per event', 'Each card shows what the event has raised from the gifts on record, its forms, the volunteers who signed up and its open tasks. Open a card for the event\u2019s page: Money (tick the campaigns that count), Forms, Volunteers, Links and Tasks. Each thing still lives in its own app; the page shows them together and links out.', OPT),
+        S('#w124fund [data-w124fadd]', 'Add and update', 'Leaders and the fundraising team add events, edit them (a cover photo from the Photo library, the photos shown and past fundraisers like it) and record how each one went once it is done.', OPT)
       ] };
     } catch (e) { /* fine */ }
   }
@@ -1175,7 +1177,7 @@
     if ((el = t.closest('[data-w124fdone]'))) { openFundForm(fundById(el.getAttribute('data-w124fdone')), null, true); return; }
     if ((el = t.closest('[data-w124fdel]'))) { deleteFund(el.getAttribute('data-w124fdel')); return; }
     if ((el = t.closest('[data-w124fadd]'))) { openFundForm(null, el.getAttribute('data-w124fadd')); return; }
-    if ((el = t.closest('[data-w124fund]'))) { openFund(fundById(el.getAttribute('data-w124fund'))); return; }
+    if ((el = t.closest('[data-w124fund]'))) { if (inFund && !inSheet && window.w366 && window.w366.paint) go('#fundevents/' + el.getAttribute('data-w124fund')); else openFund(fundById(el.getAttribute('data-w124fund'))); return; }   /* wave366 */
     if ((el = t.closest('[data-w124person]'))) { go('#person/' + el.getAttribute('data-w124person')); return; }
     if (inCal) {
       if ((el = t.closest('[data-w124it]'))) { openItem(calItemById(el.getAttribute('data-w124it'))); return; }
@@ -1231,5 +1233,6 @@
   }
 
   /* ---------- test hook ---------- */
-  window.w124 = { state: function () { return C; }, items: items, bands: bands, load: loadBase, range: loadRange, cal: calPaint, fund: fundPaint, openFund: openFund, openItem: openItem, bday: openBdayForm, close: closeSheet };
+  window.w124 = { state: function () { return C; }, items: items, bands: bands, load: loadBase, range: loadRange, cal: calPaint, fund: fundPaint, openFund: openFund, openItem: openItem, bday: openBdayForm, close: closeSheet,
+    /* wave366: what the event page borrows */ byId: fundById, when: fundWhen, canEdit: canEditFund, cover: cardCover, target: targetText, stTag: stTag, pastDue: pastDue, icon: I, goals: goalsHtml, strip: stripHtml, me: me };
 })();

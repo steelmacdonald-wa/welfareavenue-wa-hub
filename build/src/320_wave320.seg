@@ -398,6 +398,7 @@
       return r;
     };
   }
-  window.w320 = { suggest: suggest, paint: paint, peek: peek, coach: coach, mine: mine, blocked: blocked, state: function () { return S; } };
+  window.w320 = { suggest: suggest, paint: paint, peek: peek, coach: coach, mine: mine, blocked: blocked, state: function () { return S; },
+    ask: ask   /* wave366: the event page's questions open Ask the Hub the way the cards here do */ };
 })();
 
