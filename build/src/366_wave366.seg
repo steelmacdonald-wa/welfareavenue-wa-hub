@@ -23,6 +23,9 @@
    - Motion: cards and buttons press to .97 in 160 ms; the cards rise 8 px with a 40 ms stagger, once, when the list
      opens or the filter changes; tabs switch at once; a hover lift only where a pointer hovers; fades only under
      reduced motion.
+   wave367 (06/12/26, Steel: "a section where it shows emails sent out"): the Emails tab, for people with the CRM. The
+   confirmation emails the event's forms send and the email campaigns linked to it, each counted (sent, opened,
+   clicked, failed), never listed by person (wa367_event_emails; link kind 'email').
    Hooks: wave124 calls w366.paint(host) from fundPaint and sends an event's clicks here; wave320 publishes ask().
    Reads: wa366_list, wa366_event, wa366_form_peek, DB_TASKS. Writes: wa366_link. Data: build/data/wa366_event_page.sql.
    window.w366 = { paint, state }. ASCII only.
@@ -199,7 +202,7 @@
   var HOW = { online: 'Card, online', card: 'Card', etransfer: 'Interac e-Transfer', cash: 'Cash', cheque: 'Cheque', other: 'Other' };
   var KIND = { donation: 'Gift', registration: 'Sign-up fee', ticket: 'Ticket', sponsorship: 'Sponsorship', other: 'Other' };
   var STAGE = [['received', 'New, not contacted'], ['contacted', 'Reached out'], ['welcomed', 'Joined'], ['closed', 'Closed']];
-  function tabsFor(d) { return d && d.staff ? [['overview', 'Overview'], ['money', 'Money'], ['forms', 'Forms'], ['vols', 'Volunteers'], ['links', 'Links'], ['tasks', 'Tasks']] : [['overview', 'Overview'], ['money', 'Money']]; }
+  function tabsFor(d) { return d && d.staff ? [['overview', 'Overview'], ['money', 'Money'], ['forms', 'Forms'], ['vols', 'Volunteers'], ['links', 'Links']].concat(d.crm ? [['emails', 'Emails']] : []).concat([['tasks', 'Tasks']]) : [['overview', 'Overview'], ['money', 'Money']]; }
   function askSet(f) {
     var dept = ''; try { dept = (K().me && K().me().dept) || ''; } catch (e) { dept = ''; }
     var board = false; try { board = typeof MODE !== 'undefined' && MODE === 'board'; } catch (e) { board = false; }
@@ -307,6 +310,37 @@
       + pickHtml('linkpage', L.other, 'Link a link page', function (x) { return (x.title || x.slug) + ' (/links/' + x.slug + ')'; })
       + '<div><a class="w366lnk" data-w124go="#studio/pages">Link pages in the Content Studio</a></div></div>';
   }
+  function loadMail(force) {
+    var id = S.id; if (!id) return Promise.resolve(null);
+    if (!force && S.mail && S.mailId === id) return Promise.resolve(S.mail);
+    if (S.mailBusy) return S.mailBusy;
+    S.mailBusy = rpc('wa367_event_emails', { p_id: Number(id) }).then(function (d) { S.mailBusy = null; if (S.id === id) { S.mail = d || {}; S.mailId = id; } return d; }, function (e) { S.mailBusy = null; S.mail = { err: String(e.message || e) }; S.mailId = id; return null; });
+    return S.mailBusy;
+  }
+  function mailChips(x) {
+    var sent = Number(x.sent || 0), pct = function (n) { return sent ? ' (' + Math.round(Number(n || 0) / sent * 100) + '%)' : ''; };
+    return '<span class="w366chip"><b>' + sent + '</b> sent</span><span class="w366chip"><b>' + Number(x.opened || 0) + '</b> opened' + pct(x.opened) + '</span><span class="w366chip"><b>' + Number(x.clicked || 0) + '</b> clicked' + pct(x.clicked) + '</span>'
+      + (Number(x.failed) ? '<span class="w366chip" style="border-color:#8a2f22;color:#8a2f22"><b>' + Number(x.failed) + '</b> did not arrive</span>' : '');
+  }
+  function emailsHtml(f) {
+    var M = S.mail && S.mailId === S.id ? S.mail : null, edit = canEdit();
+    if (!M) return '<div class="w366box"><h3>Emails sent</h3><p>Loading the emails\u2026</p></div>';
+    if (M.err) return '<div class="w366box"><h3>Emails sent</h3><p class="w366err">The emails could not be loaded: ' + E(M.err) + '</p></div>';
+    var fm = M.forms || [], cs = M.campaigns || [];
+    var total = fm.concat(cs).reduce(function (a, x) { return a + Number(x.sent || 0); }, 0);
+    return '<div class="w366box"><h3>Emails sent<small>' + n1(total, '1 email', 'N emails') + ' \u00b7 counted, never listed by person</small></h3>'
+      + '<p>Sent for this event and its campaigns: what its forms send by themselves when someone answers, and any email stamped with one of its campaigns.</p>'
+      + (fm.length ? fm.map(function (x) {
+        return '<div class="w366row"><span class="tt"><b data-w198skip>' + E(x.name) + '</b><span data-w198skip>' + E(x.subject || '') + '</span><span>' + E((x.lang === 'fr' ? 'French' : 'English') + (x.last_at ? ' \u00b7 last sent ' + localDay(x.last_at) : '') + (Number(x.week) ? ' \u00b7 ' + x.week + ' this week' : '')) + '</span></span><span class="rt">' + mailChips(x) + '</span></div>';
+      }).join('') : '<p><b>None yet.</b> A linked form sends one when its confirmation email is switched on in the CRM.</p>')
+      + '<h3 style="margin-top:16px">Email campaigns</h3><p>Emails the team sent to a list for this event.</p>'
+      + (cs.length ? cs.map(function (c) {
+        return '<div class="w366row"><span class="tt"><b data-w198skip>' + E(c.name) + '</b><span data-w198skip>' + E(c.subject || '') + '</span><span>' + E(c.sent_at ? 'Sent ' + localDay(c.sent_at) : (c.status || 'draft')) + '</span></span><span class="rt">' + mailChips(c)
+          + (edit ? '<button type="button" class="w366lnk" data-w366unlink="email:' + c.id + '">Unlink</button>' : '') + '</span></div>';
+      }).join('') : '<p>No email campaign is linked to this event yet.</p>')
+      + pickHtml('email', M.other, 'Link an email campaign', function (c) { return c.name + (c.sent_at ? ' (sent ' + localDay(c.sent_at) + ')' : ' (' + (c.status || 'draft') + ')'); })
+      + '<div><a class="w366lnk" data-w124go="#crm/insights">Email insights in the CRM</a></div></div>';
+  }
   function tasksHtml(f, tasks) {
     if (!f.project_id) return '<div class="w366box"><h3>Tasks</h3><p>This event has no project yet. Link one from Edit event, and its tasks show here.</p>' + (canEdit() ? '<div><button type="button" class="w366btn sm" data-w124fedit="' + E(f.id) + '">Edit event</button></div>' : '') + '</div>';
     var open = openTasks(tasks), done = tasks.filter(function (t) { return t.done && String(t.status || '').toLowerCase() !== 'discarded'; }).length, t0 = todayYmd();
@@ -339,7 +373,7 @@
     var tabs = tabsFor(d); if (!tabs.some(function (t) { return t[0] === S.tab; })) S.tab = 'overview';
     html += '<div class="w366tabs" role="tablist" aria-label="Event sections">' + tabs.map(function (t) { return '<button type="button" role="tab" class="w366tab" data-w366tab="' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '">' + E(t[1]) + '</button>'; }).join('') + '</div>';
     if (S.saving) html += '<p class="w366err" role="status">' + E(S.saving) + '</p>';
-    html += '<div data-w366body="' + S.tab + '">' + (S.tab === 'money' ? moneyHtml(f, d) : S.tab === 'forms' ? formsHtml(f, d) : S.tab === 'vols' ? volsHtml(f, d) : S.tab === 'links' ? linksHtml(f, d) : S.tab === 'tasks' ? tasksHtml(f, tasks) : overviewHtml(f, d, tasks)) + '</div>';
+    html += '<div data-w366body="' + S.tab + '">' + (S.tab === 'money' ? moneyHtml(f, d) : S.tab === 'forms' ? formsHtml(f, d) : S.tab === 'vols' ? volsHtml(f, d) : S.tab === 'links' ? linksHtml(f, d) : S.tab === 'emails' ? emailsHtml(f) : S.tab === 'tasks' ? tasksHtml(f, tasks) : overviewHtml(f, d, tasks)) + '</div>';
     return html + '</div>';
   }
 
@@ -349,7 +383,7 @@
       var k = K(); if (!k.state || !k.byId) return false;
       var id = hashId();
       if (id && k.byId(id)) {
-        if (S.id !== id) { S.id = id; S.tab = 'overview'; S.peek = {}; S.d = null; S.err = ''; S.saving = ''; }
+        if (S.id !== id) { S.id = id; S.tab = 'overview'; S.peek = {}; S.d = null; S.err = ''; S.saving = ''; S.mail = null; }
         h.innerHTML = pageHtml(k.byId(id));
         if (!S.d || S.dId !== id || Date.now() - S.dAt > 30000) loadEvent(false).then(function () { if (hashId() === id) repaint(); });
         try { document.title = k.byId(id).title + ' \u00b7 Welfare Avenue Hub'; } catch (e) { console.warn('wave366 title', e); }
@@ -366,7 +400,7 @@
   function link(kind, ref, on) {
     if (!S.id || S.saving) return;
     S.saving = on ? 'Linking\u2026' : 'Unlinking\u2026'; repaint();
-    rpc('wa366_link', { p_event: Number(S.id), p_kind: kind, p_ref: Number(ref), p_on: !!on }).then(function () { S.saving = ''; S.listAt = 0; return loadEvent(true); }, function (e) { S.saving = 'That did not save: ' + String(e.message || e); return loadEvent(true); }).then(repaint);
+    rpc('wa366_link', { p_event: Number(S.id), p_kind: kind, p_ref: Number(ref), p_on: !!on }).then(function () { S.saving = ''; S.listAt = 0; if (kind === 'email') { S.mail = null; return loadMail(true).then(function () { return loadEvent(true); }); } return loadEvent(true); }, function (e) { S.saving = 'That did not save: ' + String(e.message || e); return loadEvent(true); }).then(repaint);
   }
 
   /* ---------- events ---------- */
@@ -375,7 +409,7 @@
     var el;
     if ((el = t.closest('[data-w366f]'))) { S.filter = el.getAttribute('data-w366f'); S.rise = true; repaint(); return; }
     if ((el = t.closest('[data-w366ev]'))) { if (t.closest('a,button')) return; location.hash = '#fundevents/' + el.getAttribute('data-w366ev'); return; }
-    if ((el = t.closest('[data-w366tab]'))) { S.tab = el.getAttribute('data-w366tab'); repaint(); var nb = host() && host().querySelector('[data-w366tab="' + S.tab + '"]'); if (nb) nb.focus(); return; }
+    if ((el = t.closest('[data-w366tab]'))) { S.tab = el.getAttribute('data-w366tab'); if (S.tab === 'emails' && !(S.mail && S.mailId === S.id)) loadMail(false).then(function () { if (S.tab === 'emails') repaint(); }); repaint(); var nb = host() && host().querySelector('[data-w366tab="' + S.tab + '"]'); if (nb) nb.focus(); return; }
     if ((el = t.closest('[data-w366do]'))) {
       var what = el.getAttribute('data-w366do'), f = ev();
       if (what === 'edit' || what === 'done') { var b = host().querySelector(what === 'edit' ? '[data-w124fedit]' : '[data-w124fdone]'); if (b) b.click(); else if (f && K().openFund) K().openFund(f); }

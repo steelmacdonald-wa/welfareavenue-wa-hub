@@ -21,6 +21,7 @@ const EVENT = { staff: true, crm: true,
   links: { linked: [{ id: 2, slug: 'gift-drive', title: 'Gift Basket Drive', status: 'live', views: 212, visitors: 150, clicks: 64, sources: [{ src: 'instagram', n: 120 }, { src: 'direct', n: 92 }] }], other: [{ id: 1, slug: 'main', title: 'Welfare Avenue', status: 'live' }] } };
 const RPCS = { wa_org_editor: true, wa366_list: { 4: { raised: 785.61, gifts: 3, forms: 8, applied: 45, shifts: 0 }, 1: { raised: 2400, gifts: 20, forms: 0, applied: 0, shifts: 0 } }, wa366_event: EVENT,
   wa366_form_peek: [{ at: '2026-09-22T19:55:30+00:00', name: 'Sample Person', picked: 'Wrapping gifts at our December event' }], wa366_link: { ok: true } };
+RPCS.wa367_event_emails = { forms: [{ key: 'gift_drive_received', name: 'Gift Basket Drive: we received your form', subject: 'We have received your sign-up', lang: 'en', sent: 47, delivered: 47, opened: 31, clicked: 10, failed: 4, last_at: '2026-09-22T19:55:33+00:00', week: 10 }], campaigns: [], other: [{ id: 5, name: 'Drive kickoff email', status: 'sent', sent_at: '2026-09-10T15:00:00+00:00' }] };
 const BOARD = Object.assign({}, RPCS, { wa366_event: { staff: false, money: EVENT.money, in_kind: EVENT.in_kind } });
 (async () => {
   const browser = await launch();
@@ -43,7 +44,7 @@ const BOARD = Object.assign({}, RPCS, { wa366_event: { staff: false, money: EVEN
     att: Array.from(document.querySelectorAll('#w124fund [data-w366do]')).map(x => x.textContent), sheet: !!(document.getElementById('w124sheet') && document.getElementById('w124sheet').classList.contains('on')), ask: document.querySelectorAll('#w124fund [data-w366ask]').length }));
   ok('a card opens the event page at #fundevents/<id>, not the sheet', s.hash === '#fundevents/4' && /Gift Basket Drive 2026/.test(s.h2 || '') && !s.sheet, JSON.stringify(s));
   ok('the numbers on top: raised from the gifts, items, volunteers, tasks', s.stats.length === 4 && /\$785\.61/.test(s.stats[0]) && /616/.test(s.stats[1]) && /45/.test(s.stats[2]), JSON.stringify(s.stats));
-  ok('six tabs for staff', s.tabs.join('|') === 'Overview|Money|Forms|Volunteers|Links|Tasks', s.tabs.join('|'));
+  ok('seven tabs for staff with the CRM', s.tabs.join('|') === 'Overview|Money|Forms|Volunteers|Links|Emails|Tasks', s.tabs.join('|'));
   ok('Needs attention names the volunteers waiting, the missing shifts and the lead', s.att.some(x => /43 volunteers are waiting/.test(x)) && s.att.some(x => /No shifts yet/.test(x)) && s.att.some(x => /No lead/.test(x)), JSON.stringify(s.att));
   ok('Ask the Hub offers questions for the role', s.ask >= 3, s.ask);
   await shot(f, '2-overview');
@@ -72,6 +73,13 @@ const BOARD = Object.assign({}, RPCS, { wa366_event: { staff: false, money: EVEN
   s = await f.ev(() => document.querySelector('#w124fund [data-w366body]').textContent);
   ok('Links: a link page with its views, visitors, clicks and sources', /212 views/.test(s) && /150 visitors/.test(s) && /64 clicks/.test(s) && /instagram/.test(s), s.slice(0, 300));
   await shot(f, '6-links');
+  await f.page.click('#w124fund [data-w366tab="emails"]'); await f.page.waitForTimeout(700);
+  s = await f.ev(() => document.querySelector('#w124fund [data-w366body]').textContent);
+  ok('Emails: a form\'s confirmation email counted (sent, opened, clicked, not arrived), with no addresses', /47 sent/.test(s) && /31 opened \(66%\)/.test(s) && /10 clicked/.test(s) && /4 did not arrive/.test(s) && !/@/.test(s), s.slice(0, 400));
+  await f.page.selectOption('#w366pemail', '5'); await f.page.click('#w124fund [data-w366link="email"]'); await f.page.waitForTimeout(800);
+  s = await f.ev(() => window.__calls.filter(c => c[0] === 'wa366_link').pop());
+  ok('linking an email campaign', s && s[1].p_kind === 'email' && s[1].p_ref === 5 && s[1].p_on === true, JSON.stringify(s));
+  await shot(f, '6b-emails');
   await f.page.click('#w124fund [data-w366tab="tasks"]'); await f.page.waitForTimeout(300);
   s = await f.ev(() => ({ txt: document.querySelector('#w124fund [data-w366body]').textContent, n: document.querySelectorAll('#w124fund [data-w366task]').length, board: !!document.querySelector('#w124fund [data-w124go="#project/13"]') }));
   ok('Tasks: the project\'s tasks and its board', /Tasks/.test(s.txt) && s.board, JSON.stringify(s));
