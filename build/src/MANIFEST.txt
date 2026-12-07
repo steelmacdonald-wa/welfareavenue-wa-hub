@@ -332,4 +332,6 @@
 348_wave348
 354_wave354
 365_wave365
+# 368_wave368: each person's page and forms on the serving's Itinerary tab (Steel, 06/12/26): who gets which form, See their page and See their itinerary as previews, the links to a form on its own and the way into Program Builder (wa368_people). The volunteer's own page (c/index.html) lists the forms for their role on the confirmed page and in the itinerary. Data: build/data/wa368_forms.sql.
+368_wave368
 999_tail

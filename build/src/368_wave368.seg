@@ -1,0 +1,119 @@
+/* =====================================================================
+   WA v368 (06/12/26): each person's page and forms, on the serving's Itinerary tab.
+   Steel (06/12/26), after the Program Leaders meeting of 03/12/26 with Shima: "The volunteer manager should be able to show what
+   each person's confirmation link looks like. Once they confirm they should have all their details on the itinerary show up and
+   the volunteers depending on their position should have the necessary surveys to fill in [...] easily editable via the program
+   builder app and visible on the itinerary page of the volunteer manager event page."
+   - Itinerary tab, first card: every person on the serving with the forms their role gets (the database's own rules:
+     pb_may_count, pb_may_talk), See their page and See their itinerary (their link with ?test=1: a preview, nothing is saved)
+     and Copy their link. Their page cannot be framed (the site's headers), so the preview opens in a new tab.
+   - Under it, the four forms of the serving, who fills each, the links to a form on its own (pb_links_for, made on a click)
+     and the way into Program Builder, Forms, where the questions are edited.
+   Reads wa368_people (staff; links only for people who may message volunteers). No timers beyond the card's own check.
+   ===================================================================== */
+(function () {
+  if (window.w368) return;
+  var ST = { d: {}, at: {}, busy: {}, links: {}, lbusy: false, all: {} };
+  var ROLE = { team_leader: 'Team leader', cook: 'Cook', driver: 'Driver', server: 'Server', dishwasher: 'Dishwasher', photographer: 'Photographer', community_debrief: 'Community lead', community_talker: 'Community lead' };
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(m) { if (typeof toast === 'function') toast(m); }
+  function evId() { var m = String(location.hash || '').match(/^#volunteering\/e\/(\d+)/); return m ? m[1] : null; }
+  function roleName(k) { return ROLE[k] || (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1).replace(/_/g, ' ') : 'Volunteer'); }
+  function isLead(p) { return p.role === 'community_debrief' || p.role === 'community_talker'; }
+  function formsOf(p) {
+    var f = [];
+    if (p.count) f.push('The count');
+    if (p.talk) f.push('Conversations');
+    if (p.check) f.push('Storage check');
+    f.push(isLead(p) ? 'Community lead debrief' : 'Volunteer survey');
+    return f;
+  }
+  function css() {
+    if (document.getElementById('w368css')) return;
+    var st = document.createElement('style'); st.id = 'w368css';
+    st.textContent = '#w368card{padding:16px;margin:0 0 16px;}#w368card h4{margin:0 0 4px;font-size:18px;color:#103f39;}#w368card .w368p{margin:0 0 12px;font-size:13.5px;line-height:1.45;color:#585B57;max-width:70ch;}'
+      + '#w368card .w368r{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1px solid rgba(16,63,57,.1);}'
+      + '#w368card .w368n{flex:1 1 220px;min-width:0;}#w368card .w368n b{display:block;font-size:14.5px;color:#1F201E;overflow-wrap:anywhere;}#w368card .w368n span{display:block;font-size:12.5px;color:#585B57;}'
+      + '#w368card .w368f{flex:2 1 260px;display:flex;flex-wrap:wrap;gap:6px;}#w368card .w368c{display:inline-block;padding:3px 9px;border-radius:999px;background:rgba(16,63,57,.07);font-size:12px;font-weight:600;color:#103f39;white-space:nowrap;}'
+      + '#w368card .w368c.gold{background:rgba(220,165,39,.2);}#w368card .w368a{flex:0 0 auto;display:flex;flex-wrap:wrap;gap:6px;}'
+      + '#w368card .w368b{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid rgba(16,63,57,.25);background:#FFFAF2;font:inherit;font-size:12.5px;font-weight:600;color:#103f39;text-decoration:none;cursor:pointer;}'
+      + '#w368card .w368b:hover{background:rgba(16,63,57,.05);}#w368card .w368b.gold{background:#dca527;border-color:#dca527;color:#1F201E;}#w368card .w368m{font-size:12.5px;color:#585B57;}'
+      + '#w368card .w368h{margin:16px 0 2px;font-size:11.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#6d6a60;}'
+      + '@media (max-width:640px){#w368card .w368a{flex:1 1 100%;}}';
+    document.head.appendChild(st);
+  }
+  function load(id, force) {
+    if (ST.busy[id]) return;
+    if (!force && ST.d[id] !== undefined && Date.now() - (ST.at[id] || 0) < 60000) return;
+    ST.busy[id] = true;
+    try {
+      db.rpc('wa368_people', { p_event: Number(id) }).then(function (r) {
+        ST.busy[id] = false; ST.at[id] = Date.now();
+        ST.d[id] = (r && !r.error && r.data) ? r.data : (ST.d[id] || { err: true });
+        paint();
+      }, function () { ST.busy[id] = false; ST.at[id] = Date.now(); if (ST.d[id] === undefined) ST.d[id] = { err: true }; paint(); });
+    } catch (e) { ST.busy[id] = false; ST.at[id] = Date.now(); ST.d[id] = { err: true }; }
+  }
+  function personRow(p) {
+    var h = '<div class="w368r"><div class="w368n"><b data-w198skip>' + E(p.name || 'Volunteer') + '</b><span>' + E(roleName(p.role)) + ' · ' + (p.confirmed ? 'Confirmed' : 'Not confirmed yet') + '</span></div>'
+      + '<div class="w368f">' + formsOf(p).map(function (f) { return '<span class="w368c">' + E(f) + '</span>'; }).join('') + '</div><div class="w368a">';
+    if (p.link) {
+      h += '<a class="w368b gold" href="' + E(p.link) + '?test=1" target="_blank" rel="noopener" title="Opens their page as a preview: nothing you tap is saved">See their page</a>'
+        + '<a class="w368b" href="' + E(p.link) + '?test=1&amp;it=1" target="_blank" rel="noopener" title="Their itinerary, as a preview. It fills in once the serving\'s itinerary is ready">See their itinerary</a>'
+        + '<button type="button" class="w368b" data-w368copy="' + E(p.link) + '">Copy their link</button>';
+    } else h += '<span class="w368m">No link yet: make it under Messages</span>';
+    return h + '</div></div>';
+  }
+  function html(id) {
+    var d = ST.d[id];
+    var h = '<h4>Each person’s page and forms</h4><p class="w368p">One link per volunteer. They confirm on it, then it shows their details, their itinerary and the forms for their role. '
+      + 'See their page opens it as a preview: nothing you tap is saved.</p>';
+    if (d === undefined) return h + '<p class="w368m">Loading…</p>';
+    if (!d || d.err) return h + '<p class="w368m">The list could not load. Open the tab again in a moment.</p>';
+    var ppl = d.people || [], show = ST.all[id] ? ppl : ppl.slice(0, 12);
+    if (!ppl.length) h += '<p class="w368m">Nobody is on this serving yet.</p>';
+    else if (!d.can) h += '<p class="w368m">The links show for people who can message volunteers. The forms each role gets are listed below.</p>';
+    h += show.map(personRow).join('');
+    if (ppl.length > show.length) h += '<div class="w368r"><button type="button" class="w368b" data-w368all="1">Show all ' + ppl.length + '</button></div>';
+    var L = ST.links[id];
+    h += '<p class="w368h">The forms on this serving</p>'
+      + '<div class="w368r"><div class="w368n"><b>The count</b><span>The team leader, or the community lead given the count, during the serving</span></div><div class="w368a">' + (L && L.count ? '<button type="button" class="w368b" data-w368copy="' + E(L.count) + '">Copy the form’s link</button>' : '') + '</div></div>'
+      + '<div class="w368r"><div class="w368n"><b>Conversations</b><span>Community leads, after each conversation</span></div><div class="w368a">' + (L && L.talk ? '<button type="button" class="w368b" data-w368copy="' + E(L.talk) + '">Copy the form’s link</button>' : '') + '</div></div>'
+      + '<div class="w368r"><div class="w368n"><b>Community lead debrief</b><span>Community leads, on their own page after the serving</span></div></div>'
+      + '<div class="w368r"><div class="w368n"><b>Volunteer survey</b><span>Every other volunteer, on their own page an hour after the serving starts</span></div></div>'
+      + '<div class="w368r"><div class="w368a">' + (L ? '' : '<button type="button" class="w368b" data-w368links="1"' + (ST.lbusy ? ' disabled' : '') + '>Get the links to share a form on its own</button>')
+      + '<a class="w368b" href="#programs/forms">' + (d.edit ? 'Edit the questions in Program Builder' : 'See the questions in Program Builder') + '</a></div></div>';
+    return h;
+  }
+  function paint() {
+    var id = evId(); if (!id) return;
+    var root = document.getElementById('w119'); if (!root || root.getAttribute('data-w307tab') !== 'day') return;
+    var b = root.querySelector('#w191stages .w191stage[data-stage="day_of"] > .b') || root.querySelector('#w191stages .w191stage[data-stage="prepare"] > .b'); if (!b) return;
+    css();
+    var card = b.querySelector(':scope > #w368card');
+    if (!card) { card = document.createElement('div'); card.id = 'w368card'; card.className = 'cardy'; b.insertBefore(card, b.firstChild); }
+    load(id, false);
+    var h = html(id); if (card.__h !== h) { card.__h = h; card.innerHTML = h; }
+  }
+  function copy(t) {
+    var ok = function () { say('Link copied'); }, no = function () { say('Could not copy: select it and copy it yourself'); };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(ok, no); return; }
+    try { var ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var done = document.execCommand('copy'); ta.remove(); if (done) ok(); else no(); } catch (e) { no(); }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('#w368card [data-w368copy],#w368card [data-w368all],#w368card [data-w368links]') : null; if (!b) return;
+    var id = evId(); if (!id) return;
+    if (b.hasAttribute('data-w368copy')) { e.preventDefault(); copy(b.getAttribute('data-w368copy')); return; }
+    if (b.hasAttribute('data-w368all')) { e.preventDefault(); ST.all[id] = true; paint(); return; }
+    if (b.hasAttribute('data-w368links')) {
+      e.preventDefault(); if (ST.lbusy) return; ST.lbusy = true; paint();
+      db.rpc('pb_links_for', { p_event: Number(id) }).then(function (r) {
+        ST.lbusy = false;
+        if (r && !r.error && r.data) ST.links[id] = r.data; else say('Could not make the links: ' + String((r && r.error && r.error.message) || 'try again').slice(0, 140));
+        paint();
+      }, function () { ST.lbusy = false; say('Could not make the links: try again'); paint(); });
+    }
+  });
+  setInterval(paint, 1200);
+  window.w368 = { paint: paint, state: function () { return ST; }, formsOf: formsOf };
+})();

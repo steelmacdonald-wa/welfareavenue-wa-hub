@@ -333,6 +333,8 @@ a.rbig svg{width:20px;height:20px;flex:none}
       ingr: 'Ingredients', ingrNeed: 'Please send me the ingredients', ingrOwn: 'I will use my own', win: 'When can you receive the delivery?', winS: 'Choose every day that works.', winDays: { wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sun: 'Sunday' }, errIngr: 'Please tell us whether you need ingredients.', errWin: 'Please choose at least one day for the delivery.',
       stay: 'Would you like to stay and serve with the team?', stayY: 'Yes, I will stay and serve', stayN: 'No, just dropping off',
       errAddr: 'Please enter the street address for the pickup.', errArea: 'Please choose a neighbourhood in our pickup areas, or drop off instead.', errPostal: 'Please check the postal code (for example H2X 3G6).', errPick: 'Please tell us whether we pick up or you drop off.',
+      fTeamPick: 'We will pick your food up from your home.', fTeamPickS: 'Your driver texts you before arriving. Please check your address.', fTeamDrop: 'Please drop your food off at {p} by {t}.',
+      fTbd: 'Our team will let you know whether we pick your food up or you drop it off.', fTbdS: 'Where do you live? It helps us plan the pickups (optional).', addrHome: 'Your street address',
       share: 'How will you share your photos with us?', shareOpts: [['album', 'The shared Google Photos album'], ['drive', 'The Drive folder'], ['email', 'By email to marketing@welfareavenue.com']],
       links: 'Your forms and guides', wBefore: 'Before the serving', wDuring: 'During the serving', wAfter: 'After the serving',
       calT: 'Add to your calendar', calG: 'Google Calendar', calI: 'Apple or Outlook (.ics)',
@@ -419,6 +421,8 @@ a.rbig svg{width:20px;height:20px;flex:none}
       ingr: 'Ingrédients', ingrNeed: 'Merci de m’envoyer les ingrédients', ingrOwn: 'J’utiliserai les miens', win: 'Quand pouvez-vous recevoir la livraison?', winS: 'Choisissez tous les jours qui vous conviennent.', winDays: { wed: 'Mercredi', thu: 'Jeudi', fri: 'Vendredi', sun: 'Dimanche' }, errIngr: 'Dites-nous si vous avez besoin d’ingrédients.', errWin: 'Choisissez au moins un jour pour la livraison.',
       stay: 'Voulez-vous rester pour servir avec l’équipe?', stayY: 'Oui, je reste pour servir', stayN: 'Non, je dépose seulement',
       errAddr: 'Veuillez entrer l’adresse pour la collecte.', errArea: 'Veuillez choisir un quartier de nos secteurs de collecte, ou déposer votre plat.', errPostal: 'Veuillez vérifier le code postal (par exemple H2X 3G6).', errPick: 'Dites-nous si nous passons le chercher ou si vous le déposez.',
+      fTeamPick: 'Nous passerons chercher votre plat chez vous.', fTeamPickS: 'Votre chauffeur vous texte avant d\u2019arriver. Veuillez v\u00e9rifier votre adresse.', fTeamDrop: 'Veuillez d\u00e9poser votre plat au {p} avant {t}.',
+      fTbd: 'Notre \u00e9quipe vous dira si nous passons chercher votre plat ou si vous le d\u00e9posez.', fTbdS: 'O\u00f9 habitez-vous? Cela nous aide \u00e0 planifier les collectes (facultatif).', addrHome: 'Votre adresse',
       share: 'Comment allez-vous nous transmettre vos photos?', shareOpts: [['album', 'L’album Google Photos partagé'], ['drive', 'Le dossier Drive'], ['email', 'Par courriel à marketing@welfareavenue.com']],
       links: 'Vos formulaires et guides', wBefore: 'Avant le service', wDuring: 'Pendant le service', wAfter: 'Après le service',
       calT: 'Ajouter à votre agenda', calG: 'Google Agenda', calI: 'Apple ou Outlook (.ics)',
@@ -483,10 +487,12 @@ a.rbig svg{width:20px;height:20px;flex:none}
   function t(k) { return (TX[S.lang] || TX.en)[k] || TX.en[k] || k; }
   function E(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function token() {
+    if (S.fl) return 'f-' + S.fl.code;   /* wave351 */
     var m = location.pathname.match(/\/c\/([A-Za-z0-9]{12,40})\/?$/);
     return m ? m[1] : (q.get('t') || '');
   }
   function rpc(fn, body) {
+    if (S.fl) { var m351 = linkRpc(fn, body); if (!m351) return Promise.resolve({ ok: true, body: null }); fn = m351[0]; body = m351[1]; }   /* wave351: a form on its own link */
     return fetch(API + fn, { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, body: j }; }); });
   }
@@ -628,6 +634,21 @@ a.rbig svg{width:20px;height:20px;flex:none}
   }
   function foodHtml(val) {
     var cp = S.d.cook_pickup; if (!cp) return '';
+    var dx4 = S.d.details || {};
+    if ('pickup_team' in dx4) {   /* wave304: the team decides pick-up or drop-off; the cook sees its call */
+      var tm4 = dx4.pickup_team === true ? dx4.pickup : '', h4 = '<div class="q"><label class="l">' + E(t('food')) + '</label>';
+      var adr4 = '<div class="q"><label class="l" for="addr">' + E(t(tm4 === 'pickup' ? 'addr' : 'addrHome')) + '</label><input type="text" id="addr" maxlength="160" autocomplete="street-address" placeholder="' + E(t('addrPh')) + '" value="' + E(val('address')) + '">'
+        + '<label class="l" for="postal" style="margin-top:10px">' + E(t('postal')) + '</label><input type="text" id="postal" maxlength="7" autocomplete="postal-code" placeholder="' + E(t('postalPh')) + '" value="' + E(val('postal_code')) + '" style="max-width:180px"></div>';
+      if (tm4 === 'pickup') h4 += '<div class="banner info" style="margin:0">' + E(t('fTeamPick')) + '<br><small style="margin:0;white-space:normal">' + E(t('fTeamPickS')) + '</small></div></div>' + adr4;
+      else if (tm4 === 'dropoff') {
+        var st4 = val('stay_to_serve');
+        h4 += '<div class="banner info" style="margin:0">' + E(fill('fTeamDrop')) + '</div></div>'
+          + '<div class="q"><label class="l">' + E(t('stay')) + '</label>'
+          + '<label class="opt"><input type="radio" name="stay" value="yes"' + (st4 === true || st4 === 'yes' ? ' checked' : '') + '><span>' + E(t('stayY')) + '</span></label>'
+          + '<label class="opt"><input type="radio" name="stay" value="no"' + (st4 === false || st4 === 'no' ? ' checked' : '') + '><span>' + E(t('stayN')) + '</span></label></div>';
+      } else h4 += '<div class="banner info" style="margin:0">' + E(t('fTbd')) + '<br><small style="margin:0;white-space:normal">' + E(t('fTbdS')) + '</small></div></div>' + adr4;
+      return h4 + ingrHtml(val);
+    }
     var mode = val('pickup'), area = val('neighbourhood'), areas = cp.areas || [];
     var h = '<div class="q"><label class="l">' + E(t('food')) + '</label>'
       + '<label class="opt"><input type="radio" name="food" value="pickup"' + (mode === 'pickup' ? ' checked' : '') + '><span>' + E(t('fPick')) + '<br><small style="margin:0;white-space:normal">' + E(t('fPickS')) + '</small></span></label>'
@@ -655,6 +676,12 @@ a.rbig svg{width:20px;height:20px;flex:none}
     if (role === 'cook') { var dish = r('dish'); if (dish !== undefined) p.recipe_id = dish === '' ? null : Number(dish); }
     if (role === 'cook' && d.cook_pickup) {
       var fm = r('food');
+      if ('pickup_team' in (d.details || {})) {   /* wave304: the address, or for a drop-off whether they stay */
+        fm = undefined;
+        if (v('addr') !== undefined) p.address = v('addr');
+        if (v('postal') !== undefined) p.postal_code = v('postal');
+        var sy4 = r('stay'); if (sy4) p.stay_to_serve = sy4 === 'yes';
+      }
       if (fm) p.pickup = fm;
       if (fm === 'pickup') { var ar = v('area'); if (ar !== undefined) p.neighbourhood = ar; if (v('addr') !== undefined) p.address = v('addr'); if (v('postal') !== undefined) p.postal_code = v('postal'); }
       if (fm === 'dropoff') { var sy = r('stay'); if (sy) p.stay_to_serve = sy === 'yes'; }
@@ -682,7 +709,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
     var d = S.d, x = d.details || {}, f = S.form || {}, role = String(d.role || '').toLowerCase();
     function has(k) { return f[k] !== undefined ? f[k] : x[k]; }
     if (role === 'cook' && (d.recipes || []).length && !has('recipe_id')) return t('needRecipe');
-    if (role === 'cook' && d.cook_pickup && !has('pickup')) return t('needPickup');
+    if (role === 'cook' && d.cook_pickup && !('pickup_team' in x) && !has('pickup')) return t('needPickup');
     if (role === 'driver' && !x.car_on_file && !f.vehicle && !x.vehicle) return t('needCar');
     if (role === 'community_debrief' && !(f.briefed !== undefined ? f.briefed : x.briefed_at)) return t('needBriefing');
     return '';
@@ -691,13 +718,19 @@ a.rbig svg{width:20px;height:20px;flex:none}
   /* a cook's pick-up checks (wave173), shared by Save and Confirm: '' when fine, else what to fix */
   function pickupCheck(p) {
     if (String(S.d.role || '').toLowerCase() === 'cook' && S.d.cook_pickup) {
-      var pk = S.form.pickup || (S.d.details || {}).pickup;
-      if (!pk) return t('errPick');
+      var team4 = 'pickup_team' in (S.d.details || {});   /* wave304 */
+      var pk = team4 ? ((S.d.details || {}).pickup_team === true ? (S.d.details || {}).pickup : '') : (S.form.pickup || (S.d.details || {}).pickup);
+      if (!pk && !team4) return t('errPick');
       var dx = S.d.details || {}, ig = S.form.ingredients !== undefined ? S.form.ingredients : dx.ingredients, wn = S.form.delivery_windows !== undefined ? S.form.delivery_windows : dx.delivery_windows;
       if (!ig) return t('errIngr');
       if (ig === 'need' && !(Array.isArray(wn) && wn.length)) return t('errWin');
       if ('ingredients' in S.form) { p.ingredients = ig; p.delivery_windows = wn || []; }
-      if (pk === 'pickup') {
+      if (team4) {
+        var ad4 = String(S.form.address !== undefined ? S.form.address : ((S.d.details || {}).address || '')).trim();
+        var pc4 = String(S.form.postal_code !== undefined ? S.form.postal_code : ((S.d.details || {}).postal_code || '')).trim();
+        if (pk === 'pickup' && !ad4) return t('errAddr');
+        if (pc4 && !/^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/.test(pc4)) return t('errPostal');
+      } else if (pk === 'pickup') {
         if (!S.form.neighbourhood || S.form.neighbourhood === '__other') return t('errArea');
         if (!String(S.form.address || '').trim()) return t('errAddr');
         if (String(S.form.postal_code || '').trim() && !/^[A-Za-z]\d[A-Za-z] ?\d[A-Za-z]\d$/.test(String(S.form.postal_code).trim())) return t('errPostal');
@@ -715,6 +748,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
     if ('ingredients' in p) { x.ingredients = p.ingredients; x.delivery_windows = p.delivery_windows; }
     if ('briefed' in p) x.briefed_at = p.briefed ? new Date().toISOString() : null;
     if ('pickup' in p) { x.pickup = p.pickup; if (p.pickup === 'pickup') { x.neighbourhood = p.neighbourhood; x.address = p.address; x.postal_code = p.postal_code; } if ('stay_to_serve' in p) x.stay_to_serve = p.stay_to_serve; }
+    else { if ('address' in p) x.address = p.address; if ('postal_code' in p) x.postal_code = String(p.postal_code || '').toUpperCase(); if ('stay_to_serve' in p) x.stay_to_serve = p.stay_to_serve; }   /* wave304 */
     S.form = {}; S.saved = true;
   }
   function detailErr(r) {
@@ -835,6 +869,305 @@ a.rbig svg{width:20px;height:20px;flex:none}
   }
   function invShow() { var v = S.inv; return !!(v && (v.items || []).length && (v.open || S.test)); }
   function invScroll() { try { var el = document.getElementById('inv'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' }); } catch (e) { /* fine */ } }
+  /* ---------- wave298 (09/11/26): the tally, replacing the WA Event Tracking Form ----------
+     Steel: "replace the Google Forms with the Hub survey and Tally". The team leader and the community lead count each person
+     served on their own page: age group, sex, Indigenous or not, standard meal or special request (the form's data points), one
+     tap per person and Add. Taps queue on the phone (and survive a reload) until the database has them, each with its own id,
+     so a bad connection never loses or doubles anyone. volunteer_tally_get / volunteer_tally_add; open from an hour before the start
+     until six hours after. Who was served is never recorded. */
+  var TT = {
+    en: { tT: 'Count the people we serve', tP: 'One tap per person, then Add. Skip anything you are not sure of.', tAge: 'Age', tSex: 'Sex', tBg: 'Indigenous', tMeal: 'Meal',
+      child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', man: 'Man', woman: 'Woman', nb: 'Other', ind: 'Yes', non: 'No', std: 'Standard', spc: 'Special request',
+      add: 'Add this person', undo: 'Undo the last one', counted: 'counted today', yours: 'by you', wait: 'waiting for a connection', saved: 'All saved', closed: 'The tally opens an hour before the serving starts.', preview: 'Preview: nothing is saved.' },
+    fr: { tT: 'Comptez les personnes servies', tP: 'Un choix par catégorie, puis Ajouter. Passez ce dont vous n’êtes pas sûr·e.', tAge: 'Âge', tSex: 'Sexe', tBg: 'Autochtone', tMeal: 'Repas',
+      child: 'Enfant', youth: 'Jeune', adult: 'Adulte', senior: 'Aîné·e', man: 'Homme', woman: 'Femme', nb: 'Autre', ind: 'Oui', non: 'Non', std: 'Standard', spc: 'Demande spéciale',
+      add: 'Ajouter cette personne', undo: 'Annuler le dernier', counted: 'comptées aujourd’hui', yours: 'par vous', wait: 'en attente de connexion', saved: 'Tout est enregistré', closed: 'Le décompte ouvre une heure avant le début du service.', preview: 'Aperçu : rien n’est enregistré.' }
+  };
+  function tt(k) { return (TT[S.lang] || TT.en)[k] || TT.en[k] || k; }
+  function tKey() { return 'wa298q:' + token(); }
+  function tQueue() { try { return JSON.parse(localStorage.getItem(tKey()) || '[]') || []; } catch (e) { return S.tq || []; } }
+  function tSave(q) { S.tq = q; try { localStorage.setItem(tKey(), JSON.stringify(q)); } catch (e) { /* in memory then */ } }
+  function tCid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function tallyCss() {
+    if (document.getElementById('wa298css')) return;
+    var st = document.createElement('style'); st.id = 'wa298css';
+    st.textContent = '.tly .big{font:700 46px/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;color:var(--green);margin:6px 0 2px}'
+      + '.tly .sub{font-size:13.5px;color:var(--muted);margin:0 0 10px}.tly .w{font:700 11.5px "Space Grotesk",Arial,sans-serif;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}'
+      + '.tly .row{display:flex;flex-wrap:wrap;gap:8px}.tly .row button{flex:1 1 72px;min-width:0;padding:4px 8px;line-height:1.15;overflow-wrap:anywhere;min-height:48px;margin:0;border:1.5px solid var(--line);border-radius:12px;background:#fff;color:var(--green);font:600 15px "Space Grotesk",Arial,sans-serif;cursor:pointer;transition:transform .12s cubic-bezier(.23,1,.32,1),background .15s}'
+      + '.tly .row button:active{transform:scale(.97)}.tly .row button.on{background:var(--green);color:#fff;border-color:var(--green)}'
+      + '.tly .add{display:block;width:100%;min-height:56px;margin:18px 0 0;border:0;border-radius:14px;background:var(--gold);color:var(--ink);font:700 18px "Space Grotesk",Arial,sans-serif;cursor:pointer;transition:transform .12s cubic-bezier(.23,1,.32,1)}.tly .add:active{transform:scale(.98)}'
+      + '.tly .st{font-size:13px;color:var(--muted);margin:8px 0 0;text-align:center}@media (prefers-reduced-motion:reduce){.tly .row button,.tly .add{transition:none}}';
+    document.head.appendChild(st);
+  }
+  function tallyShow() { return !!(S.tal && (S.tal.open || S.test)); }
+
+  /* =====================================================================
+     wave350 (15/11/26): the conversations form. Steel: "I'd like a survey page for the conversations too."
+     One short record per conversation with a person we serve, no names: the taps come from the Program Builder's
+     "talk" form (volunteer_talk_get), a note can be typed or dictated, taps wait on the phone when offline
+     (volunteer_talk_add). A lead can give the form to confirmed teammates (volunteer_talk_share).
+     ===================================================================== */
+  function kKey() { return 'wa350q:' + token(); }
+  function kQueue() { try { return JSON.parse(localStorage.getItem(kKey()) || '[]') || []; } catch (e) { return S.kq || []; } }
+  function kSave(q) { S.kq = q; try { localStorage.setItem(kKey(), JSON.stringify(q)); } catch (e) { /* in memory then */ } }
+  function talkShow() { return !!(S.tk && (S.tk.open || S.test) && (S.tk.mine_form || S.tk.can_share)); }
+  function kForm() { var f = S.tk && S.tk.form; return f && f.fields ? f.fields : []; }
+  function kSR() { try { return window.SpeechRecognition || window.webkitSpeechRecognition || null; } catch (e) { return null; } }
+  function rowK(f) {
+    var p = S.kp || {}, fr = S.lang === 'fr', lab = (fr && f.fr) || f.en || f.k, cur = p[f.k];
+    var short = (f.o || []).every(function (o) { return String(o[1] || '').length <= 2; });
+    return '<div class="w">' + E(lab) + '</div><div class="row' + (short ? ' r5' : '') + '" role="group" aria-label="' + E(lab) + '">' + (f.o || []).map(function (o) {
+      var on = f.m ? (Array.isArray(cur) && cur.indexOf(o[0]) >= 0) : cur === o[0];
+      return '<button type="button" data-tk="' + E(f.k) + '" data-v="' + E(o[0]) + '"' + (f.m ? ' data-m="1"' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '"' + (on ? ' class="on"' : '') + '>' + E((fr && o[2]) || o[1] || o[0]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function shareK() {
+    var T = S.tk || {}, team = T.team || []; if (!T.can_share || !team.length) return '';
+    var fr = S.lang === 'fr';
+    var h = '<div class="tlyh"><button type="button" class="lk" data-tkshow="1" aria-expanded="' + (S.ksh ? 'true' : 'false') + '">' + E(fr ? 'Obtenir de l’aide pour les conversations' : 'Get help with conversations') + (S.ksh ? ' ▴' : ' ▾') + '</button>';
+    if (S.ksh) {
+      h += '<p class="hn">' + E(fr ? 'Donnez ce formulaire à une coéquipière ou un coéquipier : il apparaît sur sa propre page Welfare Avenue (le lien de sa confirmation). Si sa page est déjà ouverte, il faut la recharger.'
+        : 'Give this form to a teammate: it shows on their own Welfare Avenue page (the link from their confirmation). If their page is already open, they reload it.') + '</p>'
+        + (S.kshe ? '<p class="er" role="alert">' + E(S.kshe) + '</p>' : '')
+        + team.map(function (m) {
+          var who = '<span>' + E(m.name || '') + '<small>' + E((fr && m.role_fr) || m.role_en || '') + '</small></span>';
+          if (m.fixed) return '<div class="m">' + who + '<i>' + E(fr ? 'L’a déjà' : 'Already has it') + '</i></div>';
+          return '<div class="m">' + who + '<button type="button" data-tksh="' + E(m.rid) + '" data-on="' + (m.on ? '1' : '0') + '" aria-pressed="' + (m.on ? 'true' : 'false') + '"' + (m.on ? ' class="on"' : '') + (S.kshb ? ' disabled' : '') + '>'
+            + E(m.on ? (fr ? 'A le formulaire ✓' : 'Has the form ✓') : (fr ? 'Donner le formulaire' : 'Give the form')) + '</button></div>';
+        }).join('');
+    }
+    return h + '</div>';
+  }
+  function talkHtml() {
+    if (!talkShow()) return '';
+    tallyCss();
+    if (!document.getElementById('tlyhcss')) { var st0 = document.createElement('style'); st0.id = 'tlyhcss';
+      st0.textContent = '.tly .tlyh .m{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:12px}.tly .tlyh .m > span{display:block;flex:1 1 auto;min-width:0;width:auto;overflow-wrap:break-word;word-break:normal;text-align:left}.tly .tlyh .m > button{display:inline-block;flex:0 0 auto;width:auto;max-width:58%;margin:0;white-space:nowrap}.tly .tlyh .m > i{flex:0 0 auto;width:auto}.tly .tlyh .lk{display:inline-block;width:auto;margin:0;text-align:left}.tly .tlyh{text-align:left}.tlyh{margin-top:14px;padding-top:12px;border-top:1px solid rgba(16,63,57,.14)}.tlyh .lk{border:0;background:none;padding:10px 0;min-height:44px;font:inherit;font-weight:700;font-size:15px;color:#103F39;text-decoration:underline;text-underline-offset:3px;cursor:pointer;touch-action:manipulation}.tlyh .hn{margin:2px 0 10px;font-size:14px;line-height:1.45;color:#585B57}.tlyh .m{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(16,63,57,.08)}.tlyh .m span{min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:700}.tlyh .m small{display:block;font-size:12.5px;font-weight:400;color:#585B57}.tlyh .m button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(16,63,57,.3);background:#fff;font:inherit;font-size:14px;font-weight:700;color:#103F39;cursor:pointer;touch-action:manipulation}.tlyh .m button.on{background:#103F39;color:#fff;border-color:#103F39}.tlyh .m i{font-style:normal;font-size:12.5px;color:#585B57;flex:none}.tlyh .er{color:#B3402F;font-size:14px;margin:6px 0}';
+      document.head.appendChild(st0); }
+    if (!document.getElementById('tkcss')) { var st = document.createElement('style'); st.id = 'tkcss';
+      st.textContent = '#talk .row button{flex:1 1 104px;overflow-wrap:normal;word-break:normal;hyphens:none}#talk .row.r5 button{flex:1 1 44px}#talk textarea{display:block;width:100%;box-sizing:border-box;min-height:92px;margin:4px 0 8px;padding:10px 12px;border:1px solid rgba(16,63,57,.3);border-radius:12px;background:#fff;font:inherit;font-size:16px;line-height:1.4;color:#1F201E;resize:vertical}#talk .mic{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0 0 12px;padding:0 16px;border-radius:999px;border:1px solid rgba(16,63,57,.3);background:#fff;font:inherit;font-size:15px;font-weight:700;color:#103F39;cursor:pointer;touch-action:manipulation}#talk .mic.on{background:#B3402F;border-color:#B3402F;color:#fff}#talk .mic b{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}';
+      document.head.appendChild(st); }
+    var fr = S.lang === 'fr', q = kQueue(), n = Number(S.tk.count || 0) + q.filter(function (x) { return !x.undo; }).length - q.filter(function (x) { return x.undo; }).length;
+    var h = '<div class="sec tly" id="talk"><h3 style="font-size:26px">' + E(fr ? 'Conversations' : 'Conversations') + '</h3>'
+      + (S.test ? '<div class="banner info">' + E(fr ? 'Aperçu : rien n’est enregistré.' : 'Preview: nothing is saved.') + '</div>' : '');
+    if (S.tk.mine_form) {
+      h += '<div class="big">' + n + '</div><p class="sub">' + E(fr ? (n === 1 ? 'conversation notée aujourd’hui' : 'conversations notées aujourd’hui') : (n === 1 ? 'conversation noted today' : 'conversations noted today')) + '</p>'
+        + '<p style="margin:0 0 4px;font-size:15px">' + E(fr ? 'Une fiche par conversation, juste après. Touchez ce que vous avez entendu, ajoutez une ligne, puis Enregistrer. Aucun nom. Passez ce qui n’a pas été abordé.' : 'One per conversation, right after it. Tap what you heard, add a line if you like, then Save. No names. Skip anything that did not come up.') + '</p>'
+        + kForm().map(rowK).join('')
+        + '<div class="w">' + E(fr ? 'Ce qu’ils ont dit (facultatif)' : 'What they said (optional)') + '</div>'
+        + '<textarea id="tkNote" maxlength="600" rows="3" placeholder="' + E(fr ? 'Écrivez, ou dictez' : 'Type, or dictate') + '">' + E((S.kp && S.kp.note) || '') + '</textarea>'
+        + (kSR() ? '<button type="button" class="mic' + (S.krec ? ' on' : '') + '" data-tkmic="1" aria-pressed="' + (S.krec ? 'true' : 'false') + '"><b></b><span>' + E(S.krec ? (fr ? 'Arrêter' : 'Stop') : (fr ? 'Dicter' : 'Dictate')) + '</span></button>' : '')
+        + '<button type="button" class="add" data-tkadd="1">+ ' + E(fr ? 'Enregistrer cette conversation' : 'Save this conversation') + '</button>'
+        + (S.klast ? '<button type="button" class="no" data-tkundo="1">' + E(fr ? 'Annuler la dernière' : 'Undo the last one') + '</button>' : '')
+        + '<p class="st">' + (S.kmsg ? E(S.kmsg) : q.length ? q.length + ' ' + E(fr ? 'en attente de connexion' : 'waiting for a connection') : E(fr ? 'Tout est enregistré' : 'All saved')) + '</p>';
+    } else {
+      h += '<p style="margin:0 0 4px;font-size:15px">' + E(fr ? 'Les conversations avec les personnes que nous servons se notent ici. Donnez le formulaire à quelqu’un de l’équipe.' : 'Conversations with the people we serve are noted here. Give the form to someone on the team.') + '</p>';
+    }
+    return h + shareK() + '</div>';
+  }
+  function talkFlush() {
+    if (S.test || S.kbusy) return;
+    var q = kQueue(); if (!q.length) return;
+    var batch = q.slice(0, 40); S.kbusy = true;
+    rpc('volunteer_talk_add', { p_token: token(), p_rows: batch }).then(function (r) {
+      S.kbusy = false;
+      if (r.ok && r.body && r.body.ok) {
+        var sent = {}; batch.forEach(function (x) { sent[x.cid + (x.undo ? 'u' : '')] = 1; });
+        kSave(kQueue().filter(function (x) { return !sent[x.cid + (x.undo ? 'u' : '')]; }));
+        S.tk.count = r.body.count;
+        if (document.getElementById('talk') && !talkTyping()) paint();
+        if (kQueue().length) setTimeout(talkFlush, 300);
+      } else if (r.ok && r.body && r.body.reason === 'closed') { kSave([]); S.tk.open = false; paint(); }
+      else setTimeout(talkFlush, 5000);
+    }).catch(function () { S.kbusy = false; setTimeout(talkFlush, 5000); });
+  }
+  function talkTyping() { var a = document.activeElement; return !!(a && a.id === 'tkNote'); }
+  function talkMic() {
+    var SR = kSR(); if (!SR) return;
+    if (S.krec) { try { S.krec.stop(); } catch (e) { /* fine */ } return; }
+    var r; try { r = new SR(); } catch (e) { return; }
+    r.lang = S.lang === 'fr' ? 'fr-CA' : 'en-CA'; r.interimResults = false; r.continuous = true;
+    r.onresult = function (e) {
+      var t = ''; for (var i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) t += e.results[i][0].transcript + ' ';
+      if (!t) return; S.kp = S.kp || {};
+      S.kp.note = (String(S.kp.note || '') + ' ' + t).replace(/\s+/g, ' ').trim().slice(0, 600);
+      var ta = document.getElementById('tkNote'); if (ta) ta.value = S.kp.note;
+    };
+    function done() { S.krec = null; var b = document.querySelector('#talk [data-tkmic]'); if (b) { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); var sp = b.querySelector('span'); if (sp) sp.textContent = S.lang === 'fr' ? 'Dicter' : 'Dictate'; } }
+    r.onend = done; r.onerror = done;
+    try { r.start(); S.krec = r; var b = document.querySelector('#talk [data-tkmic]'); if (b) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); var sp = b.querySelector('span'); if (sp) sp.textContent = S.lang === 'fr' ? 'Arrêter' : 'Stop'; } } catch (e) { S.krec = null; }
+  }
+  function talkShareDo(b) {
+    if (S.kshb) return;
+    var rid = Number(b.getAttribute('data-tksh')), on = b.getAttribute('data-on') !== '1', fr = S.lang === 'fr';
+    S.kshe = '';
+    if (S.test) { S.kshe = fr ? 'Aperçu : rien n’est enregistré.' : 'Preview: nothing is saved.'; paint(); return; }
+    S.kshb = true; paint();
+    rpc('volunteer_talk_share', { p_token: token(), p_roster: rid, p_on: on }).then(function (r) {
+      S.kshb = false;
+      if (r.ok && r.body && r.body.ok) S.tk.team = r.body.team || [];
+      else S.kshe = fr ? 'Cela n’a pas fonctionné. Vérifiez la connexion et réessayez.' : 'That did not go through. Check the connection and try again.';
+      paint();
+    }).catch(function () { S.kshb = false; S.kshe = fr ? 'Pas de connexion. Réessayez.' : 'No connection. Try again.'; paint(); });
+  }
+  function talkLoad() {
+    if (!S.d || S.d.cancelled) return;
+    rpc('volunteer_talk_get', S.test ? { p_token: token(), p_preview: true } : { p_token: token() }).then(function (r) {
+      if (!r.ok || !r.body) return;
+      S.tk = r.body; S.kp = S.kp || {};
+      if (!S.kbound) {
+        S.kbound = true;
+        app.addEventListener('input', function (e) { if (e.target && e.target.id === 'tkNote') { S.kp = S.kp || {}; S.kp.note = e.target.value; } });
+        app.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('[data-tk],[data-tkadd],[data-tkundo],[data-tkmic],[data-tkshow],[data-tksh]') : null; if (!b) return;
+          e.preventDefault(); S.kmsg = '';
+          if (b.hasAttribute('data-tkshow')) { S.ksh = !S.ksh; S.kshe = ''; paint(); return; }
+          if (b.hasAttribute('data-tksh')) { talkShareDo(b); return; }
+          if (b.hasAttribute('data-tkmic')) { talkMic(); return; }
+          if (b.hasAttribute('data-tk')) {
+            var k = b.getAttribute('data-tk'), v = b.getAttribute('data-v');
+            if (b.hasAttribute('data-m')) { var a = Array.isArray(S.kp[k]) ? S.kp[k].slice() : [], i = a.indexOf(v); if (i >= 0) a.splice(i, 1); else a.push(v); S.kp[k] = a; } else S.kp[k] = S.kp[k] === v ? null : v;
+            paint(); return;
+          }
+          if (b.hasAttribute('data-tkadd')) {
+            if (S.krec) { try { S.krec.stop(); } catch (z) { /* fine */ } }
+            var a2 = {}; kForm().forEach(function (f) { var v2 = S.kp[f.k]; if (v2 && (!Array.isArray(v2) || v2.length)) a2[f.k] = v2; });
+            var note = String(S.kp.note || '').replace(/\s+/g, ' ').trim().slice(0, 600);
+            if (!Object.keys(a2).length && !note) { S.kmsg = S.lang === 'fr' ? 'Touchez au moins une réponse ou écrivez une ligne.' : 'Tap at least one answer or write a line first.'; paint(); return; }
+            var x = { cid: tCid(), a: a2, lang: S.lang === 'fr' ? 'fr' : 'en' }; if (note) x.note = note;
+            kSave(kQueue().concat([x])); S.klast = x.cid; S.kp = {};
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (z2) { /* fine */ }
+            paint(); talkFlush(); return;
+          }
+          if (b.hasAttribute('data-tkundo') && S.klast) {
+            var q = kQueue(), j = q.map(function (y) { return y.cid; }).indexOf(S.klast);
+            if (j >= 0 && !q[j].undo) q.splice(j, 1); else q.push({ cid: S.klast, undo: '1' });
+            kSave(q); S.klast = null; paint(); talkFlush(); return;
+          }
+        });
+        window.addEventListener('online', talkFlush);
+      }
+      paint(); talkFlush();
+    }).catch(function () { /* the rest of the page still works */ });
+  }
+
+  /* wave349: the counter can give the count to confirmed teammates; it then shows on their own page (volunteer_tally_share) */
+  function shareHtml() {
+    var T = S.tal || {}, team = T.team || []; if (!T.can_share || !team.length) return '';
+    var fr = S.lang === 'fr';
+    if (!document.getElementById('tlyhcss')) { var st = document.createElement('style'); st.id = 'tlyhcss';
+      st.textContent = '.tly .tlyh .m{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:12px}.tly .tlyh .m > span{display:block;flex:1 1 auto;min-width:0;width:auto;overflow-wrap:break-word;word-break:normal;text-align:left}.tly .tlyh .m > button{display:inline-block;flex:0 0 auto;width:auto;max-width:58%;margin:0;white-space:nowrap}.tly .tlyh .m > i{flex:0 0 auto;width:auto}.tly .tlyh .lk{display:inline-block;width:auto;margin:0;text-align:left}.tly .tlyh{text-align:left}.tlyh{margin-top:14px;padding-top:12px;border-top:1px solid rgba(16,63,57,.14)}.tlyh .lk{border:0;background:none;padding:10px 0;min-height:44px;font:inherit;font-weight:700;font-size:15px;color:#103F39;text-decoration:underline;text-underline-offset:3px;cursor:pointer;touch-action:manipulation}.tlyh .hn{margin:2px 0 10px;font-size:14px;line-height:1.45;color:#585B57}.tlyh .m{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(16,63,57,.08)}.tlyh .m span{min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:700}.tlyh .m small{display:block;font-size:12.5px;font-weight:400;color:#585B57}.tlyh .m button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid rgba(16,63,57,.3);background:#fff;font:inherit;font-size:14px;font-weight:700;color:#103F39;cursor:pointer;touch-action:manipulation}.tlyh .m button.on{background:#103F39;color:#fff;border-color:#103F39}.tlyh .m i{font-style:normal;font-size:12.5px;color:#585B57;flex:none}.tlyh .er{color:#B3402F;font-size:14px;margin:6px 0}';
+      document.head.appendChild(st); }
+    var h = '<div class="tlyh"><button type="button" class="lk" data-tlyshow="1" aria-expanded="' + (S.tsh ? 'true' : 'false') + '">' + E(fr ? 'Obtenir de l\u2019aide pour compter' : 'Get help counting') + (S.tsh ? ' \u25b4' : ' \u25be') + '</button>';
+    if (S.tsh) {
+      h += '<p class="hn">' + E(fr ? 'Donnez le d\u00e9compte \u00e0 une co\u00e9quipi\u00e8re ou un co\u00e9quipier : il appara\u00eet sur sa propre page Welfare Avenue (le lien de sa confirmation). Si sa page est d\u00e9j\u00e0 ouverte, il faut la recharger. Entendez-vous sur qui compte quelle file, pour ne compter personne deux fois.'
+        : 'Give the count to a teammate: it shows on their own Welfare Avenue page (the link from their confirmation). If their page is already open, they reload it. Agree who counts which line, so nobody is counted twice.') + '</p>'
+        + (S.tshe ? '<p class="er" role="alert">' + E(S.tshe) + '</p>' : '')
+        + team.map(function (m) {
+          var who = '<span>' + E(m.name || '') + '<small>' + E((fr && m.role_fr) || m.role_en || '') + '</small></span>';
+          if (m.fixed) return '<div class="m">' + who + '<i>' + E(fr ? 'Compte d\u00e9j\u00e0' : 'Already counting') + '</i></div>';
+          return '<div class="m">' + who + '<button type="button" data-tlysh="' + E(m.rid) + '" data-on="' + (m.on ? '1' : '0') + '" aria-pressed="' + (m.on ? 'true' : 'false') + '"' + (m.on ? ' class="on"' : '') + (S.tshb ? ' disabled' : '') + '>'
+            + E(m.on ? (fr ? 'A le d\u00e9compte \u2713' : 'Has the count \u2713') : (fr ? 'Donner le d\u00e9compte' : 'Give the count')) + '</button></div>';
+        }).join('');
+    }
+    return h + '</div>';
+  }
+  function tallyShare(b) {
+    if (S.tshb) return;
+    var rid = Number(b.getAttribute('data-tlysh')), on = b.getAttribute('data-on') !== '1', fr = S.lang === 'fr';
+    S.tshe = '';
+    if (S.test) { S.tshe = fr ? 'Aper\u00e7u : rien n\u2019est enregistr\u00e9.' : 'Preview: nothing is saved.'; paint(); return; }
+    S.tshb = true; paint();
+    rpc('volunteer_tally_share', { p_token: token(), p_roster: rid, p_on: on }).then(function (r) {
+      S.tshb = false;
+      if (r.ok && r.body && r.body.ok) S.tal.team = r.body.team || [];
+      else S.tshe = fr ? 'Cela n\u2019a pas fonctionn\u00e9. V\u00e9rifiez la connexion et r\u00e9essayez.' : 'That did not go through. Check the connection and try again.';
+      paint();
+    }).catch(function () { S.tshb = false; S.tshe = fr ? 'Pas de connexion. R\u00e9essayez.' : 'No connection. Try again.'; paint(); });
+  }
+  /* wave347: the count form's questions come with volunteer_tally_get (pb_forms 'count', edited in Program Builder) */
+  function tForm() { var f = S.tal && S.tal.form; return f && f.fields && f.fields.length ? f.fields : null; }
+  function rowF(f) {
+    var p = S.tp || {}, fr = S.lang === 'fr', lab = (fr && f.fr) || f.en || f.k, cur = p[f.k];
+    return '<div class="w">' + E(lab) + '</div><div class="row" role="group" aria-label="' + E(lab) + '">' + (f.o || []).map(function (o) {
+      var on = f.m ? (Array.isArray(cur) && cur.indexOf(o[0]) >= 0) : cur === o[0];
+      return '<button type="button" data-tly="' + E(f.k) + '" data-v="' + E(o[0]) + '"' + (f.m ? ' data-m="1"' : '') + ' aria-pressed="' + (on ? 'true' : 'false') + '"' + (on ? ' class="on"' : '') + '>' + E((fr && o[2]) || o[1] || o[0]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function tallyHtml() {
+    if (!tallyShow()) return '';
+    tallyCss();
+    var p = S.tp || {}, q = tQueue(), n = Number(S.tal.count || 0) + q.filter(function (x) { return !x.undo; }).length - q.filter(function (x) { return x.undo; }).length;
+    var mine = Number(S.tal.mine || 0) + q.filter(function (x) { return !x.undo; }).length - q.filter(function (x) { return x.undo; }).length;
+    function row(key, label, opts) {
+      return '<div class="w">' + E(tt(label)) + '</div><div class="row" role="group" aria-label="' + E(tt(label)) + '">' + opts.map(function (o) {
+        return '<button type="button" data-tly="' + key + '" data-v="' + o[0] + '" aria-pressed="' + (p[key] === o[0] ? 'true' : 'false') + '"' + (p[key] === o[0] ? ' class="on"' : '') + '>' + E(tt(o[1])) + '</button>';
+      }).join('') + '</div>';
+    }
+    return '<div class="sec tly" id="tally"><h3 style="font-size:26px">' + E(tt('tT')) + '</h3>'
+      + (S.test ? '<div class="banner info">' + E(tt('preview')) + '</div>' : '')
+      + '<div class="big">' + n + '</div><p class="sub">' + E(tt('counted')) + (mine && mine !== n ? ' · ' + mine + ' ' + E(tt('yours')) : '') + '</p>'
+      + '<p style="margin:0 0 4px;font-size:15px">' + E(tt('tP')) + '</p>'
+      + (tForm() ? tForm().map(rowF).join('')   /* wave347: the questions as the Program Builder has them; the four below when it sends none */
+        : row('age', 'tAge', [['child', 'child'], ['youth', 'youth'], ['adult', 'adult'], ['senior', 'senior']])
+      + row('sex', 'tSex', [['man', 'man'], ['woman', 'woman'], ['non_binary', 'nb']])
+      + row('bg', 'tBg', [['indigenous', 'ind'], ['non_indigenous', 'non']])
+      + row('meal', 'tMeal', [['standard', 'std'], ['special', 'spc']]))
+      + '<button type="button" class="add" data-tlyadd="1">+ ' + E(tt('add')) + '</button>'
+      + (S.tlast ? '<button type="button" class="no" data-tlyundo="1">' + E(tt('undo')) + '</button>' : '')
+      + '<p class="st">' + (q.length ? q.length + ' ' + E(tt('wait')) : E(tt('saved'))) + '</p>' + shareHtml() + '</div>';   /* wave349 */
+  }
+  function tallyFlush() {
+    if (S.test || S.tbusy) return;
+    var q = tQueue(); if (!q.length) return;
+    var batch = q.slice(0, 60); S.tbusy = true;
+    rpc('volunteer_tally_add', { p_token: token(), p_rows: batch }).then(function (r) {
+      S.tbusy = false;
+      if (r.ok && r.body && r.body.ok) {
+        var sent = {}; batch.forEach(function (x) { sent[x.cid + (x.undo ? 'u' : '')] = 1; });
+        tSave(tQueue().filter(function (x) { return !sent[x.cid + (x.undo ? 'u' : '')]; }));
+        S.tal.count = r.body.count; S.tal.mine = Number(S.tal.mine || 0) + batch.filter(function (x) { return !x.undo; }).length - batch.filter(function (x) { return x.undo; }).length;
+        if (document.getElementById('tally')) paint();
+        if (tQueue().length) setTimeout(tallyFlush, 300);
+      } else if (r.ok && r.body && r.body.reason === 'closed') { tSave([]); S.tal.open = false; paint(); }
+      else setTimeout(tallyFlush, 5000);
+    }).catch(function () { S.tbusy = false; setTimeout(tallyFlush, 5000); });
+  }
+  function tallyLoad() {
+    var role = String((S.d && S.d.role) || '').toLowerCase();
+    if (!S.d || S.d.cancelled) return;   /* wave347: the database says who counts (the count can be given to one lead, or lent to a server) */
+    rpc('volunteer_tally_get', S.test ? { p_token: token(), p_preview: true } : { p_token: token() }).then(function (r) {
+      if (!r.ok || !r.body) return;
+      S.tal = r.body; S.tp = S.tp || { meal: 'standard' };
+      if (!S.tbound) {
+        S.tbound = true;
+        app.addEventListener('click', function (e) {
+          var b = e.target && e.target.closest ? e.target.closest('[data-tly],[data-tlyadd],[data-tlyundo],[data-tlyshow],[data-tlysh]') : null; if (!b) return;
+          e.preventDefault();
+          if (b.hasAttribute('data-tlyshow')) { S.tsh = !S.tsh; S.tshe = ''; paint(); return; }
+          if (b.hasAttribute('data-tlysh')) { tallyShare(b); return; }   /* wave349 */
+          if (b.hasAttribute('data-tly')) { var k = b.getAttribute('data-tly'), v = b.getAttribute('data-v'); if (b.hasAttribute('data-m')) { var a347 = Array.isArray(S.tp[k]) ? S.tp[k].slice() : [], i347 = a347.indexOf(v); if (i347 >= 0) a347.splice(i347, 1); else a347.push(v); S.tp[k] = a347; } else S.tp[k] = S.tp[k] === v ? null : v; paint(); return; }
+          if (b.hasAttribute('data-tlyadd')) {
+            var x = { cid: tCid(), age: S.tp.age || 'unknown', sex: S.tp.sex || 'unknown', bg: S.tp.bg || 'unknown', meal: S.tp.meal || 'standard' };
+            var ex347 = {}; (tForm() || []).forEach(function (f) { if (['age', 'sex', 'bg', 'meal'].indexOf(f.k) >= 0) return; var v347 = S.tp[f.k]; if (v347 && (!Array.isArray(v347) || v347.length)) ex347[f.k] = v347; }); if (Object.keys(ex347).length) x.ex = ex347;   /* wave347: the added questions */
+            tSave(tQueue().concat([x])); S.tlast = x.cid; S.tp = { meal: 'standard' };
+            try { if (navigator.vibrate) navigator.vibrate(12); } catch (z) { /* fine */ }
+            paint(); tallyFlush(); return;
+          }
+          if (b.hasAttribute('data-tlyundo') && S.tlast) {
+            var q = tQueue(), i = q.map(function (y) { return y.cid; }).indexOf(S.tlast);
+            if (i >= 0 && !q[i].undo) { q.splice(i, 1); tSave(q); } else { tSave(q.concat([{ cid: S.tlast, undo: '1' }])); }
+            S.tlast = null; paint(); tallyFlush();
+          }
+        });
+        window.addEventListener('online', tallyFlush);
+        setInterval(tallyFlush, 15000);
+      }
+      paint();
+      if (location.hash === '#tally') { try { document.getElementById('tally').scrollIntoView({ block: 'start' }); } catch (z) { /* fine */ } }
+      tallyFlush();
+    }).catch(function () { /* the page works without it */ });
+  }
   function invHtml() {
     if (!invShow()) return '';
     var v = S.inv, st = S.invSt || {};
@@ -1188,6 +1521,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
     }
     var notes = ((fr ? it.notes_fr : it.notes_en) || []).filter(function (x) { return String(x || '').trim(); });
     if (notes.length && it.kind !== 'community') h += sec(t('ivNotesK'), t('ivNotes'), '<ul class="dots">' + notes.map(function (x) { return '<li>' + E(x) + '</li>'; }).join('') + '</ul>', 'notes');
+    h += formsBook();   /* wave368 */
     h += '</div><footer class="ifoot" style="' + bg(look.band || look.hero) + '"><h2>' + E(t('ivThanks')) + '</h2>'
       + '<p>' + E(t('ivCallOps')) + ' <a href="sms:' + OPS_TEL + '" style="color:#FFFAF2">' + OPS + '</a>.' + (t('brand') ? ' ' + E(t('brand')) : '') + '</p>'
       + '<div class="row"><button type="button" data-iv="back">' + E(t('ivBack')) + '</button><button type="button" data-iv="print">' + E(t('ivPrint')) + '</button></div></footer>';
@@ -1200,6 +1534,54 @@ a.rbig svg{width:20px;height:20px;flex:none}
     try { document.title = t('ivOv') + ' · ' + day(S.d.event_date) + ' · Welfare Avenue'; } catch (e) { /* fine */ }
     loadWx();
   }
+  /* ---------- wave368 (06/12/26): the forms for this person's role, in one list ----------
+     Steel, after the Program Leaders meeting of 03/12/26 with Shima: once a volunteer confirms, their link shows their details,
+     their itinerary and "depending on their position [...] the necessary surveys to fill in". The confirmed page and the
+     itinerary list the forms this person fills (the count and Conversations for the people the database gives them to, the
+     team leader's storage check, the debrief or the survey), each with Open once it is time, or when it opens. */
+  function formsList() {
+    var d = S.d || {}, fr = S.lang === 'fr', role = String(d.role || '').toLowerCase(), L = [];
+    if (d.cancelled || d.state === 'declined') return L;
+    var lead = role === 'community_debrief' || role === 'community_talker';
+    var soon = fr ? 'Ouvre une heure avant le début du service' : 'Opens an hour before the serving starts';
+    if (S.tal) L.push({ id: 'tally', t: fr ? 'Le décompte' : 'The count', p: fr ? 'Un choix par personne servie, pendant le service.' : 'One tap for each person we serve, during the serving.', on: tallyShow(), w: soon });
+    if (S.tk && (S.tk.mine_form || S.tk.can_share)) L.push({ id: 'talk', t: 'Conversations', p: fr ? 'Après chaque conversation : ce que les gens vous disent.' : 'After each conversation: what people tell you.', on: talkShow(), w: soon });
+    if (role === 'team_leader' && S.inv) L.push({ id: 'inv', t: fr ? 'La vérification de l’entrepôt' : 'The storage check', p: fr ? 'Ce qui manque ou est à remplacer, une fois le matériel rangé.' : 'What is missing or needs restocking, once the equipment is back.', on: !!(S.inv.open || S.test), w: fr ? 'Après le service' : 'After the serving' });
+    var sv = d.survey || null;
+    L.push({ id: 'survey', t: lead ? (fr ? 'Votre bilan de responsable communautaire' : 'Your community lead debrief') : (fr ? 'Votre sondage' : 'Your survey'),
+      p: lead ? (fr ? 'Vêtements comptés, besoins entendus, le repas et le service.' : 'Clothing counted, needs heard, how the meal and the serving went.') : (fr ? 'Deux minutes sur votre expérience.' : 'Two minutes on how it went for you.'),
+      on: !!(sv && (sv.open || S.test)), done: !!(sv && sv.submitted_at), w: fr ? 'Ouvre une heure après le début du service' : 'Opens an hour after the serving starts' });
+    return L;
+  }
+  function formsRows() {
+    var fr = S.lang === 'fr';
+    if (!document.getElementById('f368css')) { var st = document.createElement('style'); st.id = 'f368css';
+      st.textContent = '.f368{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid rgba(16,63,57,.12)}.f368.first{border-top:0}.f368 > div{min-width:0}.f368 b{display:block;font-size:16px;color:#103F39}.f368 span{display:block;font-size:14px;line-height:1.4;color:#585B57}.f368 button{flex:none;width:auto;min-height:44px;margin:0;padding:0 18px;border-radius:999px;border:0;background:#103F39;color:#FFFAF2;font:inherit;font-weight:700;font-size:15px;cursor:pointer;touch-action:manipulation}.f368 i{flex:none;max-width:46%;font-style:normal;font-size:13px;line-height:1.35;color:#585B57;text-align:right}@media print{.f368 button{display:none}}';
+      document.head.appendChild(st); }
+    return formsList().map(function (f, i) {
+      return '<div class="f368' + (i ? '' : ' first') + '"><div><b>' + E(f.t) + '</b><span>' + E(f.p) + '</span></div>'
+        + (f.on ? '<button type="button" data-f368="' + f.id + '">' + E(f.done ? (fr ? 'Revoir' : 'Review') : (fr ? 'Ouvrir' : 'Open')) + '</button>' : '<i>' + E(f.w) + '</i>') + '</div>';
+    }).join('');
+  }
+  function formsHtml() {
+    var rows = ''; try { rows = formsRows(); } catch (e) { rows = ''; }   /* a list of what is already on the page: never in its way */
+    if (!rows) return '';
+    var fr = S.lang === 'fr';
+    return '<div class="sec" id="forms368"><h3 style="font-size:26px">' + E(fr ? 'Vos formulaires pour ce service' : 'Your forms for this serving') + '</h3><p class="m" style="margin:0 0 6px">' + E(fr ? 'Tout se remplit ici, sur cette page.' : 'Everything is filled in here, on this page.') + '</p>' + rows + '</div>';
+  }
+  function formsBook() {
+    var rows = ''; try { rows = formsRows(); } catch (e) { rows = ''; }
+    if (!rows) return '';
+    var fr = S.lang === 'fr';
+    return sec(fr ? 'Formulaires' : 'Forms', fr ? 'Vos formulaires pour ce service' : 'Your forms for this serving', rows, 'forms368');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-f368]') : null; if (!b) return;
+    e.preventDefault();
+    var id = b.getAttribute('data-f368');
+    if (S.view === 'it') showView('page');
+    setTimeout(function () { var el = document.getElementById(id); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+  });
   function teaserHtml() {
     var it = S.d.itinerary; if (!it) return '';
     var look = it.look || S.d.look || {};
@@ -1214,6 +1596,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
   }
   function tick() { return '<span class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#FFFAF2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>'; }
   function paint() {
+    if (S.fl) { formPaint(); return; }   /* wave351 */
     if (S.d && S.d.survey && document.getElementById('svsend')) S.sv = Object.assign({}, S.sv || {}, svRead());
     var invNt = document.getElementById('invnote'); if (invNt) S.invNote = invNt.value;
     langButtons(); footer();
@@ -1229,18 +1612,18 @@ a.rbig svg{width:20px;height:20px;flex:none}
     if (d.cancelled) { app.innerHTML = test + '<h2>' + E(t('hi')) + ' ' + E(d.first || '') + '</h2><div class="rule"></div>' + spotHtml() + '<div class="banner info">' + E(t('cancelled')) + '</div>' + callHtml(); return; }
     var svOpen = d.survey && d.survey.open;
     if (d.past) {
-      app.innerHTML = test + '<h2>' + E(t('hi')) + ' ' + E(d.first || '') + '</h2><div class="rule"></div>' + spotHtml() + invHtml()
+      app.innerHTML = test + '<h2>' + E(t('hi')) + ' ' + E(d.first || '') + '</h2><div class="rule"></div>' + spotHtml() + tallyHtml() + talkHtml() + invHtml()
         + (d.survey ? surveyHtml() : '<div class="banner info">' + E(t('past')) + '</div>')
         + linksHtml() + acctHtml() + callHtml(); return;
     }
     if (svOpen && d.state !== 'declined') {
       /* the serving day, after it started: the survey first */
-      app.innerHTML = test + err + '<h2>' + E(t('hi')) + ' ' + E(d.first || '') + '</h2><div class="rule"></div>' + spotHtml() + invHtml() + surveyHtml() + teaserHtml() + linksHtml() + callHtml();
+      app.innerHTML = test + err + '<h2>' + E(t('hi')) + ' ' + E(d.first || '') + '</h2><div class="rule"></div>' + spotHtml() + tallyHtml() + talkHtml() + invHtml() + surveyHtml() + teaserHtml() + linksHtml() + callHtml();
       return;
     }
     if (d.state === 'confirmed') {
       app.innerHTML = test + err + '<img class="heart" src="' + ST + 'brand/doodle-heart-purple.png" alt=""><div class="ok">' + tick() + '<div><h2 style="margin:0">' + E(t('okT')) + '</h2><p>' + E(t('okP')) + (d.confirmed_at ? ' ' + E(t('okWhen')) + ' ' + E(when(d.confirmed_at).replace(/\.$/, '')) + '.' : '') + '</p>' + (d.cancel_by ? '<p class="m" style="margin:6px 0 0">' + E(ruleWords('ruleOk')) + '</p>' : '') + '</div></div><div class="rule"></div>'
-        + teaserHtml() + (S.inv && S.inv.open ? invHtml() : '') + spotHtml() + guideHtml() + briefHtml() + detailsHtml() + linksHtml() + calHtml() + eventsHtml() + acctHtml() + callHtml()
+        + teaserHtml() + formsHtml() + tallyHtml() + talkHtml() + (S.inv && S.inv.open ? invHtml() : '') + spotHtml() + guideHtml() + briefHtml() + detailsHtml() + linksHtml() + calHtml() + eventsHtml() + acctHtml() + callHtml()
         + (S.lateAsk ? '<div class="banner warn" id="lateask" role="alert"><b>' + E(ruleWords('lateT')) + '</b><p style="margin:6px 0 10px">' + E(t('lateP')) + '</p><button type="button" class="no" id="cant2"' + (S.busy ? ' disabled' : '') + '>' + E(t('lateYes')) + '</button><button type="button" class="sec2" id="lateback">' + E(t('lateBack')) + '</button></div>'
                      : '<button type="button" class="no" id="cant">' + E(t('cant')) + '</button>')
         + (S.test && d.survey ? surveyHtml() : '') + (S.test && !(S.inv && S.inv.open) ? invHtml() : '');
@@ -1467,6 +1850,44 @@ a.rbig svg{width:20px;height:20px;flex:none}
       plPaint();
     }).catch(function () { S.busy = false; S.plErr = t('offline'); plPaint(); });
   }
+  /* =====================================================================
+     wave351 (15/11/26): a form on its own link. Steel: "I need a link to the form itself please."
+     hub.welfareavenue.com/c/?f=<code> opens one form (the count, or conversations) for one event, for whoever is handed the
+     link: they type their first name and start. The same cards as on a lead's page; their calls go to pb_link_get / pb_link_add.
+     ===================================================================== */
+  function linkRpc(fn, body) {
+    var c = S.fl.code;
+    if (fn === 'pb_link_get') return [fn, body];
+    if (fn === 'volunteer_tally_get' || fn === 'volunteer_talk_get') return ['pb_link_get', { p_code: c }];
+    if (fn === 'volunteer_tally_add' || fn === 'volunteer_talk_add') return ['pb_link_add', { p_code: c, p_name: S.fl.name || '', p_rows: (body && body.p_rows) || [] }];
+    return null;
+  }
+  function formBoot(code) {
+    if (!/^[A-Za-z0-9]{10,40}$/.test(code)) { notFound(); return; }
+    S.fl = { code: code, name: '', info: null }; S.test = false;
+    try { S.fl.name = localStorage.getItem('wa351n') || ''; } catch (e) { /* fine */ }
+    rpc('pb_link_get', { p_code: code }).then(function (r) {
+      if (!r.ok || !r.body) { S.fl = null; notFound(r.ok ? undefined : t('offline')); return; }
+      S.fl.info = r.body; S.d = { first: '', role: '' };
+      app.addEventListener('input', function (e) { if (e.target && e.target.id === 'flName' && S.fl) { S.fl.name = String(e.target.value || '').slice(0, 40); try { localStorage.setItem('wa351n', S.fl.name); } catch (z) { /* fine */ } } });
+      paint();
+      if (r.body.kind === 'count') tallyLoad(); else talkLoad();
+    }).catch(function () { S.fl = null; notFound(t('offline')); });
+  }
+  function formPaint() {
+    langButtons(); footer();
+    var ey = document.getElementById('ey'); if (ey) ey.textContent = 'Welfare Avenue';
+    var I = (S.fl && S.fl.info) || {}, fr = S.lang === 'fr';
+    var nmEl = document.getElementById('flName'), had = !!(nmEl && document.activeElement === nmEl); if (nmEl) S.fl.name = String(nmEl.value || '').slice(0, 40);
+    var body = I.kind === 'count' ? tallyHtml() : talkHtml();
+    var dayTxt = ''; try { dayTxt = I.day ? day(I.day) : ''; } catch (e) { dayTxt = String(I.day || ''); }
+    app.innerHTML = '<h2>' + E(I.kind === 'count' ? (fr ? 'Le décompte' : 'The count') : 'Conversations') + '</h2><div class="rule"></div>'
+      + '<p style="margin:0 0 4px">' + E(dayTxt) + (I.city ? ' · ' + E(I.city) : '') + '</p>'
+      + '<label for="flName" style="display:block;font-weight:700;font-size:15px;margin:16px 0 6px">' + E(fr ? 'Votre prénom' : 'Your first name') + '</label>'
+      + '<input id="flName" type="text" maxlength="40" autocomplete="given-name" value="' + E(S.fl.name || '') + '" placeholder="' + E(fr ? 'Pour savoir qui a noté quoi' : 'So we know who noted what') + '" style="display:block;width:100%;box-sizing:border-box;min-height:48px;padding:10px 12px;border:1px solid rgba(16,63,57,.3);border-radius:12px;background:#fff;font:inherit;font-size:16px;color:#1F201E">'
+      + (body || '<p style="margin-top:16px">' + E(fr ? 'Ce formulaire ouvre une heure avant le service et ferme six heures après le début.' : 'This form opens one hour before the serving and closes six hours after it starts.') + '</p>');
+    if (had) { var n2 = document.getElementById('flName'); if (n2) { n2.focus(); try { n2.setSelectionRange(n2.value.length, n2.value.length); } catch (e2) { /* fine */ } } }
+  }
   function notFound(msg) {
     document.getElementById('ey').textContent = 'Welfare Avenue';
     app.innerHTML = '<h2>' + E(msg || t('nf')) + '</h2><div class="rule"></div><p>' + E(t('nfh')) + '<a href="sms:' + OPS_TEL + '">' + OPS + '</a>.</p>';
@@ -1476,6 +1897,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
   if (!S.chosen && q.get('lang') === 'fr') S.lang = 'fr';
   if (!S.chosen && !q.get('lang') && /^fr\b/i.test(navigator.language || '')) S.lang = 'fr';
   langButtons();
+  if (q.get('f')) { formBoot(String(q.get('f'))); return; }   /* wave351: a form on its own link */
   var tk = token();
   if (!tk) { notFound(); return; }
   rpc('volunteer_confirm_get', S.test ? { p_token: tk, p_preview: true } : { p_token: tk }).then(function (r) {
@@ -1486,7 +1908,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
     setBand(r.body.photo);
     paint();
     if (location.hash === '#survey') svScroll();
-    invLoad();
+    invLoad(); tallyLoad(); talkLoad();   /* wave350 */
   }).catch(function () { notFound(t('offline')); });
 })();
   /* wave232 (Steel, 12/10/26): the French logo, Avenue du Bien-Etre, on French pages; the English lockup otherwise */
