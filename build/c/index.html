@@ -1556,15 +1556,23 @@ a.rbig svg{width:20px;height:20px;flex:none}
   function formsRows() {
     var fr = S.lang === 'fr';
     if (!document.getElementById('f368css')) { var st = document.createElement('style'); st.id = 'f368css';
-      st.textContent = '.f368{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid rgba(16,63,57,.12)}.f368.first{border-top:0}.f368 > div{min-width:0}.f368 b{display:block;font-size:16px;color:#103F39}.f368 span{display:block;font-size:14px;line-height:1.4;color:#585B57}.f368 button{flex:none;width:auto;min-height:44px;margin:0;padding:0 18px;border-radius:999px;border:0;background:#103F39;color:#FFFAF2;font:inherit;font-weight:700;font-size:15px;cursor:pointer;touch-action:manipulation}.f368 i{flex:none;max-width:46%;font-style:normal;font-size:13px;line-height:1.35;color:#585B57;text-align:right}@media print{.f368 button{display:none}}';
+      st.textContent = '#app[data-fold] #tally,#app[data-fold] #talk,#app[data-fold] #inv,#app[data-fold] #survey{display:none}#app[data-fold="tally"] #tally,#app[data-fold="talk"] #talk,#app[data-fold="inv"] #inv,#app[data-fold="survey"] #survey{display:block}.f368.cur b{color:#1F201E}.f368.cur{box-shadow:inset 3px 0 0 #DCA527;padding-left:12px}.f368 button.sec368{background:#FFFAF2;color:#103F39;box-shadow:inset 0 0 0 1px rgba(16,63,57,.3)}.f368{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid rgba(16,63,57,.12)}.f368.first{border-top:0}.f368 > div{min-width:0}.f368 b{display:block;font-size:16px;color:#103F39}.f368 span{display:block;font-size:14px;line-height:1.4;color:#585B57}.f368 button{flex:none;width:auto;min-height:44px;margin:0;padding:0 18px;border-radius:999px;border:0;background:#103F39;color:#FFFAF2;font:inherit;font-weight:700;font-size:15px;cursor:pointer;touch-action:manipulation}.f368 i{flex:none;max-width:46%;font-style:normal;font-size:13px;line-height:1.35;color:#585B57;text-align:right}@media print{.f368 button{display:none}}';
       document.head.appendChild(st); }
     return formsList().map(function (f, i) {
-      return '<div class="f368' + (i ? '' : ' first') + '"><div><b>' + E(f.t) + '</b><span>' + E(f.p) + '</span></div>'
-        + (f.on ? '<button type="button" data-f368="' + f.id + '">' + E(f.done ? (fr ? 'Revoir' : 'Review') : (fr ? 'Ouvrir' : 'Open')) + '</button>' : '<i>' + E(f.w) + '</i>') + '</div>';
+      var cur = !!(S.foldOn && S.fold === f.id);
+      return '<div class="f368' + (i ? '' : ' first') + (cur ? ' cur' : '') + '" data-f368row="' + f.id + '"><div><b>' + E(f.t) + '</b><span>' + E(f.p) + '</span></div>'
+        + (f.on ? '<button type="button" data-f368="' + f.id + '" data-f368l="' + E(f.done ? (fr ? 'Revoir' : 'Review') : (fr ? 'Ouvrir' : 'Open')) + '"' + (cur ? ' class="sec368" aria-expanded="true"' : '') + '>' + E(cur ? (fr ? 'Fermer' : 'Close') : f.done ? (fr ? 'Revoir' : 'Review') : (fr ? 'Ouvrir' : 'Open')) + '</button>' : '<i>' + E(f.w) + '</i>') + '</div>';
     }).join('');
   }
+  function foldSet() {
+    var L = formsList().filter(function (f) { return f.on; });
+    S.foldOn = L.length >= 2;
+    if (!S.foldOn) { app.removeAttribute('data-fold'); return; }
+    if (S.fold === undefined || (S.fold && !L.some(function (f) { return f.id === S.fold; }))) S.fold = L[0].id;   /* the first one, open */
+    app.setAttribute('data-fold', S.fold || 'none');
+  }
   function formsHtml() {
-    var rows = ''; try { rows = formsRows(); } catch (e) { rows = ''; }   /* a list of what is already on the page: never in its way */
+    var rows = ''; try { foldSet(); rows = formsRows(); } catch (e) { rows = ''; app.removeAttribute('data-fold'); }   /* a list of what is already on the page: never in its way */
     if (!rows) return '';
     var fr = S.lang === 'fr';
     return '<div class="sec" id="forms368"><h3 style="font-size:26px">' + E(fr ? 'Vos formulaires pour ce service' : 'Your forms for this serving') + '</h3><p class="m" style="margin:0 0 6px">' + E(fr ? 'Tout se remplit ici, sur cette page.' : 'Everything is filled in here, on this page.') + '</p>' + rows + '</div>';
@@ -1579,7 +1587,18 @@ a.rbig svg{width:20px;height:20px;flex:none}
     var b = e.target && e.target.closest ? e.target.closest('[data-f368]') : null; if (!b) return;
     e.preventDefault();
     var id = b.getAttribute('data-f368');
-    if (S.view === 'it') showView('page');
+    var wasIt = S.view === 'it'; if (wasIt) showView('page');
+    if (S.foldOn) {
+      S.fold = (S.fold === id && !wasIt) ? '' : id;
+      app.setAttribute('data-fold', S.fold || 'none');
+      var fr = S.lang === 'fr';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-f368row]'), function (row) {
+        var on = row.getAttribute('data-f368row') === S.fold, bt = row.querySelector('[data-f368]');
+        row.classList.toggle('cur', on);
+        if (bt) { bt.classList.toggle('sec368', on); bt.textContent = on ? (fr ? 'Fermer' : 'Close') : (bt.getAttribute('data-f368l') || 'Open'); if (on) bt.setAttribute('aria-expanded', 'true'); else bt.removeAttribute('aria-expanded'); }
+      });
+      if (!S.fold) return;
+    }
     setTimeout(function () { var el = document.getElementById(id); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
   });
   function teaserHtml() {
@@ -1618,7 +1637,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
     }
     if (svOpen && d.state !== 'declined') {
       /* the serving day, after it started: the survey first */
-      app.innerHTML = test + err + '<h2>' + E(t('hi')) + ' ' + E(d.first || '') + '</h2><div class="rule"></div>' + spotHtml() + tallyHtml() + talkHtml() + invHtml() + surveyHtml() + teaserHtml() + linksHtml() + callHtml();
+      app.innerHTML = test + err + '<h2>' + E(t('hi')) + ' ' + E(d.first || '') + '</h2><div class="rule"></div>' + spotHtml() + formsHtml() + tallyHtml() + talkHtml() + invHtml() + surveyHtml() + teaserHtml() + linksHtml() + callHtml();
       return;
     }
     if (d.state === 'confirmed') {

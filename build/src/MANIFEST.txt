@@ -336,5 +336,6 @@
 368_wave368
 # 369_wave369: Program Builder's look, numbers that count to their value, a milestone card once per person, and four questions that open Ask the Hub (Steel, 06/12/26). Styles over wave298's; wave298's paint calls w369.enhance. Ask the Hub answers from hub_knowledge 'program-data' (pb_knowledge_refresh; data: build/data/wa369_program_data.sql).
 369_wave369
+# wave371 (07/12/26, in 369_wave369's styles): the Forms tab restyled (each question a card, switches, Save within reach); the volunteer's page shows one form at a time when a person has two or more (build/data/wa371_c_edits.py). Release: build/data/wa371_release.sql. Checked on a real community lead's preview page, reads only.
 # wave370 (07/12/26, no segment of its own): the volunteer survey on one link per serving (pb_link_survey_get / pb_link_survey_submit; the volunteer's page c/index.html, edits in build/data/wa370_c_edits.py), its Copy button on wave368's card, and Program Builder's Every serving table counting the Google Form's answers (pb_dashboard). Data and release: build/data/wa370_release.sql.
 999_tail
