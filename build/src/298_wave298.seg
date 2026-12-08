@@ -42,6 +42,7 @@
   var AGE = { child: 'Child (0-12)', youth: 'Teen (13-19)', young_adult: 'Young adult (20-29)', adult: 'Adult', senior: 'Senior (60+)', unknown: 'Not noted' };   /* wave368: the Tracking form's bands; Adult was 20-59 until 06/12/26, 30-59 since */
   var SEX = { man: 'Man', woman: 'Woman', non_binary: 'Other', unknown: 'Not noted' };
   var BG = { indigenous: 'Indigenous', non_indigenous: 'Not Indigenous', unknown: 'Not noted' };
+  var ETH = { white: 'White', black: 'Black', east_asian: 'East/Southeast Asian', south_asian: 'South Asian', mena: 'Middle Eastern/North African', latino: 'Latino', indigenous: 'Indigenous', mixed: 'Mixed/Multiple', unknown: 'Unknown' };   /* wave372: the count's question since 06/12/26 */
   var MEAL = { standard: 'Standard meal', special: 'Special request' };
   var OVR = { excellent: 'Excellent', good: 'Good', fair: 'Fair', poor: 'Poor' };
   var COMM = { strongly_agree: 'Strongly agree', agree: 'Agree', neutral: 'Neutral', disagree: 'Disagree', strongly_disagree: 'Strongly disagree' };
@@ -101,6 +102,7 @@
       + '<div class="pb-card"><h3>Who we serve: age</h3>' + bars(pe.age, AGE) + '</div>'
       + '<div class="pb-card"><h3>Who we serve: sex</h3>' + bars(pe.sex, SEX) + '</div>'
       + '<div class="pb-card"><h3>Indigenous</h3>' + bars(pe.background, BG) + '</div>'
+      + (pe.eth && Object.keys(pe.eth).length ? '<div class="pb-card"><h3>Perceived race/ethnicity</h3>' + bars(pe.eth, ETH) + '</div>' : '')   /* wave372 */
       + '<div class="pb-card"><h3>Meals</h3>' + bars(pe.meal, MEAL) + '</div>'
       + '<div class="pb-card"><h3>Needs we heard</h3>' + bars(d.needs, NEED) + '</div>'
       + '<div class="pb-card"><h3>What slowed the serving</h3>' + bars(d.barriers, BARR) + '</div>'

@@ -309,6 +309,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
       confirm: 'Confirm, I will be there', cant: 'I can’t make it', saving: 'Saving…',
       /* wave258: the 4-day rule, the role's details before Confirm, a late cancellation */
       ruleT: 'Before you confirm', ruleBox: 'If I can’t make it, I’ll tell Welfare Avenue at least {n} days before (by {d}). Every role counts on it.', guideBox: 'I’ve read what my role involves (above).',
+      roleBox_cook: 'If I can no longer cook, I’ll tell the team as early as I can, so someone else can take my dish.', roleBox_driver: 'Driving is a critical role: without a driver, the food doesn’t arrive. If anything changes, I’ll tell the team right away.', roleBox_lead: 'I’ll wear my Welfare Avenue pinny for the whole serving, so people know who to talk to.', roleNeed: 'Please tick the box about your role first.',
       ruleNeed: 'Please tick the box first: it’s how we keep every serving covered.', guideNeed: 'Please tick that you’ve read what your role involves.',
       needRecipe: 'Please choose your dish first (above).', needPickup: 'Please choose pick-up or drop-off first (above).', needCar: 'Please tell us about your car first (above).', needBriefing: 'Please tick that you’ve read the briefing first (above).',
       ruleOk: 'You agreed to tell us at least {n} days before (by {d}) if you can’t make it.', earlyRule: 'When you confirm, you’ll agree to tell us at least {n} days before (by {d}) if you can’t come.',
@@ -397,6 +398,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
       role: 'Rôle', date: 'Date', place: 'Lieu', format: 'Formule', home: 'Cuisiné à la maison', kitchen: 'Cuisine communautaire', shift: 'Quart en cuisine',
       confirm: 'Je confirme, je serai là', cant: 'Je ne peux pas venir', saving: 'Enregistrement…',
       ruleT: 'Avant de confirmer', ruleBox: 'Si je ne peux pas venir, je préviens Welfare Avenue au moins {n} jours avant (d’ici le {d}). Chaque rôle compte.', guideBox: 'J’ai lu ce que mon rôle demande (ci-dessus).',
+      roleBox_cook: 'Si je ne peux plus cuisiner, je préviens l’équipe le plus tôt possible, pour que quelqu’un d’autre prenne mon plat.', roleBox_driver: 'La livraison est un rôle essentiel : sans chauffeur, la nourriture n’arrive pas. Si quelque chose change, je préviens l’équipe tout de suite.', roleBox_lead: 'Je porterai mon dossard Welfare Avenue pendant tout le service, pour que les gens sachent à qui parler.', roleNeed: 'Veuillez d’abord cocher la case sur votre rôle.',
       ruleNeed: 'Veuillez d’abord cocher la case : c’est ainsi que chaque service reste couvert.', guideNeed: 'Veuillez cocher que vous avez lu ce que votre rôle demande.',
       needRecipe: 'Veuillez d’abord choisir votre plat (ci-dessus).', needPickup: 'Veuillez d’abord choisir le ramassage ou le dépôt (ci-dessus).', needCar: 'Veuillez d’abord nous parler de votre voiture (ci-dessus).', needBriefing: 'Veuillez d’abord cocher que vous avez lu les consignes (ci-dessus).',
       ruleOk: 'Vous avez accepté de nous prévenir au moins {n} jours avant (d’ici le {d}) si vous ne pouvez pas venir.', earlyRule: 'En confirmant, vous accepterez de nous prévenir au moins {n} jours avant (d’ici le {d}) si vous ne pouvez pas venir.',
@@ -700,9 +702,12 @@ a.rbig svg{width:20px;height:20px;flex:none}
     var g = (S.d || {}).guide || {};
     return !isLead() && !!((((S.lang === 'fr' ? g.expect_fr : g.expect_en) || []).length) || ((g.links || []).filter(function (l) { return safeUrl(l.url); }).length));
   }
+  /* wave372: the role's own tick (cook, driver, community lead and welcome); '' for the other roles */
+  function roleKey() { var r = String(((S.d || {}).role) || '').toLowerCase(); return r === 'cook' ? 'roleBox_cook' : r === 'driver' ? 'roleBox_driver' : (r === 'community_debrief' || r === 'community_talker') ? 'roleBox_lead' : ''; }
   function ruleHtml() {
     return '<div class="sec rule4" id="rule4box"><h3>' + E(t('ruleT')) + '</h3>'
       + (hasGuide() ? '<label class="opt"><input type="checkbox" id="guide4"' + (S.guide4 ? ' checked' : '') + '><span>' + E(t('guideBox')) + '</span></label>' : '')
+      + (roleKey() ? '<label class="opt"><input type="checkbox" id="role4"' + (S.role4 ? ' checked' : '') + '><span>' + E(t(roleKey())) + '</span></label>' : '')
       + '<label class="opt"><input type="checkbox" id="rule4"' + (S.rule4 ? ' checked' : '') + '><span>' + E(ruleWords('ruleBox')) + '</span></label></div>';
   }
   function missing() {
@@ -1111,7 +1116,6 @@ a.rbig svg{width:20px;height:20px;flex:none}
       + (tForm() ? tForm().map(rowF).join('')   /* wave347: the questions as the Program Builder has them; the four below when it sends none */
         : row('age', 'tAge', [['child', 'child'], ['youth', 'youth'], ['adult', 'adult'], ['senior', 'senior']])
       + row('sex', 'tSex', [['man', 'man'], ['woman', 'woman'], ['non_binary', 'nb']])
-      + row('bg', 'tBg', [['indigenous', 'ind'], ['non_indigenous', 'non']])
       + row('meal', 'tMeal', [['standard', 'std'], ['special', 'spc']]))
       + '<button type="button" class="add" data-tlyadd="1">+ ' + E(tt('add')) + '</button>'
       + (S.tlast ? '<button type="button" class="no" data-tlyundo="1">' + E(tt('undo')) + '</button>' : '')
@@ -1672,10 +1676,12 @@ a.rbig svg{width:20px;height:20px;flex:none}
     if (att === 'yes' && d.state !== 'confirmed') {
       var rb = document.getElementById('rule4'), gb = document.getElementById('guide4');
       if (rb) S.rule4 = rb.checked; if (gb) S.guide4 = gb.checked;
+      var ob = document.getElementById('role4'); if (ob) S.role4 = ob.checked;
       p = readForm(); S.form = Object.assign({}, S.form, p);
       var miss = missing(); if (miss) { cerr(miss); return; }
       var pc = pickupCheck(p); if (pc) { cerr(pc); return; }
       if (gb && !S.guide4) { cerr(t('guideNeed')); return; }
+      if (ob && !S.role4) { cerr(t('roleNeed')); return; }
       if (!S.rule4) { cerr(t('ruleNeed')); return; }
       details = Object.keys(p).length > 0;
     }
@@ -1688,7 +1694,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
     if (S.test) { if (details) applyDetails(p); done(att === 'yes' ? 'confirmed' : 'declined', att === 'no' && d.state === 'confirmed' && d.late); return; }
     S.busy = true; paint();
     var submit = function () {
-      rpc('volunteer_confirm_submit', { p_token: token(), p: { attending: att, via: 'link', lang: S.lang, cancel_rule_ok: att === 'yes' ? true : undefined, guide_read: att === 'yes' && S.guide4 ? true : undefined } }).then(function (r) {
+      rpc('volunteer_confirm_submit', { p_token: token(), p: { attending: att, via: 'link', lang: S.lang, cancel_rule_ok: att === 'yes' ? true : undefined, guide_read: att === 'yes' && S.guide4 ? true : undefined, role_ok: att === 'yes' && S.role4 ? true : undefined } }).then(function (r) {
         S.busy = false;
         if (r.ok && r.body && r.body.ok) { done(r.body.state, r.body.late); return; }
         if (r.body && r.body.reason === 'past') { S.d.past = true; paint(); return; }
@@ -1745,7 +1751,7 @@ a.rbig svg{width:20px;height:20px;flex:none}
   });
   app.addEventListener('change', function (e) {
     var el = e.target; if (!el) return;
-    if (el.id === 'rule4' || el.id === 'guide4') { S[el.id] = el.checked; if (S.cerr) { S.cerr = ''; var ce = document.getElementById('cerr'); if (ce) ce.remove(); } return; }   /* wave258 */
+    if (el.id === 'rule4' || el.id === 'guide4' || el.id === 'role4') { S[el.id] = el.checked; if (S.cerr) { S.cerr = ''; var ce = document.getElementById('cerr'); if (ce) ce.remove(); } return; }   /* wave258 */
     if (el.name === 'invin') { S.invIn = el.value === 'yes'; if (S.invErr === 'place') { S.invErr = ''; var q = el.closest('.svq'); if (q) q.classList.remove('err'); } return; }
     if (el.name === 'dish' || el.name === 'food' || el.name === 'stay' || el.name === 'ingr' || el.name === 'win' || el.id === 'area') { S.form = Object.assign({}, S.form, readForm()); if (el.name === 'food') S.form.pickup = el.value; if (el.id === 'area') S.form.neighbourhood = el.value; S.saved = false; paint(); }
   });
