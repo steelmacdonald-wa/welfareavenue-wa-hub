@@ -29,7 +29,7 @@ create table if not exists public.storage_alerts (
 
 create or replace function public.storage_can_use() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select auth.uid() is not null and public.is_wa_staff() and coalesce(public.wa_page_ok('volunteering'), false)
+  select auth.role()='authenticated' and auth.uid() is not null and public.is_wa_staff() and coalesce(public.wa_page_ok('volunteering'), false)
 $$;
 
 create or replace function public.storage_quantity(p text) returns numeric
@@ -223,7 +223,7 @@ alter table public.storage_alerts enable row level security;
 -- Definer-based leader checks and trusted maintenance retain their existing paths.
 alter table public.volunteer_inventory enable row level security;
 drop policy if exists storage_inventory_page on public.volunteer_inventory;
-create policy storage_inventory_page on public.volunteer_inventory as restrictive to authenticated
+create policy storage_inventory_page on public.volunteer_inventory as restrictive to public
   using(public.storage_can_use()) with check(public.storage_can_use());
 drop policy if exists storage_activity_read on public.storage_activity;
 create policy storage_activity_read on public.storage_activity for select to authenticated using(public.storage_can_use());
@@ -235,6 +235,8 @@ revoke all on sequence public.storage_item_codes from public,anon,authenticated;
 revoke all on function public.storage_before_write(),public.storage_after_write(),public.storage_quantity(text),public.storage_source(public.volunteer_inventory) from public,anon,authenticated;
 revoke all on function public.storage_can_use(),public.storage_snapshot(),public.storage_alert_count(),public.storage_commit(jsonb) from public,anon,authenticated;
 grant execute on function public.storage_can_use(),public.storage_snapshot(),public.storage_alert_count(),public.storage_commit(jsonb) to authenticated;
+-- The restrictive table policy must also reject anonymous callers under legacy grants.
+grant execute on function public.storage_can_use() to anon;
 
 -- Existing known quantities create current alerts without inventing a stock movement.
 insert into public.storage_alerts(item_id,reason)

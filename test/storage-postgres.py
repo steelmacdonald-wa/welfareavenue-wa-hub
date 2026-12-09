@@ -97,6 +97,8 @@ grant select,insert,update,delete on public.volunteer_inventory to authenticated
 grant usage on sequence public.volunteer_inventory_id_seq to authenticated;
 alter table public.volunteer_inventory enable row level security;
 create policy inventory_staff on public.volunteer_inventory for all to authenticated using(public.is_wa_staff()) with check(public.is_wa_staff());
+grant select on public.volunteer_inventory to anon;
+create policy inventory_old_public on public.volunteer_inventory for select to anon using(true);
 ''')
 r = subprocess.run(BASE, input=MIGRATION.read_text(), text=True, capture_output=True)
 assert not r.returncode, r.stderr
@@ -113,6 +115,7 @@ def access():
         sql(session('select public.storage_snapshot()', **identity), ok=False)
         sql(command(request('create', fields={}), **identity), ok=False)
     assert sql(session('select count(*) from public.volunteer_inventory',page=False)) == '0'
+    assert sql(session('select count(*) from public.volunteer_inventory',role='anon')) == '0'
 check('anonymous, board and unrelated-page users cannot read or mutate stock', access)
 
 spoons = create()
