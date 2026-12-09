@@ -22,6 +22,7 @@ The lab's fictional records are not imported. Existing Hub items get stable code
 - Print QR labels in reviewed batches of up to 48 from the current filtered view. Items without units must be set up first. A sheet uses the existing codes and never creates stock movements.
 - Scan its QR or enter the ten digits. Review and confirm Take out, Add stock or a physical Count. A count requires a source note.
 - Change the per-item threshold. Low stock means `quantity < threshold`; equality clears that warning. A blank threshold disables low-stock alerts. Zero also has an explicit out-of-stock alert.
+- Filter Activity by action, inclusive Montreal/Toronto dates, category or a search for an item, person, note or request ID. Export the same matches to CSV, including matches beyond the first visible page. The interface states its latest-500-record scope; the full ledger remains in PostgreSQL. CSV keeps zero distinct from unknown and escapes formula-like user text.
 - Read Activity and use guarded Undo for the latest stock movement. Undo creates a reversal and never removes history.
 - Recover unfinished entries after closing/reopening the editor or reloading the same tab. Retry an uncertain save using its original request ID.
 
@@ -52,7 +53,7 @@ The build stays within the existing brand and layering ceilings. No additional r
 
 ## Verification
 
-24 real PostgreSQL checks cover migration, access denial, stable identifiers, thresholds, zero/unknown stock, duplicate/stale requests, direct-write protection, ledger permissions, guarded Undo, simultaneous withdrawals/creation retries and atomic rollback when ledger insertion fails. Twenty DOM checks use that PostgreSQL backend for stock changes and test QR decoding, draft recovery, uncertain acknowledgements, route startup, the alert-response race and camera cleanup.
+24 real PostgreSQL checks cover migration, access denial, stable identifiers, thresholds, zero/unknown stock, duplicate/stale requests, direct-write protection, ledger permissions, guarded Undo, simultaneous withdrawals/creation retries and atomic rollback when ledger insertion fails. Twenty-two DOM checks use that PostgreSQL backend for stock changes and test QR decoding, draft recovery, uncertain acknowledgements, route startup, the alert-response race and camera cleanup. Seven report checks cover inclusive local dates, clock changes, invalid ranges, CSV formulas and UTC timestamps.
 
 Tests require an explicitly disposable localhost database whose name ends in `_test`; they recreate its fixture schema. They do not read Hub credentials or connect to production.
 
