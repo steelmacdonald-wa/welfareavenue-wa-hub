@@ -50,7 +50,7 @@ jobs:
       - run: python3 test/storage-postgres.py
       - run: npm run test:inventory
         working-directory: test
-      - run: node --experimental-strip-types --check fn/inventory-share/index.ts
+      - run: node test/check-inventory-types.mjs
       - run: |
           python3 build/parts153/assemble.py
           python3 build/storage/assemble.py
