@@ -39,7 +39,7 @@ async function setup(options={}){
   w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
   w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
   w.WA_STORAGE_TEMPLATE=asset('storage.html');
-  for(const name of ['vendor/qrcode.min.js','vendor/jsQR-1.4.0.js','model.js','drafts.js','ui.js'])w.eval(asset(name));
+  for(const name of ['vendor/qrcode.min.js','vendor/jsQR-1.4.0.js','model.js','drafts.js','labels.js','ui.js'])w.eval(asset(name));
   if(!options.late)w.WA_STORAGE.show();await tick();if(options.late)await tick();
   const $=id=>w.document.getElementById(id);
   return {dom,w,$,calls,set:(id,value)=>{$(id).value=value;$(id).dispatchEvent(new w.Event('input',{bubbles:true}));},submit:()=> $('su-form').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true})),
@@ -190,4 +190,44 @@ test('unit reset requires explicit acknowledgement and never silently submits an
   c.set('su-unit','pack of 50');c.submit();await tick();
   assert.equal(writes,0);assert.match(c.$('su-feedback').textContent,/Confirm.*cleared/);
   c.$('su-unit-ack').checked=true;c.submit();await tick();assert.equal(writes,1);
+});
+
+
+function labelFixture(count=3){
+  const rows=Array.from({length:count},(_,i)=>({id:800000+i,item:'Label packs '+i,unit:i===0?null:'pack of 25',category:i<2?'Serving':'Cleaning',qty_remaining:12,storage_code:String(9999800000+i),storage_revision:1,storage_threshold:3,storage_location:'Shelf '+i}));
+  return {schema_version:1,volunteer_inventory:rows,storage_movements:[],alerts:[]};
+}
+
+test('batch labels respect the filtered view and exclude missing units without stock writes',async t=>{
+  const snapshot=labelFixture(),c=await setup({rpc:()=>({data:snapshot,error:null})});t.after(c.close);let prints=0;c.w.print=()=>prints++;
+  c.$('su-category').value='Serving';c.$('su-category').dispatchEvent(new c.w.Event('change'));
+  c.$('su-label-batch').focus();c.$('su-label-batch').click();
+  assert.equal(c.w.document.querySelectorAll('[data-label-id]').length,2);
+  assert.equal(c.w.document.querySelector('[data-label-id="800000"]').disabled,true);
+  c.$('su-label-all').click();assert.match(c.$('su-label-selected').textContent,/1 selected/);
+  c.$('su-label-preview').click();
+  const svgs=c.$('su-label-sheet').querySelectorAll('svg');assert.equal(svgs.length,1);assert.match(svgs[0].getAttribute('aria-label'),/9999800001/);
+  c.$('su-label-print').click();assert.equal(prints,1);
+  c.$('su-label-back').click();assert.equal(c.w.document.querySelector('[data-label-id="800001"]').checked,true);
+  c.$('su-label-close').click();assert.equal(c.w.document.activeElement,c.$('su-label-batch'));
+  assert.equal(c.calls.filter(x=>x.name==='storage_commit').length,0);
+});
+
+test('batch printing bounds work to 48 labels and preserves deliberate selection',async t=>{
+  const snapshot=labelFixture(55),c=await setup({rpc:()=>({data:snapshot,error:null})});t.after(c.close);
+  c.$('su-label-batch').click();assert.equal(c.$('su-label-preview').disabled,true);
+  c.$('su-label-all').click();assert.match(c.$('su-label-selected').textContent,/48 selected/);
+  const replacement=c.w.document.querySelector('[data-label-id]:not(:checked):not([data-label-id="800000"])').dataset.labelId;
+  const input=c.w.document.querySelector('[data-label-id="800001"]');input.checked=false;input.dispatchEvent(new c.w.Event('change',{bubbles:true}));
+  const next=c.w.document.querySelector('[data-label-id="'+replacement+'"]');assert.equal(next.disabled,false);next.checked=true;next.dispatchEvent(new c.w.Event('change',{bubbles:true}));
+  c.$('su-label-preview').click();assert.equal(c.$('su-label-sheet').querySelectorAll('svg').length,48);
+  const text=c.$('su-label-sheet').textContent;assert.equal(text.includes('9999800001'),false);assert.ok(text.includes(String(9999800000+Number(replacement)-800000)));
+  c.$('su-label-back').click();c.$('su-label-none').click();assert.equal(c.$('su-label-preview').disabled,true);
+});
+
+test('reopening a label batch clears the old selection and route cleanup closes its dialog',async t=>{
+  const snapshot=labelFixture(),c=await setup({rpc:()=>({data:snapshot,error:null})});t.after(c.close);
+  c.$('su-label-batch').click();c.$('su-label-all').click();c.$('su-label-preview').click();c.$('su-label-close').click();
+  c.$('su-label-batch').click();assert.equal(c.$('su-label-preview').disabled,true);assert.equal(c.$('su-labels').dataset.preview,'false');
+  c.w.location.hash='#mypage';c.w.WA_STORAGE.route();assert.equal(c.$('su-labels').open,false);
 });

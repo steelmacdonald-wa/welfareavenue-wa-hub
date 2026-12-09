@@ -222,15 +222,6 @@
 #wa-storage dialog { font-family:'Space Grotesk',sans-serif; }
 #wa-storage [hidden] { display:none!important; }
 @media(max-width:850px){#wa-storage .stock-row{grid-template-columns:minmax(0,1fr) 80px;}#wa-storage .row-actions{grid-column:1/-1;justify-content:flex-start;}}
-@media print {
-body:has(#su-dialog[open]) >*:not(main){display:none!important;}
-body:has(#su-dialog[open]) main >*:not(#volunteering){display:none!important;}
-body:has(#su-dialog[open]) #volunteering >*:not(:has(#wa-storage)){display:none!important;}
-#wa-storage >*:not(#su-dialog){display:none!important;}
-#wa-storage #su-dialog{position:static;display:block!important;box-shadow:none;border:0;width:100%;max-height:none;}
-#wa-storage #su-dialog>header,#wa-storage #su-dialog>footer,#wa-storage .qr-actions,#wa-storage #su-feedback,#wa-storage #su-refresh{display:none!important;}
-#wa-storage .dialog-body{overflow:visible;}#wa-storage .qr-preview{break-inside:avoid;}
-}
 
 /* Keep older inventory records actionable without guessing their current stock. */
 #wa-storage .workspace-head,#wa-storage .tabs{flex-wrap:wrap}
@@ -239,3 +230,33 @@ body:has(#su-dialog[open]) #volunteering >*:not(:has(#wa-storage)){display:none!
 #wa-storage .setup-warning p{margin:8px 0}
 #wa-storage .setup-warning .check{align-items:flex-start}
 #wa-storage .setup-warning input{flex:none;margin-top:4px}
+
+#wa-storage #su-labels{width:min(820px,calc(100% - 24px))}
+#wa-storage #su-label-picker>p{font-size:12px;color:var(--muted)}
+#wa-storage .label-tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#wa-storage .label-choice{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:12px 0}
+#wa-storage .label-choice input{width:auto;flex:none}
+#wa-storage .label-choice small{display:block;font-weight:400;overflow-wrap:anywhere}
+#wa-storage .label-sheet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#wa-storage .print-label{break-inside:avoid;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px}
+#wa-storage .print-label svg{display:block;width:100%;height:auto}
+#wa-storage #su-labels>footer{flex-wrap:wrap}
+#wa-storage #su-labels>footer .qr-actions{margin:0;flex-wrap:wrap}
+@media(max-width:650px){#wa-storage .label-sheet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print {
+@page{margin:10mm}
+body:has(#su-dialog[open] #su-qr-preview,#su-labels[data-preview="true"][open]){background:white!important}
+#wa-storage dialog::backdrop{display:none!important;background:none!important}
+body:has(#su-dialog[open] #su-qr-preview,#su-labels[data-preview="true"][open]) >*:not(main){display:none!important}
+body:has(#su-dialog[open] #su-qr-preview,#su-labels[data-preview="true"][open]) main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}
+body:has(#su-dialog[open] #su-qr-preview,#su-labels[data-preview="true"][open]) main >*:not(#volunteering){display:none!important}
+body:has(#su-dialog[open] #su-qr-preview,#su-labels[data-preview="true"][open]) #volunteering >*:not(#wa-storage):not(:has(#wa-storage)){display:none!important}
+#wa-storage:has(#su-dialog[open] #su-qr-preview) >*:not(#su-dialog),#wa-storage:has(#su-labels[data-preview="true"][open]) >*:not(#su-labels){display:none!important}
+#wa-storage:has(#su-dialog[open] #su-qr-preview) #su-dialog,#wa-storage #su-labels[data-preview="true"][open]{position:static;display:block!important;box-shadow:none;border:0;width:100%;max-width:none;max-height:none;margin:0;overflow:visible;background:white;border-radius:0}
+#wa-storage:has(#su-dialog[open] #su-qr-preview) #su-dialog>header,#wa-storage:has(#su-dialog[open] #su-qr-preview) #su-dialog>footer,#wa-storage #su-labels>header,#wa-storage #su-labels>footer,#wa-storage .qr-actions,#wa-storage #su-feedback,#wa-storage #su-refresh{display:none!important}
+#wa-storage .dialog-body{overflow:visible;padding:0}
+#wa-storage .qr-preview{break-inside:avoid}
+#wa-storage .label-sheet{display:grid;grid-template-columns:repeat(3,60mm);gap:5mm}
+#wa-storage .print-label{border:0;padding:0;width:60mm}
+#wa-storage .print-label svg{width:60mm;height:auto}
+}
