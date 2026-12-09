@@ -231,3 +231,11 @@ body:has(#su-dialog[open]) #volunteering >*:not(:has(#wa-storage)){display:none!
 #wa-storage #su-dialog>header,#wa-storage #su-dialog>footer,#wa-storage .qr-actions,#wa-storage #su-feedback,#wa-storage #su-refresh{display:none!important;}
 #wa-storage .dialog-body{overflow:visible;}#wa-storage .qr-preview{break-inside:avoid;}
 }
+
+/* Keep older inventory records actionable without guessing their current stock. */
+#wa-storage .workspace-head,#wa-storage .tabs{flex-wrap:wrap}
+#wa-storage .setup-help{padding:0 20px 14px;color:var(--muted);font-size:12px}
+#wa-storage .setup-warning{background:#fff0cf;border:1px solid #e8ce92;border-radius:10px;padding:14px;font-size:12px}
+#wa-storage .setup-warning p{margin:8px 0}
+#wa-storage .setup-warning .check{align-items:flex-start}
+#wa-storage .setup-warning input{flex:none;margin-top:4px}

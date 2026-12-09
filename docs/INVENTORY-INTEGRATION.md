@@ -18,6 +18,7 @@ The lab's fictional records are not imported. Existing Hub items get stable code
 ## Supported workflow
 
 - Create an item type with its recorded unit, opening quantity, location and optional threshold. Print or download its SVG label.
+- Use **Needs setup** to find older records without a unit or current quantity. Unit setup explains that an unqualified older quantity will be cleared and requires acknowledgement when one exists; then a physical count with a source note establishes usable stock. Unknown stock cannot be taken out or added to.
 - Scan its QR or enter the ten digits. Review and confirm Take out, Add stock or a physical Count. A count requires a source note.
 - Change the per-item threshold. Low stock means `quantity < threshold`; equality clears that warning. A blank threshold disables low-stock alerts. Zero also has an explicit out-of-stock alert.
 - Read Activity and use guarded Undo for the latest stock movement. Undo creates a reversal and never removes history.
@@ -50,7 +51,7 @@ The build stays within the existing brand and layering ceilings. No additional r
 
 ## Verification
 
-24 real PostgreSQL checks cover migration, access denial, stable identifiers, thresholds, zero/unknown stock, duplicate/stale requests, direct-write protection, ledger permissions, guarded Undo, simultaneous withdrawals/creation retries and atomic rollback when ledger insertion fails. Fourteen DOM checks use that PostgreSQL backend for stock changes and test QR decoding, draft recovery, uncertain acknowledgements, route startup, the alert-response race and camera cleanup.
+24 real PostgreSQL checks cover migration, access denial, stable identifiers, thresholds, zero/unknown stock, duplicate/stale requests, direct-write protection, ledger permissions, guarded Undo, simultaneous withdrawals/creation retries and atomic rollback when ledger insertion fails. Seventeen DOM checks use that PostgreSQL backend for stock changes and test QR decoding, draft recovery, uncertain acknowledgements, route startup, the alert-response race and camera cleanup.
 
 Tests require an explicitly disposable localhost database whose name ends in `_test`; they recreate its fixture schema. They do not read Hub credentials or connect to production.
 
