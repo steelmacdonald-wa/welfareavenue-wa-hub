@@ -153,3 +153,41 @@ test('an older item with no unit can record its unit before the first physical c
   c.w.document.querySelector('[data-action="settings"][data-id="'+id+'"]').click();c.set('su-unit','pack of 25');c.submit();await tick();
   const after=c.stock(id);assert.equal(after.unit,'pack of 25');assert.equal(after.storage_code,before.storage_code);assert.equal(after.qty_remaining,null);
 });
+
+
+test('setup queue guides unknown stock to a sourced count and removes the completed item',async t=>{
+  const name='Uncounted setup '+randomUUID().slice(0,8);
+  const id=Number(execFileSync(psql,['-X',dsn,'-Atq','-c','insert into public.volunteer_inventory(item,unit) values('+quote(name)+",'pack of 25') returning id"],{encoding:'utf8'}).trim());
+  const known=create('Known setup control'),c=await setup();t.after(c.close);
+  c.w.document.querySelector('[data-view="setup"]').click();
+  assert.ok(c.w.document.querySelector('[data-item="'+id+'"]'));
+  assert.equal(c.w.document.querySelector('[data-item="'+known.id+'"]'),null);
+  await c.lookup(c.stock(id));
+  assert.equal(c.$('su-qty').value,'');assert.equal(c.$('su-note').required,true);
+  assert.equal(c.w.document.querySelector('[data-mode="take"]').disabled,true);
+  assert.equal(c.w.document.querySelector('[data-mode="add"]').disabled,true);
+  c.set('su-qty','7');c.set('su-note','Physical count at shelf B');c.submit();await tick();
+  assert.equal(c.stock(id).qty_remaining,7);
+  assert.equal(c.w.document.querySelector('[data-item="'+id+'"]'),null);
+});
+
+test('manual lookup routes a missing unit into settings and offers the physical count next',async t=>{
+  const name='Missing unit route '+randomUUID().slice(0,8);
+  const id=Number(execFileSync(psql,['-X',dsn,'-Atq','-c','insert into public.volunteer_inventory(item) values('+quote(name)+') returning id'],{encoding:'utf8'}).trim());
+  const c=await setup();t.after(c.close);await c.lookup(c.stock(id));
+  assert.ok(c.$('su-unit-warning'));assert.equal(c.$('su-qty'),null);
+  c.set('su-unit','pack of 10');c.submit();await tick();
+  const next=c.w.document.querySelector('#su-notice [data-action="count"]');assert.ok(next);next.click();
+  assert.equal(c.$('su-qty').value,'');assert.equal(c.$('su-note').required,true);
+  assert.equal(c.stock(id).qty_remaining,null);
+});
+
+test('unit reset requires explicit acknowledgement and never silently submits an old quantity',async t=>{
+  const item={id:900001,item:'Older spoons',unit:null,category:'Serving',qty_remaining:12,storage_code:'9999900001',storage_revision:1,storage_threshold:3,storage_location:''};
+  const snapshot={schema_version:1,volunteer_inventory:[item],storage_movements:[],alerts:[]};let writes=0;
+  const c=await setup({rpc:name=>name==='storage_snapshot'?{data:snapshot,error:null}:(writes++,{data:null,error:{message:'Review fixture: no stock was changed'}})});t.after(c.close);
+  await c.lookup(item);assert.match(c.$('su-unit-warning').textContent,/12.*will be cleared/);
+  c.set('su-unit','pack of 50');c.submit();await tick();
+  assert.equal(writes,0);assert.match(c.$('su-feedback').textContent,/Confirm.*cleared/);
+  c.$('su-unit-ack').checked=true;c.submit();await tick();assert.equal(writes,1);
+});
