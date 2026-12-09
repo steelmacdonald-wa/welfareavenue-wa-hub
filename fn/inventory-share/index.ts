@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
   if (action === 'list') {
     const { data, error } = await svc.from('volunteer_inventory').select('id,category,item,unit,qty_in,qty_remaining,reorder_needed,sort').order('sort', { ascending: true });
     if (error) return json({ error: 'load failed' }, 500);
-    return json({ ok: true, items: data || [] });
+    return json({ ok: true, items: data || [], can_edit_remaining: false });
   }
 
   if (action === 'save') {
@@ -99,12 +99,22 @@ Deno.serve(async (req: Request) => {
     const by = 'Shared link (' + editor + ')';
     const updates = Array.isArray(body.updates) ? body.updates.slice(0, 200) : [];
     const adds = Array.isArray(body.adds) ? body.adds.slice(0, 40) : [];
+    // Current stock is owned by the transactional Storage RPC, including on shared links.
+    // Older editors post every field; unchanged Remaining values are accepted but never rewritten.
+    const ids = updates.map((u: Record<string, unknown>) => Number(u.id)).filter(Number.isSafeInteger);
+    const current = ids.length ? await svc.from('volunteer_inventory').select('id,qty_remaining').in('id', ids) : { data: [], error: null };
+    if (current.error) return json({ error: 'Could not verify current inventory. Reload before saving.' }, 503);
+    const before = new Map((current.data || []).map((row: { id: number; qty_remaining: unknown }) => [Number(row.id), String(row.qty_remaining ?? '').trim()]));
+    if (updates.some((u: Record<string, unknown>) => 'qty_remaining' in u && String(u.qty_remaining ?? '').trim() !== before.get(Number(u.id))) ||
+        adds.some((u: Record<string, unknown>) => String(u.qty_remaining ?? '').trim() !== '')) {
+      return json({ error: 'Record current quantities in the Hub Storage unit. Reorder notes and In values can still be edited here. No changes were saved.' }, 409);
+    }
     let changed = 0, added = 0;
     for (const u of updates) {
       const id = Number((u as Record<string, unknown>).id);
       if (!Number.isInteger(id) || id <= 0) continue;
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-      for (const f of ['qty_in', 'qty_remaining', 'reorder_needed']) {
+      for (const f of ['qty_in', 'reorder_needed']) {
         if (f in (u as Record<string, unknown>)) patch[f] = String((u as Record<string, unknown>)[f] ?? '').slice(0, 120) || null;
       }
       const { error } = await svc.from('volunteer_inventory').update(patch).eq('id', id);
@@ -112,14 +122,14 @@ Deno.serve(async (req: Request) => {
     }
     for (const a of adds) {
       const row = a as Record<string, unknown>;
-      const item = String(row.item || '').trim().slice(0, 200);
+      const item = String(row.item || '').trim().slice(0, 100);
       if (!item) continue;
       const { error } = await svc.from('volunteer_inventory').insert({
         category: String(row.category || '').slice(0, 120) || null,
         item,
         unit: String(row.unit || '').slice(0, 60) || null,
         qty_in: String(row.qty_in || '').slice(0, 120) || null,
-        qty_remaining: String(row.qty_remaining || '').slice(0, 120) || null,
+        qty_remaining: null,
         sort: 9000,
         updated_at: new Date().toISOString()
       });
