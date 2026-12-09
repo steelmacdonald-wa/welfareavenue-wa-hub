@@ -5,7 +5,7 @@
   "main": "harness.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "test:inventory": "node --test --test-concurrency=1 storage-ui.test.mjs"
+    "test:inventory": "node --test --test-concurrency=1 storage-ui.test.mjs storage-reports.test.mjs"
   },
   "keywords": [],
   "author": "",

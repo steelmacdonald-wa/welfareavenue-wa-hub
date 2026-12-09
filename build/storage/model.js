@@ -82,7 +82,27 @@
       }
     })};
   }
-  const escape = value => '"' + String(value ?? '').replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""') + '"';
+  const escape = value => '"' + (typeof value==='number'&&Number.isFinite(value)?String(value):String(value ?? '').replace(/^\s*[=+@-]/,"'$&")).replaceAll('"','""') + '"';
   const csv = data => [['Item','10-digit code','Unit','Quantity','Low below','Location'],...rows(data).map(r => [r.item.item,r.item.storage_code,r.item.unit,r.quantity,r.threshold,r.item.storage_location])].map(row => row.map(escape).join(',')).join('\r\n');
-  window.WA_STORAGE_MODEL = {code,whole,quantity,threshold,source,receipt,rows,create,csv};
+
+  const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'});
+  function localDay(value){if(typeof value!=='string'||!value)return '';const date=new Date(value);if(!Number.isFinite(date.getTime()))return '';const parts=Object.fromEntries(calendar.formatToParts(date).map(part=>[part.type,part.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
+  function activityRows(data,{query='',category='',kind='',from='',to=''}={}){
+    const valid=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+'T00:00:00Z'))&&new Date(value+'T00:00:00Z').toISOString().slice(0,10)===value;
+    if(from&&!valid(from)||to&&!valid(to))throw Error('Choose a valid start and end date.');
+    if(from&&to&&from>to)throw Error('The end date must be on or after the start date.');
+    const fold=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=fold(query.trim());
+    const items=new Map(data.volunteer_inventory.map(item=>[String(item.id),item]));
+    return [...data.storage_movements].reverse().filter(event=>{
+      const day=localDay(event.at);
+      return (!kind||event.kind===kind)&&(!category||items.get(String(event.item_id))?.category===category)&&
+        (!q||fold([event.name,event.code,event.details,event.request,event.by].join(' ')).includes(q))&&
+        (!from||day&&day>=from)&&(!to||day&&day<=to);
+    });
+  }
+  const activityCSV=events=>[['Timestamp (UTC)','Item','10-digit code','Action','Before','After','Change','Unit','Recorded by','Note','Request ID','Revision'],...events.map(event=>[
+    typeof event.at==='string'&&Number.isFinite(Date.parse(event.at))?new Date(event.at).toISOString():'',event.name,event.code,event.kind,event.before,event.after,
+    event.before!=null&&event.after!=null?event.after-event.before:null,event.unit,event.by,event.details,event.request,event.record_revision
+  ])].map(row=>row.map(escape).join(',')).join('\r\n');
+  window.WA_STORAGE_MODEL = {code,whole,quantity,threshold,source,receipt,rows,create,csv,activityRows,activityCSV};
 })();

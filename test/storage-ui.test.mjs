@@ -231,3 +231,32 @@ test('reopening a label batch clears the old selection and route cleanup closes 
   c.$('su-label-batch').click();assert.equal(c.$('su-label-preview').disabled,true);assert.equal(c.$('su-labels').dataset.preview,'false');
   c.w.location.hash='#mypage';c.w.WA_STORAGE.route();assert.equal(c.$('su-labels').open,false);
 });
+
+
+function activityFixture(){
+  const snapshot=labelFixture(2);
+  snapshot.storage_movements=Array.from({length:43},(_,i)=>({id:'activity-'+i,request:'request-'+i,item_id:800001,name:'Spoon packs',code:'9999800001',kind:i===42?'add':'take',before:12,after:i===42?13:11,unit:'pack of 25',by:'Émilie Example',details:'Sunday kit',record_revision:i+2,at:'2026-11-02T18:00:00Z'}));
+  return snapshot;
+}
+
+test('activity export follows every filter and includes matches beyond the first visible page',async t=>{
+  const snapshot=activityFixture(),c=await setup({rpc:()=>({data:snapshot,error:null})});t.after(c.close);let exported,filename;
+  c.w.Blob=class{constructor(parts){this.text=parts.join('');}};c.w.URL.createObjectURL=blob=>(exported=blob,'blob:fixture');c.w.URL.revokeObjectURL=()=>{};c.w.HTMLAnchorElement.prototype.click=function(){filename=this.download;};
+  c.w.document.querySelector('[data-view="history"]').click();assert.equal(c.$('su-activity-tools').hidden,false);assert.match(c.$('su-activity-scope').textContent,/latest 500/);
+  c.$('su-activity-kind').value='take';c.$('su-activity-kind').dispatchEvent(new c.w.Event('change'));
+  c.$('su-activity-from').value='2026-11-02';c.$('su-activity-from').dispatchEvent(new c.w.Event('change'));
+  c.$('su-activity-to').value='2026-11-02';c.$('su-activity-to').dispatchEvent(new c.w.Event('change'));c.set('su-query','emilie');
+  assert.equal(c.w.document.querySelectorAll('.activity').length,40);assert.match(c.$('su-count').textContent,/40 of 42/);
+  c.$('su-export').click();assert.equal(filename,'storage-activity.csv');assert.equal(exported.text.split('\r\n').length,43);
+  assert.ok(exported.text.includes('"request-0"'));assert.equal(exported.text.includes('"request-42"'),false);
+  assert.equal(c.calls.filter(x=>x.name==='storage_commit').length,0);
+});
+
+test('an invalid activity date range disables export and clearing filters restores it',async t=>{
+  const snapshot=activityFixture(),c=await setup({rpc:()=>({data:snapshot,error:null})});t.after(c.close);
+  c.w.document.querySelector('[data-view="history"]').click();
+  c.$('su-activity-from').value='2026-11-03';c.$('su-activity-to').value='2026-11-02';c.$('su-activity-to').dispatchEvent(new c.w.Event('change'));
+  assert.equal(c.$('su-activity-problem').hidden,false);assert.equal(c.$('su-export').disabled,true);
+  c.$('su-activity-clear').click();assert.equal(c.$('su-activity-problem').hidden,true);assert.equal(c.$('su-export').disabled,false);assert.equal(c.$('su-activity-from').value,'');
+  c.w.document.querySelector('[data-view="items"]').click();assert.equal(c.$('su-activity-tools').hidden,true);assert.equal(c.$('su-export').textContent,'Export inventory ↓');
+});
