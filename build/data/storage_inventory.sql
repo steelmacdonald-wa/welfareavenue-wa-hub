@@ -1,0 +1,246 @@
+-- Shared QR inventory. Apply in staging before shipping the Storage UI.
+-- Existing Volunteer Manager inventory remains the single stock table.
+begin;
+
+create sequence if not exists public.storage_item_codes minvalue 1000000000 maxvalue 9999999999 start 1000000000 no cycle;
+alter table public.volunteer_inventory add column if not exists storage_code text;
+alter table public.volunteer_inventory add column if not exists storage_threshold integer check (storage_threshold between 0 and 1000000);
+alter table public.volunteer_inventory add column if not exists storage_location text not null default '';
+alter table public.volunteer_inventory add column if not exists storage_revision bigint not null default 0;
+update public.volunteer_inventory set storage_code = nextval('public.storage_item_codes')::text where storage_code is null;
+alter table public.volunteer_inventory alter column storage_code set not null;
+create unique index if not exists storage_inventory_code_unique on public.volunteer_inventory(storage_code);
+
+create table if not exists public.storage_activity (
+  request uuid primary key,
+  item_id bigint not null references public.volunteer_inventory(id) on delete restrict,
+  actor_id uuid,
+  receipt jsonb not null,
+  created_at timestamptz not null default clock_timestamp()
+);
+create index if not exists storage_activity_item_time on public.storage_activity(item_id, created_at desc);
+create unique index if not exists storage_activity_one_undo on public.storage_activity((receipt->>'undo_of')) where receipt->>'undo_of' is not null;
+create table if not exists public.storage_alerts (
+  item_id bigint primary key references public.volunteer_inventory(id) on delete cascade,
+  reason text not null check (reason in ('low','out')),
+  opened_at timestamptz not null default clock_timestamp(),
+  resolved_at timestamptz
+);
+
+create or replace function public.storage_can_use() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.role()='authenticated' and auth.uid() is not null and public.is_wa_staff() and coalesce(public.wa_page_ok('volunteering'), false)
+$$;
+
+create or replace function public.storage_quantity(p text) returns numeric
+language sql immutable set search_path = '' as $$
+  select case when btrim(p) ~ '^[0-9]{1,7}(\.[0-9]+)?$'
+    then case when btrim(p)::numeric between 0 and 1000000 then btrim(p)::numeric else null end else null end
+$$;
+
+create or replace function public.storage_source(p public.volunteer_inventory) returns jsonb
+language sql immutable set search_path = '' as $$
+  select jsonb_build_object('id',p.id,'name',p.item,'unit',p.unit,'quantity',public.storage_quantity(p.qty_remaining::text),
+    'code',p.storage_code,'threshold',p.storage_threshold,'location',p.storage_location,'revision',p.storage_revision)
+$$;
+
+create or replace function public.storage_before_write() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if TG_OP = 'UPDATE' and (to_jsonb(new) - array['updated_at','reorder_needed','qty_in']) = (to_jsonb(old) - array['updated_at','reorder_needed','qty_in']) then return new; end if;
+  if auth.role() in ('anon','authenticated') and not public.storage_can_use() then raise exception using errcode='42501',message='Inventory access is required.'; end if;
+  if (TG_OP='INSERT' and nullif(btrim(new.qty_remaining::text),'') is not null
+      or TG_OP='UPDATE' and new.qty_remaining is distinct from old.qty_remaining)
+      and nullif(current_setting('wa_storage.request',true),'') is null then
+    raise exception 'Use Storage unit to record current quantities. Direct count writes are disabled.';
+  end if;
+  if TG_OP = 'INSERT' then
+    -- A caller cannot select or reassign a printed identity.
+    new.storage_code := nextval('public.storage_item_codes')::text;
+    new.storage_revision := 1;
+  else
+    if new.storage_code is distinct from old.storage_code then raise exception 'Printed item codes cannot be changed.'; end if;
+    if new.unit is distinct from old.unit and nullif(btrim(old.unit),'') is not null then raise exception 'Create a new item type for a different unit.'; end if;
+    new.storage_revision := old.storage_revision + 1;
+  end if;
+  if new.qty_remaining is not null and nullif(btrim(new.qty_remaining::text),'') is not null
+    and (TG_OP='INSERT' or new.qty_remaining is distinct from old.qty_remaining)
+    and public.storage_quantity(new.qty_remaining::text) is null then raise exception 'Use a nonnegative quantity up to 1,000,000.'; end if;
+  if new.storage_code !~ '^[0-9]{10}$' then raise exception 'Item codes must have ten digits.'; end if;
+  if char_length(new.storage_location)>80 or char_length(new.item)>100 or char_length(new.unit)>80 then raise exception 'The item name, unit or location is too long.'; end if;
+  return new;
+end $$;
+
+create or replace function public.storage_after_write() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_request uuid := nullif(current_setting('wa_storage.request',true),'')::uuid;
+  v_input jsonb := coalesce(nullif(current_setting('wa_storage.input',true),'')::jsonb,'{}');
+  v_before numeric; v_after numeric := public.storage_quantity(new.qty_remaining::text); v_receipt jsonb;
+begin
+  if TG_OP='UPDATE' and new.storage_revision = old.storage_revision then return new; end if;
+  if TG_OP='UPDATE' then v_before := public.storage_quantity(old.qty_remaining::text); end if;
+  v_request := coalesce(v_request, gen_random_uuid());
+  v_receipt := jsonb_build_object('id',v_request,'request',v_request,'item_id',new.id,'code',new.storage_code,
+    'name',new.item,'unit',new.unit,'kind',coalesce(v_input->>'kind','legacy'),'before',v_before,'after',v_after,
+    'delta',v_after-v_before,'record_revision',new.storage_revision,'at',clock_timestamp(),
+    'by',coalesce(auth.jwt()->>'email','Inventory maintenance'),'input',v_input - 'source' - 'request',
+    'details',case when v_input->>'kind'='create' then 'Opening stock' else coalesce(v_input->>'note','') end,
+    'undo_of',v_input->>'event','event_id',v_input->>'event_id',
+    'source_before',case when TG_OP='UPDATE' then public.storage_source(old) else null end,'source_after',public.storage_source(new));
+  insert into public.storage_activity(request,item_id,actor_id,receipt) values(v_request,new.id,auth.uid(),v_receipt);
+  if v_after=0 or (v_after is not null and new.storage_threshold is not null and v_after < new.storage_threshold) then
+    insert into public.storage_alerts(item_id,reason) values(new.id,case when v_after=0 then 'out' else 'low' end)
+    on conflict(item_id) do update set reason=excluded.reason,
+      opened_at=case when storage_alerts.resolved_at is not null then clock_timestamp() else storage_alerts.opened_at end,resolved_at=null;
+  else
+    update public.storage_alerts set resolved_at=clock_timestamp() where item_id=new.id and resolved_at is null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists storage_before_write on public.volunteer_inventory;
+create trigger storage_before_write before insert or update on public.volunteer_inventory for each row execute function public.storage_before_write();
+drop trigger if exists storage_after_write on public.volunteer_inventory;
+create trigger storage_after_write after insert or update on public.volunteer_inventory for each row execute function public.storage_after_write();
+
+create or replace function public.storage_snapshot() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.storage_can_use() then raise exception using errcode='42501',message='Inventory access is required.'; end if;
+  return jsonb_build_object('schema_version',1,'can_write',true,
+    'volunteer_inventory',(select coalesce(jsonb_agg(to_jsonb(i)||jsonb_build_object('qty_remaining',public.storage_quantity(i.qty_remaining::text)) order by i.sort nulls last,i.id),'[]') from public.volunteer_inventory i),
+    'storage_movements',(select coalesce(jsonb_agg(a.receipt order by a.created_at,a.request),'[]') from (select * from public.storage_activity order by created_at desc,request desc limit 500) a),
+    'alerts',(select coalesce(jsonb_agg(to_jsonb(a)),'[]') from public.storage_alerts a where a.resolved_at is null));
+end $$;
+
+create or replace function public.storage_alert_count() returns integer
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.storage_can_use() then raise exception using errcode='42501',message='Inventory access is required.'; end if;
+  return (select count(*)::integer from public.storage_alerts where resolved_at is null);
+end $$;
+
+create or replace function public.storage_commit(p_input jsonb) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_kind text := p_input->>'kind'; v_request uuid; v_id bigint; v_qty numeric; v_after numeric;
+  v_item public.volunteer_inventory; v_previous public.storage_activity; v_fields jsonb := p_input->'fields';
+  v_receipt jsonb; v_name text; v_unit text; v_threshold integer; v_note text := coalesce(p_input->>'note',''); v_event bigint;
+begin
+  if not public.storage_can_use() then raise exception using errcode='42501',message='Inventory access is required.'; end if;
+  if p_input is null or jsonb_typeof(p_input)<>'object' or octet_length(p_input::text)>12000 then raise exception 'Invalid inventory request.'; end if;
+  if v_kind not in ('create','settings','take','add','count','undo') or v_kind is null then raise exception 'Choose a supported inventory action.'; end if;
+  v_request := (p_input->>'request')::uuid;
+  if v_request is null then raise exception 'A request ID is required.'; end if;
+  -- Serialize duplicates before any mutation, including simultaneous creation retries.
+  perform pg_advisory_xact_lock(hashtextextended(v_request::text,0));
+  select * into v_previous from public.storage_activity where request=v_request;
+  if found then
+    if v_previous.actor_id is distinct from auth.uid() or v_previous.receipt->'input' is distinct from (p_input-'source'-'request') then
+      raise exception 'This request ID belongs to a different inventory action.';
+    end if;
+    return jsonb_build_object('ok',true,'changed',false,'event',v_previous.receipt,'snapshot',public.storage_snapshot());
+  end if;
+  if char_length(v_note)>500 then raise exception 'Use a note of at most 500 characters.'; end if;
+  if nullif(p_input->>'event_id','') is not null then
+    v_event := (p_input->>'event_id')::bigint;
+    if not exists(select 1 from public.volunteer_events where id=v_event) then raise exception 'The selected event is unavailable.'; end if;
+  end if;
+  if v_kind in ('create','settings') then
+    if jsonb_typeof(v_fields)<>'object' then raise exception 'Item fields are required.'; end if;
+    v_name := btrim(v_fields->>'name');
+    if nullif(v_name,'') is null or char_length(v_name)>100 or char_length(coalesce(v_fields->>'location',''))>80 or char_length(coalesce(v_fields->>'category',''))>80 then raise exception 'Check the item name, category and location.'; end if;
+    if nullif(v_fields->>'threshold','') is not null then
+      if (v_fields->>'threshold') !~ '^[0-9]{1,7}$' then raise exception 'Use a whole threshold or leave it blank.'; end if;
+      v_threshold := (v_fields->>'threshold')::integer;
+      if v_threshold>1000000 then raise exception 'Threshold must be at most 1,000,000.'; end if;
+    end if;
+  end if;
+  if v_kind='create' then
+    v_unit := btrim(v_fields->>'unit');
+    if nullif(v_unit,'') is null or char_length(v_unit)>80 then raise exception 'Record a unit, such as pack of 50.'; end if;
+    if coalesce(v_fields->>'initial','') !~ '^[0-9]{1,7}$' then raise exception 'Use a whole opening quantity.'; end if;
+    v_qty := (v_fields->>'initial')::numeric;
+    if v_qty>1000000 then raise exception 'Quantity must be at most 1,000,000.'; end if;
+    perform pg_advisory_xact_lock(hashtextextended(lower(v_name)||'|'||lower(v_unit),1));
+    if exists(select 1 from public.volunteer_inventory where lower(btrim(item))=lower(v_name) and lower(btrim(unit))=lower(v_unit)) then raise exception 'That item and unit already exist. Add stock to its current record.'; end if;
+  else
+    v_id := (p_input->>'id')::bigint;
+    select * into v_item from public.volunteer_inventory where id=v_id for update;
+    if not found then raise exception 'This stock item is unavailable.'; end if;
+    if (p_input->>'source')::jsonb is distinct from public.storage_source(v_item) then
+      raise exception using errcode='40001',message='This item changed. Review the current stock before saving; your entry is kept.';
+    end if;
+    if v_kind='settings' then
+      if nullif(btrim(v_item.unit),'') is null and (nullif(btrim(v_fields->>'unit'),'') is null or char_length(v_fields->>'unit')>80) then raise exception 'Record a unit before saving this item.'; end if;
+      if nullif(btrim(v_item.unit),'') is not null and v_fields ? 'unit' and v_fields->>'unit' is distinct from v_item.unit then raise exception 'Create a new item type for a different unit.'; end if;
+    end if;
+    if v_kind in ('take','add','count') then
+      if coalesce(p_input->>'quantity','') !~ '^[0-9]{1,7}$' then raise exception 'Use a whole quantity.'; end if;
+      v_qty := (p_input->>'quantity')::numeric;
+      if v_qty>1000000 or (v_qty=0 and v_kind<>'count') then raise exception 'Use a positive quantity up to 1,000,000. A count may be zero.'; end if;
+      if nullif(btrim(v_item.unit),'') is null then raise exception 'Record a unit before changing stock.'; end if;
+      if v_kind='count' then
+        if nullif(btrim(v_note),'') is null then raise exception 'Add the source of this physical count.'; end if;
+        v_after := v_qty;
+      else
+        v_after := public.storage_quantity(v_item.qty_remaining::text);
+        if v_after is null then raise exception 'The current quantity is unknown. Record a physical count first.'; end if;
+        v_after := v_after + case when v_kind='take' then -v_qty else v_qty end;
+      end if;
+      if v_after<0 then raise exception 'There is not enough stock. Nothing was taken out.'; end if;
+      if v_after>1000000 then raise exception 'The resulting quantity exceeds 1,000,000.'; end if;
+    elsif v_kind='undo' then
+      select * into v_previous from public.storage_activity where request=(p_input->>'event')::uuid and item_id=v_id;
+      if not found or v_previous.receipt->>'kind' not in ('take','add','count') or (v_previous.receipt->>'record_revision')::bigint<>v_item.storage_revision then
+        raise exception 'A later item edit prevents Undo. Record a new adjustment instead.';
+      end if;
+      v_after := (v_previous.receipt->>'before')::numeric;
+    end if;
+  end if;
+  perform set_config('wa_storage.request',v_request::text,true);
+  perform set_config('wa_storage.input',p_input::text,true);
+  if v_kind='create' then
+    insert into public.volunteer_inventory(item,unit,category,qty_remaining,storage_threshold,storage_location)
+      values(v_name,v_unit,coalesce(v_fields->>'category',''),v_qty::text,v_threshold,coalesce(v_fields->>'location','')) returning id into v_id;
+  elsif v_kind='settings' then
+    update public.volunteer_inventory set item=v_name,
+      unit=case when nullif(btrim(unit),'') is null then nullif(btrim(v_fields->>'unit'),'') else unit end,
+      qty_remaining=case when nullif(btrim(unit),'') is null then null else qty_remaining end,
+      storage_threshold=v_threshold,storage_location=coalesce(v_fields->>'location',''),storage_revision=storage_revision+1 where id=v_id;
+  else
+    update public.volunteer_inventory set qty_remaining=v_after::text,storage_revision=storage_revision+1 where id=v_id;
+  end if;
+  perform set_config('wa_storage.request','',true);
+  perform set_config('wa_storage.input','',true);
+  select receipt into strict v_receipt from public.storage_activity where request=v_request;
+  return jsonb_build_object('ok',true,'changed',true,'event',v_receipt,'snapshot',public.storage_snapshot());
+end $$;
+
+alter table public.storage_activity enable row level security;
+alter table public.storage_alerts enable row level security;
+-- Narrow the existing staff policy to the page that owns these stock records.
+-- Definer-based leader checks and trusted maintenance retain their existing paths.
+alter table public.volunteer_inventory enable row level security;
+drop policy if exists storage_inventory_page on public.volunteer_inventory;
+create policy storage_inventory_page on public.volunteer_inventory as restrictive to public
+  using(public.storage_can_use()) with check(public.storage_can_use());
+drop policy if exists storage_activity_read on public.storage_activity;
+create policy storage_activity_read on public.storage_activity for select to authenticated using(public.storage_can_use());
+drop policy if exists storage_alerts_read on public.storage_alerts;
+create policy storage_alerts_read on public.storage_alerts for select to authenticated using(public.storage_can_use());
+revoke all on public.storage_activity,public.storage_alerts from public,anon,authenticated;
+grant select on public.storage_activity,public.storage_alerts to authenticated;
+revoke all on sequence public.storage_item_codes from public,anon,authenticated;
+revoke all on function public.storage_before_write(),public.storage_after_write(),public.storage_quantity(text),public.storage_source(public.volunteer_inventory) from public,anon,authenticated;
+revoke all on function public.storage_can_use(),public.storage_snapshot(),public.storage_alert_count(),public.storage_commit(jsonb) from public,anon,authenticated;
+grant execute on function public.storage_can_use(),public.storage_snapshot(),public.storage_alert_count(),public.storage_commit(jsonb) to authenticated;
+-- The restrictive table policy must also reject anonymous callers under legacy grants.
+grant execute on function public.storage_can_use() to anon;
+
+-- Existing known quantities create current alerts without inventing a stock movement.
+insert into public.storage_alerts(item_id,reason)
+select id,case when public.storage_quantity(qty_remaining::text)=0 then 'out' else 'low' end from public.volunteer_inventory
+where public.storage_quantity(qty_remaining::text)=0 or (storage_threshold is not null and public.storage_quantity(qty_remaining::text)<storage_threshold)
+on conflict(item_id) do nothing;
+commit;

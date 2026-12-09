@@ -29,6 +29,9 @@
     + '#w153pop .w153tile small{font-size:11px;color:' + MUTED + ';line-height:1.3;}'
     /* 01/10/26: the website link under the apps (green on the gold tile; the arrow says it opens elsewhere) */
     + '#w153pop{max-height:calc(100vh - 120px);overflow-y:auto;}'
+    /* wave274: with Toronto Volunteers the launcher had ten apps; on a screen up to 960 px tall each blurb kept to one line, so every app and the Website link fit without scrolling.
+       wave274 (one app): nine apps again (771 px with every blurb whole, in a box of 100vh - 120): whole blurbs from 900 px tall, one line below */
+    + '@media (max-height:899px){#w153pop .w153tile small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}}'
     + '#w153pop .w153ph.w262ph{padding-top:12px;}'
     + '#w153pop .w153sep{height:1px;background:rgba(16,63,57,.10);margin:4px 6px;}'
     + '#w153pop a.w153tile{text-decoration:none;}'
@@ -40,7 +43,7 @@
     /* an app's pages leave the Hub's menu (the buttons stay in the DOM: they carry the access rule and the routing) */
     /* wave163: the Strategy pages and Partners too, and the group wave134 keeps the apps' pages in */
     + 'nav.wa-nav #tabBar .tab[data-tab="crm"],nav.wa-nav #tabBar .tab[data-tab="hrcentre"],nav.wa-nav #tabBar .tab[data-tab="finances"],nav.wa-nav #tabBar .tab-group[data-w42g="admin"],'
-    + 'html:not(.w163dir) nav.wa-nav #tabBar .tab[data-tab="orggoals"],nav.wa-nav #tabBar .tab[data-tab="goals"],nav.wa-nav #tabBar .tab[data-tab="projects"],nav.wa-nav #tabBar .tab[data-tab="goalmap"],html:not(.w163dir) nav.wa-nav #tabBar .tab[data-tab="partners"],nav.wa-nav #tabBar .tab[data-tab="volunteering"],nav.wa-nav #tabBar .tab[data-tab="fund"],body.w193has nav.wa-nav #tabBar .tab[data-tab="fundevents"],nav.wa-nav #tabBar .tab-group[data-w42g="apps"]{display:none !important;}'   /* wave193: the Fundraising app's pages leave the menu; whoever has no app (directors, finance staff) keeps the Events calendar where it was */   /* directors keep Partners in their menu (they open no apps) */
+    + 'html:not(.w163dir) nav.wa-nav #tabBar .tab[data-tab="orggoals"],nav.wa-nav #tabBar .tab[data-tab="goals"],nav.wa-nav #tabBar .tab[data-tab="projects"],nav.wa-nav #tabBar .tab[data-tab="goalmap"],html:not(.w163dir) nav.wa-nav #tabBar .tab[data-tab="partners"],nav.wa-nav #tabBar .tab[data-tab="volunteering"],nav.wa-nav #tabBar .tab[data-tab="toronto"],nav.wa-nav #tabBar .tab[data-tab="fund"],body.w193has nav.wa-nav #tabBar .tab[data-tab="fundevents"],nav.wa-nav #tabBar .tab-group[data-w42g="apps"]{display:none !important;}'   /* wave274: Toronto Volunteers' page too */   /* wave193: the Fundraising app's pages leave the menu; whoever has no app (directors, finance staff) keeps the Events calendar where it was */   /* directors keep Partners in their menu (they open no apps) */
     /* the app frame: the rail replaces the menu */
     + '#w153rail{display:none;flex:1 1 auto;font-family:' + BODY + ';}'
     + 'body.w153app nav.wa-nav #tabBar{display:none !important;}'
@@ -48,6 +51,22 @@
     + '#w153rail .w153ah{display:flex;align-items:center;gap:10px;padding:2px 8px 14px;margin-bottom:6px;border-bottom:1px solid rgba(16,63,57,.10);}'
     + '#w153rail .w153ah b{display:block;font-family:' + HEAD + ';font-weight:600;font-size:22px;letter-spacing:.6px;text-transform:uppercase;color:' + GREEN + ';line-height:1;}'
     + '#w153rail .w153ah small{display:block;font-size:11.5px;color:' + MUTED + ';margin-top:3px;}'
+    /* wave274 (one app): the city switch, Montreal | Toronto, under the app's name in the rail (and in the phone's menu, wave163's sheet).
+       The pressed city takes its own colour (Montreal green, Toronto purple, --w153cc). Press feedback only: scale(0.97) in 160 ms;
+       the colour changes with the page, without a transition (switching cities is a page change, not an animation) */
+    + '#w153rail .w153ah.w153ahc{flex-wrap:wrap;row-gap:12px;}'
+    + '#w153rail .w153ah.w153ahc > div:not(.w153city){flex:1 1 0;min-width:0;}'
+    + '#w153rail .w153ah .w153city{flex:1 0 100%;}'
+    + '.w153city{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:3px;border-radius:12px;background:rgba(16,63,57,.07);box-sizing:border-box;font-family:' + BODY + ';}'
+    + '.w153city button{min-height:34px;margin:0;padding:0 8px;border:0;border-radius:9px;background:none;color:' + GREEN + ';font-family:' + BODY + ';font-size:13px;font-weight:600;line-height:1.1;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'
+    + '-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:transform 160ms cubic-bezier(0.23, 1, 0.32, 1);}'
+    + '.w153city button[aria-pressed="true"]{background:var(--w153cc,' + GREEN + ');color:' + CREAM + ';font-weight:700;box-shadow:0 1px 2px rgba(16,63,57,.20);cursor:default;}'
+    + '.w153city button:active{transform:scale(0.97);}'
+    + '.w153city button:focus-visible{outline:2px solid ' + GREEN + ';outline-offset:2px;}'
+    + '@media (hover:hover) and (pointer:fine){.w153city button[aria-pressed="false"]:hover{background:var(--wa-card);}}'
+    + '@media (prefers-reduced-motion:reduce){.w153city button{transition:none;}.w153city button:active{transform:none;opacity:.85;}}'
+    + '#w163sheet .w153city{margin:2px 16px 8px;}'
+    + '@media (max-width:900px){.w153city button{min-height:44px;font-size:15px;}}'
     + '#w153rail .w153sh{font-family:' + HEAD + ';font-weight:600;font-size:12.5px;letter-spacing:1.6px;text-transform:uppercase;color:' + MUTED + ';padding:12px 12px 4px;}'
     + '#w153rail .w153it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 12px;border-radius:10px;border:none;background:none;font-family:' + BODY + ';font-weight:500;font-size:13.5px;color:var(--wa-text);line-height:1.3;cursor:pointer;text-decoration:none;box-sizing:border-box;}'
     + '#w153rail .w153it .w153i{width:17px;height:17px;color:' + MUTED + ';}'
@@ -65,7 +84,7 @@
     + 'body.w153app #w153bar{display:flex;}'
     + '#w153bar .w153bc{display:flex;align-items:center;gap:10px;min-width:0;}'
     + '#w153bar .w153bc b{font-family:' + HEAD + ';font-weight:600;font-size:18px;letter-spacing:.6px;text-transform:uppercase;color:' + GREEN + ';}'
-    /* wave163: the arrow and the grey go to where you are, never to the app's icon tile (it read ›, a faded icon) */
+    /* wave163: the arrow and the grey go to where you are, never to the app's icon tile (it read \u203a, a faded icon) */
     + '#w153bar .w153bc > span:not(.w153ai){font-size:13.5px;color:' + MUTED + ';}'
     + '#w153bar .w153bc > span:not(.w153ai)::before{content:"\\203A";margin:0 8px 0 2px;color:rgba(16,63,57,.35);}'
     + '#w153bar .w153acts{margin-left:auto;display:flex;gap:8px;align-items:center;}'
@@ -90,9 +109,12 @@
     /* search everything: contacts */
     + '#searchResults .sr .sr-type.w153c{background:rgba(42,140,122,.14);color:' + TEAL + ';}'
     /* the gifts tab in the CRM */
-    + '#crm .w153gifts .w152lh,#crm .w153gifts .w152row{grid-template-columns:110px 1.4fr 110px 1fr 1fr;}'
-    + '#crm .w153gifts .w152row{cursor:default;}'
-    + '#crm .w153gifts .w152row .amt{font-weight:700;color:' + GREEN + ';}'
+    /* task 10b (UI review rows 5 and 21): the amount column right-aligned in tabular figures and wide enough for $1,000,000.00; every column
+       may shrink (minmax(0,\u2026)) so a long email or campaign wraps in its cell, never past the card */
+    + '#crm .w153gifts .w152lh,#crm .w153gifts .w152row{grid-template-columns:104px minmax(0,1.4fr) 128px minmax(0,1fr) minmax(0,1fr);}'
+    + '#crm .w153gifts .w152row{cursor:default;}#crm .w153gifts .w152row>span{min-width:0;}'
+    + '#crm .w153gifts .w152row .amt{font-weight:700;color:' + GREEN + ';text-align:right;font-variant-numeric:tabular-nums;}#crm .w153gifts .w152lh .amt{text-align:right;}'
+    + '#crm .w153gifts .w152row .amt b{font-weight:700;white-space:nowrap;}#crm .w153gifts .dn,#crm .w153gifts .cp{overflow-wrap:anywhere;}'
     + '#crm .w153gifts .w152row a{color:' + GREEN + ';font-weight:600;text-decoration:none;}'
     + '#crm .w153gifts .w152row a:hover{text-decoration:underline;}'
     + '#crm .w153gifts .rc{font-size:12px;color:' + MUTED + ';}'
@@ -106,6 +128,9 @@
     + '#w153bar .w153menu{display:inline-flex;}'
     + '#w153bar .w153acts{margin-left:0;width:100%;justify-content:space-between;}'
     + '#crm .w153gifts .w152lh{display:none;}'
-    + '#crm .w153gifts .w152row{grid-template-columns:1fr 1fr;}'
+    /* task 10b: a gift as a card: who and how much, then the campaign and the date, then the receipt */
+    + '#crm .w153gifts .w152row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"dn amt" "cp wh" "rx rx";gap:4px 12px;align-items:start;}'
+    + '#crm .w153gifts .w152row>.dn{grid-area:dn;}#crm .w153gifts .w152row>.amt{grid-area:amt;}#crm .w153gifts .w152row>.cp{grid-area:cp;font-size:12.5px;}'
+    + '#crm .w153gifts .w152row>.wh{grid-area:wh;text-align:right;font-size:12.5px;color:' + MUTED + ';white-space:nowrap;}#crm .w153gifts .w152row>.rx{grid-area:rx;}'
     + '}';
   if (!document.getElementById('wa153css')) { var st = document.createElement('style'); st.id = 'wa153css'; st.textContent = css; document.head.appendChild(st); }

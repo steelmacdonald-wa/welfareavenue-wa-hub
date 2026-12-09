@@ -290,6 +290,7 @@ function waVolShell(inner) {
     + inner + '</div>';
 }
 function waVolPaint(inner) {
+  if (window.WA_STORAGE) WA_STORAGE.dispose();
   var el = document.getElementById('volunteering');
   if (el) el.innerHTML = waVolShell(inner);
 }
@@ -475,11 +476,12 @@ function waVolRenderPeople() { /* superseded: wave24/26 reset without capture; s
 
 /* ---------- inventory ---------- */
 function waVolRenderInv() {
+  if (window.WA_STORAGE && !WA_STORAGE.classic) { WA_STORAGE.show(); return; }
   var html = '<p class="vl-empty" style="padding:0 0 12px">Counted stock from the inventory tab of the volunteering sheet.</p>'
     + '<div class="vl-tblwrap"><table class="wa-tbl"><thead><tr><th>Category</th><th>Item</th><th>Unit</th><th>In</th><th>Remaining</th><th>Reorder</th></tr></thead><tbody>'
     + WA_VOL_INV.map(function (r) {
       return '<tr><td>' + esc(r.category || '') + '</td><td>' + esc(r.item || '') + '</td><td>' + esc(r.unit || '') + '</td>'
-        + '<td>' + esc(r.qty_in || '') + '</td><td>' + esc(r.qty_remaining || '') + '</td>'
+        + '<td>' + esc(r.qty_in || '') + '</td><td>' + esc(r.qty_remaining == null ? '' : r.qty_remaining) + '</td>'
         + '<td>' + (r.reorder_needed ? '<span class="vl-bub warn">' + esc(r.reorder_needed) + '</span>' : '') + '</td></tr>';
     }).join('') + '</tbody></table></div>';
   waVolPaint(html);

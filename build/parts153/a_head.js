@@ -27,14 +27,14 @@
    ===================================================================== */
 (function () {
   if (window.__wa153) return; window.__wa153 = true;
-  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#797773', TEAL = '#2A8C7A', FLAG = '#B3402F', ORANGE = '#c87a2f', SLATE = '#5C5A56', PURPLE = '#6F64AB', FINGOLD = '#B9851B';   /* wave164: Finance has its own colour, apart from Fundraising's orange */
+  var GREEN = '#103F39', CREAM = '#FFFAF2', GOLD = '#DCA527', INK = '#1F201E', MUTED = '#585B57', TEAL = '#2A8C7A', FLAG = '#B3402F', ORANGE = '#c87a2f', SLATE = '#5C5A56', PURPLE = '#6F64AB', FINGOLD = '#B9851B';   /* wave164: Finance has its own colour, apart from Fundraising's orange */
   var HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
   var BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
   var KEY_LAST = 'wa153.last';
 
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function lower(s) { return String(s == null ? '' : s).toLowerCase().trim(); }
-  function fold(s) { try { return lower(s).normalize('NFD').replace(/[̀-ͯ]/g, ''); } catch (e) { return lower(s); } }
+  function fold(s) { try { return lower(s).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { return lower(s); } }
   function boardMode() { try { return typeof MODE !== 'undefined' && MODE === 'board'; } catch (e) { return false; } }
   function staffOk() { try { return typeof isStaff === 'function' && isStaff(); } catch (e) { return false; } }
   function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { /* private mode */ } }
@@ -128,15 +128,16 @@
           { h: '#crm', l: 'Contacts', ic: 'people', page: 'crm' },
           { h: '#partners', l: 'Partners', ic: 'link', page: 'partners' },
           { h: '#crm/dupes', l: 'Possible duplicates', ic: 'merge', page: 'crm' },
-          { h: '#crm/sources', l: 'Sources', ic: 'db', page: 'crm' },
+          { h: '#crm/sources', l: 'Sources', ic: 'db', page: 'crm' }
+        ].concat(importsOk() ? [{ h: '#crm/settings/imports', l: 'Imports', ic: 'box', page: 'crm' }] : []).concat([   /* wave284: the Import page, admins only (import_admin) */
           { h: '#crm/lists', l: 'Lists', ic: 'list', page: 'crm' },
           { h: '#crm/forms', l: 'Forms', ic: 'form', page: 'crm' }
-        ] }, { label: 'Giving', items: [
+        ]) }, { label: 'Giving', items: [
           { h: '#crm/gifts', l: 'Gifts', ic: 'heart', page: 'crm' }
         ] }, { label: 'Email', items: [
           { h: '#crm/email', l: 'Email', ic: 'mail', page: 'crm' },
           { h: '#crm/studio', l: 'Studio', ic: 'star', page: 'crm' },   /* wave202: the email studio */
-          { h: '#crm/campaigns', l: 'Campaigns', ic: 'send', page: 'crm' },
+          { h: '#crm/campaigns', l: 'Sends', ic: 'send', page: 'crm' },   /* wave283: a Send is one email to many people (crm_campaigns); Campaigns are fundraising events */
           { h: '#crm/automations', l: 'Automations', ic: 'bolt', page: 'crm' }
         ] }, { label: 'Reports', items: [
           { h: '#crm/reports', l: 'Reports', ic: 'chart', page: 'crm' }
@@ -165,36 +166,66 @@
        apart from Fundraising (its own gold), with its own Tasks (department finance) */
     finance: { id: 'finance', label: 'Finance', color: FINGOLD, ic: 'coins', blurb: 'The ledger, the budget and the finance work', pages: ['finances'], home: '#finances',
       groups: function () {
-        return [{ label: 'Finance', items: [
-          { h: '#finances', l: 'Overview', ic: 'home', page: 'finances', sec: 'overview' },
+        /* wave302 (Steel, 09/11/26, the approved redesign): Today, Match, Bank, Budget, Files; every older section stays
+           under More. Match and Files are the team's (finance_docs is staff only); their counts come from wave302. */
+        var c = null, st = false;
+        try { c = window.w302 && window.w302.counts ? window.w302.counts() : null; } catch (e) { c = null; }
+        try { st = typeof isStaff === 'function' && isStaff(); } catch (e) { st = false; }
+        var main = [{ h: '#finances', l: 'Today', ic: 'home', page: 'finances', sec: 'today' }];
+        if (st) main.push({ h: '#finances', l: 'Match', ic: 'link', page: 'finances', sec: 'match', n: c && c.match ? c.match : null });
+        main.push({ h: '#finances', l: 'Bank', ic: 'db', page: 'finances', sec: 'bank' });
+        main.push({ h: '#finances', l: 'Budget', ic: 'list', page: 'finances', sec: 'budget' });
+        if (st) main.push({ h: '#finances', l: 'Files', ic: 'box', page: 'finances', sec: 'files', n: c && c.files ? c.files : null });
+        return [{ label: 'Finance', solo: true, items: main }, { label: 'More', items: [
           { h: '#finances', l: 'Tasks', ic: 'check', page: 'finances', sec: 'tasks' },
           { h: '#finances', l: 'Trends', ic: 'chart', page: 'finances', sec: 'trends' },
           { h: '#finances', l: 'Money map', ic: 'coins', page: 'finances', sec: 'money' },
-          { h: '#finances', l: 'Budget', ic: 'list', page: 'finances', sec: 'budget' },
-          { h: '#finances', l: 'Transactions', ic: 'db', page: 'finances', sec: 'txns' }
+          { h: '#finances', l: 'Year overview', ic: 'layers', page: 'finances', sec: 'overview' },
+          { h: '#finances', l: 'Transactions', ic: 'search', page: 'finances', sec: 'txns' }
         ] }];
       }
     },
     /* wave176: Steel (30/09/26): "I'd like the MTL Volunteering to be it's own app now, it's big enough that it should be it's own app."
        The Volunteering page (#volunteering and its views: the calendar and each serving, the SOP, volunteers, inventory, recipes) */
-    volunteer: { id: 'volunteer', label: 'Volunteer Manager', color: '#3E7C3A', ic: 'heart', blurb: 'MTL servings, rosters, texts and volunteers', pages: ['volunteering'], home: '#volunteering',
+    /* wave274 (one app): Steel (06/11/26): "there should only be one CRM ... we could definitely combine both Montreal and Toronto
+       in one app but keep procedures made differently." The Volunteer Manager is one tile with a city switch (cities): Montreal is
+       this entry (page volunteering), Toronto is APPS.toronto (page toronto, of: 'volunteer'). Each city keeps its own rail, pages,
+       words, stages, actions and body class (w153volunteer, w153toronto); blurb is the tile's, line the rail's (the city's own). */
+    volunteer: { id: 'volunteer', label: 'Volunteer Manager', color: '#3E7C3A', ic: 'heart', blurb: 'Servings and events in Montreal and Toronto', line: 'MTL servings, rosters, texts and volunteers', city: 'Montreal', team: 'opsmtl', cities: ['volunteer', 'toronto'], pages: ['volunteering'], home: '#volunteering',
       groups: function () {
         /* wave259 (Steel, 15/10/26: "the UI is just getting really messy ... some sort of refresh"): five places. Servings and
            Calendar; People (Volunteers, New applicants and Sign-offs as tabs of one page); Messages (the ops line: every
            conversation, Text a group, calls; wave256's Phone); Setup (the SOP, Recipes, Inventory, the usual spot counts, Role
            owners, the text schedule). Every old address still opens. */
-        return [{ label: 'Servings', items: [
-          { h: '#volunteering', l: 'Servings', ic: 'list', page: 'volunteering' },
-          { h: '#volunteering/calendar', l: 'Calendar', ic: 'cal', page: 'volunteering' }
+        /* WA v342 (Steel, 14/11/26): Events (the calendar first), Volunteers, Messages; under More, each its own page */
+        var st342 = false; try { st342 = typeof isStaff === 'function' && isStaff(); } catch (e) { st342 = false; }
+        return [{ label: 'Events', solo: true, items: [
+          { h: '#volunteering', l: 'Events', ic: 'cal', page: 'volunteering', also: ['#volunteering/calendar', '#volunteering/e'] },
+          { h: '#volunteering/people', l: 'Volunteers', ic: 'people', page: 'volunteering', also: ['#volunteering/applicants', '#volunteering/signoffs'], n: (function () { try { return (window.w259 && window.w259.peopleBadge && window.w259.peopleBadge()) || null; } catch (e) { return null; } })() },
+          { h: '#volunteering/phone', l: 'Messages', ic: 'chat', page: 'volunteering', also: ['#volunteering/messages'], n: (function () { try { return (window.w256 && window.w256.waiting && window.w256.waiting()) || null; } catch (e) { return null; } })() }
+        ] }, { label: 'More', items: (st342 ? [{ h: '#volunteering/fundraisers', l: 'Fundraisers', ic: 'gift', page: 'volunteering' }] : []).concat([
+          { h: '#volunteering/recipes', l: 'Recipes', ic: 'book', page: 'volunteering' },
+          { h: '#volunteering/inventory', l: 'Inventory', ic: 'box', page: 'volunteering', n: window.WA_STORAGE && WA_STORAGE.alertCount || null },
+          { h: '#volunteering/sop', l: 'The SOP', ic: 'list', page: 'volunteering' },
+          { h: '#volunteering/setup', l: 'Settings', ic: 'layers', page: 'volunteering' }
+        ]) }];
+      },
+      actions: [{ k: 'newevent', l: 'New event', ic: 'plus', page: 'volunteering' }]
+    },
+    /* wave274: Steel (05/11/26): "a volunteer manager for Toronto ... this new app in the hub". Toronto Volunteers: the Toronto team's
+       events (a community kitchen, one or two organizations the meals go to, a crew), on the Volunteer Manager's tables (page #toronto) */
+    /* wave274 (one app): Toronto is now a city of the Volunteer Manager (of), named by it, in Toronto's purple: the colour says the city */
+    toronto: { id: 'toronto', label: 'Volunteer Manager', color: PURPLE, ic: 'heart', blurb: 'Toronto events, crews and volunteers', line: 'Toronto events, crews and volunteers', city: 'Toronto', team: 'opsto', of: 'volunteer', pages: ['toronto'], home: '#toronto',
+      groups: function () {
+        return [{ label: 'Events', items: [
+          { h: '#toronto', l: 'Events', ic: 'list', page: 'toronto' }
         ] }, { label: 'People', solo: true, items: [
-          { h: '#volunteering/people', l: 'People', ic: 'people', page: 'volunteering', n: (function () { try { return (window.w259 && window.w259.peopleBadge && window.w259.peopleBadge()) || null; } catch (e) { return null; } })() },
-          { h: '#volunteering/phone', l: 'Messages', ic: 'chat', page: 'volunteering', n: (function () { try { return (window.w256 && window.w256.waiting && window.w256.waiting()) || null; } catch (e) { return null; } })() }
-        ] }, { label: 'Setup', solo: true, items: [
-          { h: '#volunteering/setup', l: 'Setup', ic: 'layers', page: 'volunteering' }
+          { h: '#toronto/people', l: 'Volunteers', ic: 'people', page: 'toronto' }
         ] }];
       },
-      actions: [{ k: 'text', l: 'Text volunteers', ic: 'send', page: 'volunteering' }]
+      actions: [{ k: 'newevent', l: 'New event', ic: 'plus', page: 'toronto' }]
     },
+    storage: { id: 'storage', label: 'Storage unit', color: GREEN, ic: 'box', blurb: 'QR labels, shared stock and low-stock alerts', need: 'volunteering', pages: [], home: '#volunteering/inventory', groups: function () { return []; } },
     /* wave193: Steel (01/10/26): "a new app called Fundraising that holds: Fundraising Events, Donor relations (Donor Program), Events
        Calendar, Fundraising Event Sops (as it's own page), Grants". One page (#fund) with sections by address, plus wave124's Events page */
     fund: { id: 'fund', label: 'Fundraising', color: ORANGE, ic: 'heart', blurb: 'Events, donors, grants and the money they bring', pages: ['fund', 'fundevents'], need: 'fund', home: '#fund',
@@ -220,27 +251,27 @@
        Consider making it an app in the hub." The Content Studio: the calendar and the analytics move in, with the queue, approvals,
        the comments inbox, the library, tracked links and the link-in-bio page, a report, and the platform connections. One page
        (#studio and its sections by address), plus wave121's #contentcal and wave120's #socialstats, framed by the app. */
+    /* wave298: Program Builder, the Program Development team's app (#programs) */
+    programs: { id: 'programs', label: 'Program Builder', color: '#2E7D74', ic: 'chart', blurb: 'Who we serve, what they tell us, and our programs', pages: ['programs'], need: 'programs', home: '#programs',
+      groups: function () { return [{ label: 'Program Builder', items: [
+        { h: '#programs', l: 'Dashboard', ic: 'chart', page: 'programs' },
+        { h: '#programs/forms', l: 'Forms', ic: 'list', page: 'programs' },
+        { h: '#programs/kpis', l: 'Programs and KPIs', ic: 'target', page: 'programs' },
+        { h: '#programs/improve', l: 'Improvements', ic: 'check', page: 'programs' },
+        { h: '#programs/library', l: 'Library', ic: 'form', page: 'programs' }
+      ] }]; } },
     studio: { id: 'studio', label: 'Content Studio', color: '#B4467A', ic: 'spark', blurb: 'Plan, approve, publish, answer and measure', pages: ['studio', 'contentcal', 'socialstats'], need: 'studio', home: '#studio',
       groups: function () {
         var n = { appr: null, inbox: null, msg: null, tags: null }; try { var W = window.w225 && window.w225.counts ? window.w225.counts() : null; if (W) { n.appr = W.approvals || null; n.inbox = W.inbox || null; n.msg = W.messages || null; n.tags = W.hashtags || null; } } catch (e) { /* fine */ }
-        return [{ label: 'Content', items: [
-          { h: '#studio', l: 'Overview', ic: 'home', page: 'studio' },
-          { h: '#contentcal', l: 'Calendar', ic: 'cal', page: 'contentcal' },
-          { h: '#studio/queue', l: 'Queue and schedule', ic: 'queue', page: 'studio' },
-          { h: '#studio/approvals', l: 'Approvals', ic: 'check', page: 'studio', n: n.appr },
-          { h: '#studio/inbox', l: 'Comments', ic: 'chat', page: 'studio', n: n.inbox },
-          { h: '#studio/messages', l: 'Messages', ic: 'chat', page: 'studio', n: n.msg },   /* wave251 */
-          { h: '#studio/hashtags', l: 'Hashtags', ic: 'search', page: 'studio', n: n.tags }   /* wave262c */
-        ] }, { label: 'Toolkit', items: [
-          { h: '#studio/library', l: 'Library', ic: 'book', page: 'studio' },
-          { h: '#studio/pages', l: 'Link pages', ic: 'link', page: 'studio' },
-          { h: '#studio/links', l: 'Short links', ic: 'link', page: 'studio' }
-        ] }, { label: 'Results', items: [
-          { h: '#socialstats', l: 'Analytics', ic: 'chart', page: 'socialstats' },
-          { h: '#studio/ads', l: 'Paid and organic', ic: 'chart', page: 'studio' },   /* wave253 */
-          { h: '#studio/report', l: 'Report', ic: 'print', page: 'studio' }
-        ] }, { label: 'Setup', items: [
-          { h: '#studio/connections', l: 'Connections', ic: 'plug', page: 'studio' }
+        /* wave306: five areas; an item lights for the addresses in its also list (isOn), the area's pages are tabs (#w306tabs) */
+        var al = function (k) { try { return window.w306 ? window.w306.railAlso(k) : []; } catch (e) { return []; } };
+        var sum = function (a, b) { return (a || 0) + (b || 0) || null; };
+        return [{ label: 'Content Studio', items: [
+          { h: '#studio', l: 'Today', ic: 'home', page: 'studio' },
+          { h: '#contentcal', l: 'Plan', ic: 'cal', page: 'contentcal', n: n.appr, also: al('plan') },
+          { h: '#studio/inbox', l: 'Inbox', ic: 'chat', page: 'studio', n: sum(n.inbox, n.msg), also: al('inbox') },
+          { h: '#studio/web', l: 'Results', ic: 'chart', page: 'studio', also: al('results') },
+          { h: '#studio/library', l: 'Toolkit', ic: 'book', page: 'studio', also: al('toolkit') }
         ] }];
       },
       actions: [{ k: 'newpost', l: 'New post', ic: 'plus' }]
@@ -251,7 +282,10 @@
       }
     }
   };
-  var ORDER = ['hub', 'strategy', 'volunteer', 'crm', 'fund', 'studio', 'hr', 'finance', 'admin'];   /* wave225: the Content Studio after Fundraising */   /* wave193: the Fundraising app, before HR and Finance */
+  var ORDER = ['hub', 'strategy', 'volunteer', 'storage', 'programs', 'crm', 'fund', 'studio', 'hr', 'finance', 'admin'];   /* wave225: the Content Studio after Fundraising */   /* wave193: the Fundraising app, before HR and Finance */   /* wave274 (one app): Toronto is a city of the Volunteer Manager, no longer a tile of its own */
+  /* wave274 (one app): every app that frames pages, in the launcher's order with each app's cities in its place
+     (hub, strategy, volunteer, toronto, crm, ...): who owns a page, and the body class each one sets */
+  var FRAMES = []; ORDER.forEach(function (id) { (APPS[id].cities || [id]).forEach(function (c) { if (APPS[c] && FRAMES.indexOf(c) < 0) FRAMES.push(c); }); });
   /* 01/10/26: Steel: "I'd like to add an app in the dashboard that links to our website home page" and "but it opens up in a
      seperate tab". A link, not an app: it frames no pages, so it sits under the apps (the launcher and the phone menu's
      tiles) for everyone who has them, and opens welfareavenue.com in a new tab while the Hub stays where it was */
@@ -262,8 +296,13 @@
   function allowed(id) { var t = tab(id); return !!t && t.style.display !== 'none' && !!document.getElementById(id); }
   /* wave262 (Steel, 20/10/26: "allow them to look through the apps that are available to them"): the apps that belong to a
      person's team come first as Your apps; the other apps they can open follow under More apps. Nothing is taken away.
-     Admins and the Executive profile have every app as theirs. */
-  var TEAM_APPS = { marketing: ['studio'], fundraising: ['fund', 'crm'], opsmtl: ['volunteer'], hr: ['hr'], progdev: ['strategy'], opsto: [], board: [] };
+     Admins and the Executive profile have every app as theirs.
+     wave279b (Steel, 05/11/26: "Yes, next release"): Toronto staff could already open the CRM, but their Your apps was empty;
+     the CRM is now theirs.
+     wave283 (CRM slice 1, Phase 3): Marketing also has the CRM, and Toronto also has the Volunteer Manager. */
+  var TEAM_APPS = { marketing: ['studio', 'crm'], fundraising: ['fund', 'crm'], opsmtl: ['volunteer', 'storage'], hr: ['hr'], progdev: ['strategy'], opsto: ['volunteer', 'crm'], board: [] };   /* wave274 (one app): the Toronto team's apps are the Volunteer Manager (it opens Toronto for them) and wave279b's CRM, as the CRM rebuild (wave283) also gives them */
+  /* wave284: the CRM rail's Imports item, for import_admin (admins) only, as the CRM page knows it (wa_my_caps through window.w152.can) */
+  function importsOk() { try { return !!(window.w152 && window.w152.can && window.w152.can('import_admin')); } catch (e) { return false; } }
   function myProfile() {
     try { var r = (typeof WA40_MINE !== 'undefined' && WA40_MINE) || null; if (r && r.role === 'admin') return 'admin'; if (r && r.profile) return String(r.profile); } catch (e) { /* fine */ }
     try { return (typeof WA_ME !== 'undefined' && WA_ME && WA_ME.department) || ''; } catch (e) { return ''; }
@@ -279,8 +318,30 @@
     if (boardMode() || !staffOk()) return false;
     var a = APPS[id]; if (!a) return false;
     if (id === 'hub') return true;
+    if (a.cities) return a.cities.some(ownOk);   /* wave274 (one app): the Volunteer Manager is there when either city is */
+    return ownOk(id);
+  }
+  /* an app's (or a city's) own pages, the launcher's rule before wave274 (one app) */
+  function ownOk(id) {
+    if (boardMode() || !staffOk()) return false;
+    var a = APPS[id]; if (!a) return false;
+    if (id === 'hub') return true;
     if (a.need) return allowed(a.need);   /* wave193: the Fundraising app needs its own page; the Events calendar alone (finance staff, wave124) opens no app */
     return a.pages.some(allowed);
+  }
+  /* ---------- wave274 (one app): the cities of an app ----------
+     A city is offered when the person may open its page (the menu's rule: wa40Allowed and wave127's profiles decide). With two
+     the rail and the phone's menu show the switch; with one there is no switch and the tile opens it. */
+  var KEY_CITY = 'wa274.city';   /* the last city this person used (a convenience of this browser only) */
+  function tileOf(id) { var a = APPS[id]; return a && a.of && APPS[a.of] ? a.of : id; }
+  function citiesOf(id) { var t = APPS[tileOf(id)]; return t ? (t.cities || [t.id]) : []; }
+  function cities(id) { return citiesOf(id).filter(ownOk); }
+  /* where the tile opens: the last city used, else the profile's own city (opsto: Toronto), else the first (Montreal) */
+  function cityFor(id) {
+    var cs = cities(id); if (cs.length < 2) return cs[0] || id;
+    var last = read(KEY_CITY); if (last && cs.indexOf(last) >= 0) return last;
+    var p = myProfile(), mine = cs.filter(function (c) { return APPS[c].team && APPS[c].team === p; })[0];
+    return mine || cs[0];
   }
   function items(app) {
     var a = APPS[app]; if (!a || !a.groups) return [];
@@ -295,10 +356,10 @@
   function hashNow() { try { return decodeURIComponent(location.hash || ''); } catch (e) { return location.hash || ''; } }
   function pageOf(h) { return String(h || '').replace(/^#/, '').split('/')[0]; }
   /* the app that owns a page (every app page opens its app's frame; the Hub keeps the rest) */
-  function ownerOf(pg) { for (var i = 0; i < ORDER.length; i++) { var a = APPS[ORDER[i]]; if (a.pages.indexOf(pg) >= 0) return a.id; } return null; }
+  function ownerOf(pg) { for (var i = 0; i < FRAMES.length; i++) { var a = APPS[FRAMES[i]]; if (a.pages.indexOf(pg) >= 0) return a.id; } return null; }   /* wave274 (one app): the cities too (Toronto owns #toronto) */
   function current() {
     var pg = pageOf(hashNow());
     if (boardMode() || !staffOk()) return null;
     var id = ownerOf(pg);
-    return id && appOk(id) ? id : null;
+    return id && ownOk(id) ? id : null;   /* wave274 (one app): the city's own pages, not its tile's (Toronto alone never frames #volunteering) */
   }
