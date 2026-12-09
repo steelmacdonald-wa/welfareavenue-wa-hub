@@ -143,6 +143,7 @@
     if (!S.app) { var h = hashNow(); if (h && pageOf(h) && !ownerOf(pageOf(h))) store(KEY_LAST, h); }
     else if (citiesOf(S.app).length > 1 && read(KEY_CITY) !== S.app) store(KEY_CITY, S.app);   /* wave274 (one app): the city in use, for the tile next time */
     paintRail(); paintBar(); if (S.open) paintPop();
+    if (S.app === 'volunteer' && window.WA_STORAGE) WA_STORAGE.refreshBadge();
     if (was !== S.app) try { document.dispatchEvent(new CustomEvent('wa153app', { detail: { app: S.app } })); } catch (e) { /* fine */ }
     S.drawn++;
   }

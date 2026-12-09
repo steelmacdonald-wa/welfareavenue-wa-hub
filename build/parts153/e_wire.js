@@ -14,7 +14,7 @@
     if (S.open && !t.closest('#w153pop') && !t.closest('#w153dock')) closePop();
   });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.open) { closePop(); var g = document.querySelector('#w153dock .w153grid'); if (g) { try { g.focus(); } catch (e) { /* fine */ } } } });
-  window.addEventListener('hashchange', function () { setTimeout(paint, 0); });
+  window.addEventListener('hashchange', function () { if (window.WA_STORAGE) WA_STORAGE.route(); setTimeout(paint, 0); });
   /* the Finances sections are switched inside the page: follow them in the rail */
   document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('#finances .w94tab, #hrcentre .w47tab')) setTimeout(paint, 80); });
   if (typeof showPanel === 'function') {
