@@ -29,7 +29,9 @@ create table if not exists public.storage_alerts (
 
 create or replace function public.storage_can_use() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select auth.role()='authenticated' and auth.uid() is not null and public.is_wa_staff() and coalesce(public.wa_page_ok('volunteering'), false)
+  -- The Hub's rule for a page (as signoff_staff_ok and the CRM tables): wa_page_ok is null when the person's profile has
+  -- not decided the page, and an undecided page follows the built-in gate (staff). Only a profile that says no is refused.
+  select auth.role()='authenticated' and auth.uid() is not null and public.is_wa_staff() and coalesce(public.wa_page_ok('volunteering'), true)
 $$;
 
 create or replace function public.storage_quantity(p text) returns numeric
@@ -237,6 +239,20 @@ revoke all on function public.storage_can_use(),public.storage_snapshot(),public
 grant execute on function public.storage_can_use(),public.storage_snapshot(),public.storage_alert_count(),public.storage_commit(jsonb) to authenticated;
 -- The restrictive table policy must also reject anonymous callers under legacy grants.
 grant execute on function public.storage_can_use() to anon;
+
+-- What each piece holds, who writes it and who may read it (the Hub release checklist).
+comment on table public.storage_activity is 'Shared QR inventory: one receipt per change to a volunteer_inventory item (take, add, count, undo, create, settings, legacy edits). Written only by the storage_after_write trigger; append-only. Read by staff who can open the Volunteer Manager (storage_can_use).';
+comment on table public.storage_alerts is 'Shared QR inventory: the current low or out-of-stock alert of each item, opened and resolved by the storage_after_write trigger. Read by staff who can open the Volunteer Manager.';
+comment on sequence public.storage_item_codes is 'The ten-digit codes printed on inventory QR labels; assigned once per item and never reused.';
+comment on column public.volunteer_inventory.storage_code is 'The ten-digit code on the item''s printed QR label. Assigned by the database; cannot be changed.';
+comment on column public.volunteer_inventory.storage_threshold is 'Low stock means qty_remaining is below this number; blank switches the low-stock alert off.';
+comment on column public.volunteer_inventory.storage_location is 'Where the item sits in the storage unit (shelf, bin).';
+comment on column public.volunteer_inventory.storage_revision is 'Goes up with every change to the item; a stock entry made against an older revision is refused.';
+comment on column public.volunteer_inventory.qty_remaining is 'Current stock. Written only through storage_commit (take, add, count, undo); a direct write is refused by storage_before_write.';
+comment on function public.storage_can_use() is 'True for signed-in staff who can open the Volunteer Manager (page volunteering). The check behind every inventory read and write.';
+comment on function public.storage_commit(jsonb) is 'The only way to change inventory stock: create, settings, take, add, count or undo, in one transaction with its receipt and alert. Checks storage_can_use inside.';
+comment on function public.storage_snapshot() is 'The inventory, its latest 500 receipts and the open alerts, for the Volunteer Manager''s Inventory page. Checks storage_can_use inside.';
+comment on function public.storage_alert_count() is 'How many inventory alerts are open, for the Inventory badge. Checks storage_can_use inside.';
 
 -- Existing known quantities create current alerts without inventing a stock movement.
 insert into public.storage_alerts(item_id,reason)

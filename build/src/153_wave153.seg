@@ -282,7 +282,7 @@
       }
     }
   };
-  var ORDER = ['hub', 'strategy', 'volunteer', 'storage', 'programs', 'crm', 'fund', 'studio', 'hr', 'finance', 'admin'];   /* wave225: the Content Studio after Fundraising */   /* wave193: the Fundraising app, before HR and Finance */   /* wave274 (one app): Toronto is a city of the Volunteer Manager, no longer a tile of its own */
+  var ORDER = ['hub', 'strategy', 'volunteer', 'programs', 'crm', 'fund', 'studio', 'hr', 'finance', 'admin', 'storage'];   /* the Storage unit shortcut comes last, so it takes no other app's place on Home; Operations Montreal has it under Your apps (TEAM_APPS) */   /* wave225: the Content Studio after Fundraising */   /* wave193: the Fundraising app, before HR and Finance */   /* wave274 (one app): Toronto is a city of the Volunteer Manager, no longer a tile of its own */
   /* wave274 (one app): every app that frames pages, in the launcher's order with each app's cities in its place
      (hub, strategy, volunteer, toronto, crm, ...): who owns a page, and the body class each one sets */
   var FRAMES = []; ORDER.forEach(function (id) { (APPS[id].cities || [id]).forEach(function (c) { if (APPS[c] && FRAMES.indexOf(c) < 0) FRAMES.push(c); }); });

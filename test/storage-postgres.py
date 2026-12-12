@@ -39,6 +39,8 @@ def sql(statement, ok=True):
 
 def session(statement, *, staff=True, page=True, role='authenticated'):
     claims = dict(sub=USER, email='inventory-test@example.invalid', role=role, staff=staff, page=page)
+    if page is None:
+        del claims['page']   # a profile that has not decided the page: wa_page_ok() is null
     return 'begin;set local role ' + role + ';set local request.jwt.claims=' + quote(json.dumps(claims)) + ';' + statement + ';commit;'
 
 
@@ -88,7 +90,7 @@ create or replace function auth.jwt() returns jsonb language sql stable as $$sel
 create or replace function auth.uid() returns uuid language sql stable as $$select nullif(auth.jwt()->>'sub','')::uuid$$;
 create or replace function auth.role() returns text language sql stable as $$select auth.jwt()->>'role'$$;
 create or replace function public.is_wa_staff() returns boolean language sql stable as $$select coalesce((auth.jwt()->>'staff')::boolean,false)$$;
-create or replace function public.wa_page_ok(text) returns boolean language sql stable as $$select coalesce((auth.jwt()->>'page')::boolean,false)$$;
+create or replace function public.wa_page_ok(text) returns boolean language sql stable as $$select (auth.jwt()->>'page')::boolean$$;
 create table public.volunteer_inventory(id bigserial primary key,item text not null,unit text,category text,qty_in text,qty_remaining text,reorder_needed text,sort integer,updated_at timestamptz default now());
 create table public.volunteer_events(id bigint primary key);
 insert into public.volunteer_events values(42);
@@ -117,6 +119,14 @@ def access():
     assert sql(session('select count(*) from public.volunteer_inventory',page=False)) == '0'
     assert sql(session('select count(*) from public.volunteer_inventory',role='anon')) == '0'
 check('anonymous, board and unrelated-page users cannot read or mutate stock', access)
+
+
+def undecided():
+    # The Hub's own rule: a staff member whose profile has not decided the page follows the built-in gate.
+    assert snapshot(page=None)['can_write'] is True
+    assert int(sql(session('select count(*) from public.volunteer_inventory', page=None))) > 0
+    sql(session('select public.storage_snapshot()', page=None, staff=False), ok=False)
+check('staff whose profile leaves the page undecided keep the inventory, as on other Hub pages', undecided)
 
 spoons = create()
 check('new items receive a ten-digit code and opening-stock receipt', lambda: (
