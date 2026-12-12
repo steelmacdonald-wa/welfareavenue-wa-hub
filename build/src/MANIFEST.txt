@@ -328,6 +328,8 @@
 # 366_wave366: the fundraising event page (Steel, 06/12/26): the events as cards behind three filters and each event's own page at #fundevents/<id> (Overview, Money, Forms, Volunteers, Links, Tasks) that reads what the CRM, the Volunteer Manager, Projects and the Content Studio hold and links or unlinks the pieces (wa366_list, wa366_event, wa366_form_peek, wa366_link). Hooks in 124 (fundPaint, the card clicks, the exports, the tour) and 320 (ask). Data: build/data/wa366_event_page.sql. wave367 (06/12/26): the Emails tab (wa367_event_emails; data build/data/wa367_event_emails.sql).
 366_wave366
 # 110_wave110: last before the tail; its startApp wrapper sets html.wa-ready, which shows the page. wave222 (09/10/26): it waits for the start chain, the menu and a still page, never a clock (the 9 s cut-off made pages rebuild in front of the reader); 120 and 121's menu entries follow the access list.
+# 373_wave373: your bio, website photo and LinkedIn (Steel, 12/12/26): one window (the pop-up once a session for a member with no bio or website photo, Later rests it 7 days; the onboarding step wa-bio-photo links #bio-photo; the profile menu item). Data: migration wa373_member_bio_linkedin (team_members.public_bio, linkedin_url, profile_prompt_later_at; wa373_my_profile_get/set, wa373_profile_later, www_team_links). Wraps nothing, no observer.
+373_wave373
 110_wave110
 348_wave348
 354_wave354

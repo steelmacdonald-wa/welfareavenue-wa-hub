@@ -1,0 +1,190 @@
+/* =====================================================================
+   WA v373 Your bio, website photo and LinkedIn (12/12/26)
+   =====================================================================
+   Steel (12/12/26): "I'd like to add an onboarding task to add a bio and photo for the hub and the website so that
+   everyone knows that they'll be highlighted on our website", then "build it in the onboarding but start a pop up to
+   start getting individuals to add their own" and "I'd like them also be able to link their linkedin account".
+
+   - One window, "You are on our website": a short bio (400 characters), the website photo (wave232's: avatars
+     w/<email>.jpg through wa232_my_photo_set) and a LinkedIn profile address. Saved through wa373_my_profile_set (the
+     person's own row only; team_members.public_bio and linkedin_url).
+   - The pop-up: once a session, a few seconds after the Hub opens, for a team or board member with no bio or no
+     website photo, and only when no other window is open. Later (wa373_profile_later) rests it for 7 days.
+   - The onboarding step "Your bio and photo" (onboarding_template wa-bio-photo) links to #bio-photo, which opens the
+     window; saving a bio ticks the person's own step (inside wa373_my_profile_set).
+   - The profile menu gets "Your bio and LinkedIn (website)" under wave232's "Your photos".
+   - welfareavenue.com reads the photo (www_team_photos) and the LinkedIn address (www_team_links). A bio is read by
+     the marketing team before it goes on the page: nothing a person types is published by itself.
+   Wrapped: nothing. No observer, no hashchange listener (the ratchet): it listens for clicks and checks once on a timer.
+   ASCII only.
+   ===================================================================== */
+(function () {
+  if (window.__wa373) return; window.__wa373 = true;
+  var BUCKET = 'avatars';
+  var STO = 'https://zwnmulmnvopclzcvytce.supabase.co/storage/v1/object/public/avatars/';
+  var S = { me: null, photo: null, popup: false, asked: false, tries: 0 };
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function myEmail() { try { return String((USER && USER.email) || '').trim().toLowerCase(); } catch (e) { return ''; } }
+  function toastIt(t) { try { toast(t); } catch (e) { S.lastToast = t; } }
+  function modalOpen() { var b = document.getElementById('modalBack'); return !!(b && b.style.display === 'flex'); }
+
+  var css = document.createElement('style');
+  css.textContent =
+    '.w373{font-family:"Space Grotesk","Helvetica Neue",Arial,sans-serif;max-width:520px}' +
+    '.w373 h3{margin:0 0 6px}' +
+    '.w373 .lead{margin:0 0 14px;font-size:14px;line-height:1.5;color:#1F201E}' +
+    '.w373 label.f{display:block;font-size:13px;font-weight:600;color:#103F39;margin:14px 0 4px}' +
+    '.w373 .hint{font-size:12px;color:#585B57;line-height:1.4;margin:4px 0 0}' +
+    '.w373 textarea,.w373 input[type=url]{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(16,63,57,.2);border-radius:10px;font:inherit;font-size:14px;background:#fff;color:#1F201E}' +
+    '.w373 textarea{min-height:104px;resize:vertical;line-height:1.45}' +
+    '.w373 textarea:focus-visible,.w373 input[type=url]:focus-visible{outline:2px solid #6F64AB;outline-offset:1px}' +
+    '.w373 .ph{display:flex;gap:14px;align-items:center;border:1px solid rgba(16,63,57,.14);border-radius:14px;padding:12px;background:#FFFAF2}' +
+    '.w373 .pic{width:72px;height:72px;border-radius:50%;overflow:hidden;background:#103F39;flex:none;display:flex;align-items:center;justify-content:center}' +
+    '.w373 .pic img{width:100%;height:100%;object-fit:cover;display:block}' +
+    '.w373 .pic.logo img{width:62%;height:auto;object-fit:contain}' +
+    '.w373 .choose{display:inline-flex;align-items:center;background:rgba(16,63,57,.08);color:#103F39;border-radius:10px;padding:7px 12px;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;font-size:14.5px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}' +
+    '.w373 .choose input{position:absolute;opacity:0;width:1px;height:1px}' +
+    '.w373 .choose:focus-within{outline:2px solid #6F64AB;outline-offset:1px}' +
+    '.w373 .acts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}' +
+    '.w373 .go{background:#DCA527;color:#103F39;border:none;border-radius:10px;padding:9px 16px;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;font-size:15px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}' +
+    '.w373 .cx{background:rgba(16,63,57,.08);color:#103F39;border:none;border-radius:10px;padding:9px 16px;font-family:"Barlow Condensed","Arial Narrow",Arial,sans-serif;font-weight:600;font-size:15px;letter-spacing:1px;text-transform:uppercase;cursor:pointer}' +
+    '.w373 .go:active,.w373 .cx:active{transform:scale(.97)}' +
+    '.w373 .msg{font-size:12.5px;color:#A8382A;margin-top:8px;min-height:1em}' +
+    '.w373 .cnt{float:right;font-weight:400;color:#585B57;font-size:12px}';
+  document.head.appendChild(css);
+
+  async function loadMe() {
+    S.me = null;
+    try {
+      var r = await db.rpc('wa373_my_profile_get');
+      if (r && r.data && r.data.ok) S.me = r.data;
+    } catch (e) { S.me = null; }
+    return S.me;
+  }
+  function square(file, size) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image(); var u = URL.createObjectURL(file);
+      img.onload = function () {
+        try {
+          var s = Math.min(img.naturalWidth, img.naturalHeight), sx = (img.naturalWidth - s) / 2, sy = (img.naturalHeight - s) / 2;
+          var c = document.createElement('canvas'); c.width = size; c.height = size;
+          var x = c.getContext('2d'); x.fillStyle = '#FFFAF2'; x.fillRect(0, 0, size, size); x.drawImage(img, sx, sy, s, s, 0, 0, size, size);
+          URL.revokeObjectURL(u);
+          c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('Could not encode the photo')); }, 'image/jpeg', 0.88);
+        } catch (e) { reject(e); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(u); reject(new Error('That file is not an image the browser can read')); };
+      img.src = u;
+    });
+  }
+  function picHtml(url) {
+    if (url) return '<div class="pic"><img src="' + E(url) + '" alt=""></div>';
+    return '<div class="pic logo"><img src="' + STO.replace('/avatars/', '/content-images/') + 'brand/logo-primary-cream-600.png" alt=""></div>';
+  }
+  function msg(t) { var m = document.querySelector('[data-w373msg]'); if (m) m.textContent = t || ''; }
+  function count() {
+    var ta = document.querySelector('[data-w373bio]'), c = document.querySelector('[data-w373cnt]');
+    if (ta && c) c.textContent = ta.value.length + ' / 400';
+  }
+  async function open(popup) {
+    if (!S.me || !popup) await loadMe();
+    if (!S.me) { if (!popup) toastIt('Your account is not linked to a team or board profile yet; ask an admin.'); return false; }
+    var me = S.me; S.photo = null; S.popup = !!popup;
+    openModal('<div class="w373"><h3>You are on our website</h3>'
+      + '<p class="lead">Everyone on the team is featured on <a href="https://welfareavenue.com/about/#team" target="_blank" rel="noopener">welfareavenue.com</a>, so the people we serve, our partners and our funders can see who is behind every serving. Add yours below.</p>'
+      + '<label class="f" for="w373bio">A short bio <span class="cnt" data-w373cnt></span></label>'
+      + '<textarea id="w373bio" maxlength="400" data-w373bio data-w198skip placeholder="What you do at Welfare Avenue, what you study or work in, and why you joined.">' + E(me.bio) + '</textarea>'
+      + '<p class="hint">Two or three sentences, in your own words. The marketing team reads each bio before it goes on the page.</p>'
+      + '<label class="f">Your website photo</label>'
+      + '<div class="ph"><div data-w373prev>' + picHtml(me.website_photo || me.hub_photo) + '</div><div>'
+      + '<label class="choose">Choose a photo<input type="file" accept="image/jpeg,image/png,image/webp" data-w373file></label>'
+      + '<p class="hint">' + (me.website_photo ? 'This is the photo on the website today.' : (me.hub_photo ? 'The website shows your Hub photo for now. Choose a clear, professional one if you prefer.' : 'A clear photo you are happy to have public. Without one, the website shows our logo.')) + '</p></div></div>'
+      + '<label class="f" for="w373li">Your LinkedIn profile</label>'
+      + '<input type="url" id="w373li" data-w373li inputmode="url" autocomplete="url" placeholder="linkedin.com/in/your-name" value="' + E(me.linkedin) + '">'
+      + '<p class="hint">Optional. It shows as a link beside your name on the website.</p>'
+      + '<div class="acts"><button type="button" class="go" data-w373save>Save</button><button type="button" class="cx" data-w373later>' + (popup ? 'Later' : 'Cancel') + '</button></div>'
+      + '<div class="msg" data-w373msg role="status"></div></div>');
+    count();
+    return true;
+  }
+  async function save(btn) {
+    var me = S.me; if (!me) return;
+    var bio = ((document.querySelector('[data-w373bio]') || {}).value || '').trim();
+    var li = ((document.querySelector('[data-w373li]') || {}).value || '').trim();
+    btn.disabled = true; btn.textContent = 'Saving...'; msg('');
+    try {
+      if (S.photo) {
+        var path = 'w/' + myEmail() + '.jpg';
+        var up = await db.storage.from(BUCKET).upload(path, S.photo, { upsert: true, contentType: 'image/jpeg', cacheControl: '3600' });
+        if (up && up.error) throw new Error('The photo did not upload: ' + (up.error.message || 'storage error'));
+        var url = STO + path + '?v=' + Date.now();
+        var rp = await db.rpc('wa232_my_photo_set', { p_kind: 'website', p_url: url });
+        if (rp && rp.error) throw new Error(rp.error.message || 'Could not save the photo');
+        me.website_photo = url; S.photo = null;
+      }
+      var r = await db.rpc('wa373_my_profile_set', { p_bio: bio, p_linkedin: li });
+      if (r && r.error) throw new Error(r.error.message || 'Could not save');
+      me.bio = bio; me.linkedin = (r.data && r.data.linkedin) || '';
+      if (S.popup && (!me.bio || !me.website_photo)) { await db.rpc('wa373_profile_later'); }
+      try { closeModal(); } catch (e) { S.closeErr = String(e); }
+      toastIt('Saved. Thank you!');
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Save'; msg(String(e.message || e));
+    }
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-w373bio')) count();
+  });
+  document.addEventListener('change', async function (e) {
+    var t = e.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-w373file')) return;
+    var f = t.files && t.files[0]; if (!f) return;
+    if (f.size > 12 * 1024 * 1024) { msg('That photo is over 12 MB. Choose a smaller one.'); return; }
+    try {
+      S.photo = await square(f, 600);
+      var p = document.querySelector('[data-w373prev]'); if (p) p.innerHTML = picHtml(URL.createObjectURL(S.photo));
+      msg('');
+    } catch (x) { S.photo = null; msg(String(x.message || x)); }
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var a = t.closest('a[href$="#bio-photo"]');
+    if (a) { e.preventDefault(); open(false); return; }
+    if (t.hasAttribute('data-w373save')) { save(t); return; }
+    if (t.hasAttribute('data-w373later')) {
+      var wasPopup = S.popup;
+      try { closeModal(); } catch (x) { S.closeErr = String(x); }
+      if (wasPopup) { db.rpc('wa373_profile_later').then(function () { toastIt('No problem. It is under your name, top right, whenever you are ready.'); }); }
+      return;
+    }
+    /* wave115 rebuilds the profile menu each time it opens: add our item once it is there */
+    setTimeout(addMenuItem, 80);
+  }, true);
+  function addMenuItem() {
+    var m = document.getElementById('w115menu'); if (!m || m.querySelector('[data-w373item]')) return;
+    var b = document.createElement('button'); b.className = 'w115item'; b.setAttribute('data-w373item', '1'); b.type = 'button'; b.textContent = 'Your bio and LinkedIn (website)';
+    b.addEventListener('click', function (e) { e.preventDefault(); m.style.display = 'none'; open(false); });
+    var ph = m.querySelector('[data-w232photos]'), items = m.querySelectorAll('.w115item'), so = m.querySelector('#signOutBtn');
+    if (ph) ph.parentNode.insertBefore(b, ph.nextSibling);
+    else if (items.length) items[0].parentNode.insertBefore(b, items[0].nextSibling);
+    else if (so) m.insertBefore(b, so); else m.appendChild(b);
+  }
+
+  /* the pop-up: once a session, when the Hub is open and quiet */
+  function seen() { try { return sessionStorage.getItem('w373seen') === '1'; } catch (e) { return S.asked; } }
+  function markSeen() { S.asked = true; try { sessionStorage.setItem('w373seen', '1'); } catch (e) { S.noStore = true; } }
+  var timer = setInterval(async function () {
+    S.tries++;
+    if (S.tries > 120 || S.asked || seen()) { clearInterval(timer); return; }
+    if (!myEmail() || S.tries < 3) return;
+    if (/^#bio-photo/.test(location.hash || '')) { clearInterval(timer); markSeen(); open(false); return; }
+    if (modalOpen() || document.hidden) return;
+    clearInterval(timer);
+    var me = await loadMe();
+    if (!me || me.later || (me.bio && me.website_photo)) { S.asked = true; return; }
+    if (modalOpen()) return;
+    markSeen();
+    open(true);
+  }, 2500);
+
+  window.w373 = { open: function () { return open(false); }, state: function () { return S; } };
+})();
