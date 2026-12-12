@@ -39,9 +39,10 @@
   }
   var NEED = { food: 'Food insecurity', clothing: 'Clothing', hygiene: 'Hygiene products', housing: 'Housing', social: 'Social connection', employment: 'Employment', mental_health: 'Mental health support', health: 'Health care', other: 'Other' };
   var BARR = { language: 'Language barriers', intoxication: 'Someone intoxicated', more_food: 'Requests for more food', escalation: 'Escalated behaviour', short_staffed: 'Not enough volunteers', other: 'Other' };
-  var AGE = { child: 'Child', youth: 'Youth', adult: 'Adult', senior: 'Senior', unknown: 'Not noted' };
+  var AGE = { child: 'Child (0-12)', youth: 'Teen (13-19)', young_adult: 'Young adult (20-29)', adult: 'Adult', senior: 'Senior (60+)', unknown: 'Not noted' };   /* wave368: the Tracking form's bands; Adult was 20-59 until 06/12/26, 30-59 since */
   var SEX = { man: 'Man', woman: 'Woman', non_binary: 'Other', unknown: 'Not noted' };
   var BG = { indigenous: 'Indigenous', non_indigenous: 'Not Indigenous', unknown: 'Not noted' };
+  var ETH = { white: 'White', black: 'Black', east_asian: 'East/Southeast Asian', south_asian: 'South Asian', mena: 'Middle Eastern/North African', latino: 'Latino', indigenous: 'Indigenous', mixed: 'Mixed/Multiple', unknown: 'Unknown' };   /* wave372: the count's question since 06/12/26 */
   var MEAL = { standard: 'Standard meal', special: 'Special request' };
   var OVR = { excellent: 'Excellent', good: 'Good', fair: 'Fair', poor: 'Poor' };
   var COMM = { strongly_agree: 'Strongly agree', agree: 'Agree', neutral: 'Neutral', disagree: 'Disagree', strongly_disagree: 'Strongly disagree' };
@@ -92,14 +93,16 @@
     var meals = sv.reduce(function (n, s) { return n + (Number(s.meals) || 0); }, 0);
     var sat = pct((Number((v.overall || {}).excellent) || 0) + (Number((v.overall || {}).good) || 0), sum(v.overall));
     var back = pct(Number((v.again || {}).yes) || 0, sum(v.again));
-    var tiles = [[pe.total || 0, 'people counted on the tally'], [sv.length, 'servings held'], [meals || '–', 'meals served (team leaders)'], [(d.ratings || {}).meal != null ? d.ratings.meal + ' / 5' : '–', 'meal rating from the people we serve'],
-      [v.responses || 0, 'volunteer survey answers'], [sat != null ? sat + '%' : '–', 'volunteers who had a good or excellent day'], [back != null ? back + '%' : '–', 'volunteers who want to come back'], [d.clothing || 0, 'clothing items given'], [d.conversations || 0, 'real conversations (community leads)']];
+    var one369 = function (n, one, many) { return Number(n) === 1 ? one : many; };   /* WA v369: "1 serving held", never "1 servings" */
+    var tiles = [[pe.total || 0, one369(pe.total, 'person counted on the tally', 'people counted on the tally')], [sv.length, one369(sv.length, 'serving held', 'servings held')], [meals || '–', one369(meals, 'meal served (team leaders)', 'meals served (team leaders)')], [(d.ratings || {}).meal != null ? d.ratings.meal + ' / 5' : '–', 'meal rating from the people we serve'],
+      [v.responses || 0, one369(v.responses, 'volunteer survey answer', 'volunteer survey answers')], [sat != null ? sat + '%' : '–', 'volunteers who had a good or excellent day'], [back != null ? back + '%' : '–', 'volunteers who want to come back'], [d.clothing || 0, one369(d.clothing, 'clothing item given', 'clothing items given')], [d.conversations || 0, one369(d.conversations, 'real conversation (community leads)', 'real conversations (community leads)')]];
     var h = '<p class="pb-note">' + E(r.label) + (P.city ? ' · ' + E(P.city) : ' · Montreal and Toronto') + '. People served come from the tally (and, before November 2026, the WA Event Tracking Form); everything else from the surveys the Hub texts after each serving' + ((d.history || {}).forms ? ' and the earlier Google Forms' : '') + '.</p>';
     h += '<div class="pb-tiles">' + tiles.map(function (t) { return '<div class="pb-tile"><b>' + E(t[0]) + '</b><span>' + E(t[1]) + '</span></div>'; }).join('') + '</div>';
     h += '<div class="pb-grid">'
       + '<div class="pb-card"><h3>Who we serve: age</h3>' + bars(pe.age, AGE) + '</div>'
       + '<div class="pb-card"><h3>Who we serve: sex</h3>' + bars(pe.sex, SEX) + '</div>'
       + '<div class="pb-card"><h3>Indigenous</h3>' + bars(pe.background, BG) + '</div>'
+      + (pe.eth && Object.keys(pe.eth).length ? '<div class="pb-card"><h3>Perceived race/ethnicity</h3>' + bars(pe.eth, ETH) + '</div>' : '')   /* wave372 */
       + '<div class="pb-card"><h3>Meals</h3>' + bars(pe.meal, MEAL) + '</div>'
       + '<div class="pb-card"><h3>Needs we heard</h3>' + bars(d.needs, NEED) + '</div>'
       + '<div class="pb-card"><h3>What slowed the serving</h3>' + bars(d.barriers, BARR) + '</div>'
@@ -176,6 +179,7 @@
     var body = P.tab === 'forms' ? (window.w347 && w347.html ? w347.html() : '') : P.tab === 'kpis' ? kpiHtml() : P.tab === 'improve' ? impHtml() : P.tab === 'library' ? libHtml() : dashHtml();
     sec.innerHTML = head('What the people we serve, our volunteers and our community leads tell us, in one place, for reporting and for making the programs better.')
       + (P.tab === 'library' || P.tab === 'forms' ? '' : filters()) + '<div id="pbBody">' + body + '</div>';
+    if (window.w369 && w369.enhance) { try { w369.enhance(); } catch (e369) { console.warn('w369', e369); } }   /* WA v369: the look, the numbers and the milestone, in the same frame as the paint; never in the page's way */
   }
   async function loadDash() {
     var r = range(); P.err = '';
