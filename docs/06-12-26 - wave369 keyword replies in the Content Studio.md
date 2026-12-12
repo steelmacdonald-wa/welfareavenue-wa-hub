@@ -70,3 +70,16 @@ Sending Off on the page stops everything. To remove the 10-minute check: `select
   person first.
 - Story replies and direct-message keywords. Only comments on posts and reels.
 - Facebook comments. Instagram only.
+
+## Released 12/12/26
+
+Steel, 12/12/26: "All right, release it."
+
+- The live page had moved on (waves 368 to 372), so the twelve edits were applied to the live page of 08/12/26
+  (`ad800c74…`) and the release and undo files were rebuilt on it. `test/w369drive.js` passed 31 of 31 on that page.
+- Database: `wa369_keyword_replies` applied. Functions: `social-flows` v1 and `meta-events` v5, each pinned to commit
+  `62a8dcf`. Page: live md5 `9d9f35e412d7ef4c9e4ca1c8057bb523`, 9,570,850 bytes, served by hub.welfareavenue.com.
+- Checked live: social-flows answers scan, status, try and comment with Sending off ("sending is off"); a replayed
+  Instagram comment alert reaches social-flows through meta-events. No message was sent.
+- `build/candidate.html` and the segments on this branch are still built on wave367. Main is at wave367 too, while
+  the live page holds waves 368 to 372, so this branch is merged after those waves' sources reach main, then rebuilt.
