@@ -1,4 +1,4 @@
-// Welfare Avenue: meta-events (v1.1, 15/10/26, wave250; lead ads wave252)
+// Welfare Avenue: meta-events (v1.2, 06/12/26: wave369 keyword replies; v1.1 15/10/26, wave250; lead ads wave252)
 // Steel (14/10/26): "Add all of these to the hub, use the browser to set them up" (the six Meta additions). This is the webhook
 // for the HUB-Analytics app (1094841356812815): Meta calls it when something happens on the Page, the Instagram account or the
 // WhatsApp Business Account, so the Studio does not have to wait for the 10-minute polls.
@@ -10,6 +10,8 @@
 //   POST from Meta: {object: page | instagram | whatsapp_business_account, entry: [...]}: each change is a meta_events row,
 //        answered 200 at once and handled in the background:
 //          page feed (comments), mention; instagram comments, mentions  -> social-inbox sync (7 days), at most once a minute
+//          instagram comments, also (wave369)                           -> social-flows comment {comment_id}: a keyword reply,
+//              only while a marketing lead or an admin has Sending on and a flow on; otherwise it does nothing
 //          page messages, instagram messages                           -> social-dms dm_sync (wave251) for that sender
 //          page leadgen                                                -> the lead read (GET /{lead-id}, leads_retrieval) and
 //              filed: a volunteer role (wa209_volunteer_roles, or a volunteer form) through wa209_volunteer_apply (Applicants
@@ -32,7 +34,7 @@
 // Tables: meta_events (write), social_accounts (read), volunteer_applications and hub_candidates (through wa209_volunteer_apply
 // and an insert), change_log, hub_settings meta_events_kick. Vault: META_SYSTEM_TOKEN, META_VERIFY_TOKEN, META_APP_SECRET
 // (optional), WA_TRIGGER_SECRET. Side effects: Graph API reads; subscribe changes the Page's and the WhatsApp account's webhook
-// subscriptions. Nothing is posted, messaged or emailed to anyone.
+// subscriptions. Nothing is posted, messaged or emailed to anyone from here (social-flows, wave369, may answer a comment).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -161,6 +163,16 @@ async function kick(fn: string, payload: Any, key: string, minGapMs: number): Pr
   return fn + ' ' + String(payload.action) + ' ok';
 }
 
+/* one call to another Hub function, with no bookkeeping (kick keeps a time per key; a key per comment would never stop growing) */
+async function ask(fn: string, payload: Any): Promise<string> {
+  const sec = await getSecret('WA_TRIGGER_SECRET');
+  const r = await fetch(SUPABASE_URL + '/functions/v1/' + fn, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-wa-secret': sec, Authorization: 'Bearer ' + ANON_KEY }, body: JSON.stringify(payload) });
+  if (r.status === 404) return fn + ' is not there yet';
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(String(b.error || r.status).slice(0, 120));
+  return fn + ': ' + String(b.result || 'ok').slice(0, 80);
+}
+
 function fieldValue(fd: Any[], keys: RegExp): string | null {
   const f = (fd || []).find((x: Any) => keys.test(String(x.name || '')));
   const v = f && Array.isArray(f.values) ? f.values.filter((s: Any) => String(s || '').trim()).join(', ') : '';
@@ -229,7 +241,14 @@ async function handle(row: { id: number; object: string; field: string; account_
   }
   if ((o === 'page' && (f === 'feed' || f === 'mention')) || (o === 'instagram' && (f === 'comments' || f === 'mentions' || f === 'live_comments'))) {
     if (o === 'page' && f === 'feed' && v.item && !['comment', 'post', 'status', 'photo', 'video', 'share'].includes(String(v.item))) return { status: 'skipped', result: 'feed ' + v.item };
-    return { status: 'done', result: await kick('social-inbox', { action: 'sync', days: 7 }, 'inbox', 60000) };
+    const inbox = await kick('social-inbox', { action: 'sync', days: 7 }, 'inbox', 60000);
+    /* wave369: an Instagram comment may carry a keyword reply's keyword. social-flows reads the comment back from Meta and
+       decides; with Sending off it does nothing. A failure there never fails the inbox sync. */
+    let flow = '';
+    if (o === 'instagram' && f === 'comments' && v.id && /^\d{5,40}$/.test(String(v.id))) {
+      try { flow = '; ' + await ask('social-flows', { action: 'comment', comment_id: String(v.id) }); } catch (e) { flow = '; social-flows: ' + String((e as Error).message || e).slice(0, 80); }
+    }
+    return { status: 'done', result: inbox + flow };
   }
   if ((o === 'page' || o === 'instagram') && (f === 'messages' || f === 'message_echoes')) {
     const platform = o === 'page' ? 'facebook' : 'instagram';
