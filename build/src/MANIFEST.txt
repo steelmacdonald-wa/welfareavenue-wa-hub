@@ -334,4 +334,6 @@
 365_wave365
 368_wave368
 369_wave369
+# Shared inventory: code labels, transaction-backed stock and per-item alerts.
+storage_inventory
 999_tail

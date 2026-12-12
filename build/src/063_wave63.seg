@@ -41,7 +41,7 @@
       var wrap = panel.querySelector('.vl-tblwrap');
       if (!wrap) return;
       wrap.insertAdjacentHTML('beforebegin',
-        '<div id="w63bar"><b style="color:#103F39">Staff editing is on:</b> change In, Remaining or Reorder and it saves when you leave the box.'
+        '<div id="w63bar"><b style="color:#103F39">Staff editing is on:</b> change In or Reorder and it saves when you leave the box. Record current quantities in Storage unit.'
         + ' <a data-w63add="1">+ Add an item</a>'
         + ' <a data-w63share="1">Share an editing link with volunteer leaders</a></div>');
       var inv = (typeof WA_VOL_INV !== 'undefined' ? WA_VOL_INV : []);
@@ -49,7 +49,7 @@
         + inv.map(function (r) {
           return '<tr><td>' + esc(r.category || '') + '</td><td>' + esc(r.item || '') + '</td><td>' + esc(r.unit || '') + '</td>'
             + '<td><input class="w63in" data-w63f="qty_in" data-w63id="' + r.id + '" value="' + esc(r.qty_in || '') + '" /></td>'
-            + '<td><input class="w63in" data-w63f="qty_remaining" data-w63id="' + r.id + '" value="' + esc(r.qty_remaining || '') + '" /></td>'
+            + '<td><input class="w63in" data-w63f="qty_remaining" data-w63id="' + r.id + '" value="' + esc(r.qty_remaining == null ? '' : r.qty_remaining) + '"' + (window.WA_STORAGE ? ' readonly title="Record current quantities in Storage unit"' : '') + ' /></td>'
             + '<td><input class="w63in wide" data-w63f="reorder_needed" data-w63id="' + r.id + '" value="' + esc(r.reorder_needed || '') + '" /></td></tr>';
         }).join('') + '</tbody></table>';
       wrap.innerHTML = html;
@@ -76,6 +76,7 @@
   }
 
   function wa63AddModal() {
+    if (window.WA_STORAGE) { WA_STORAGE.newItem(); return; }
     openModal('<h3>Add an inventory item</h3>'
       + '<div class="m-row"><div><label>Category</label><input type="text" id="w63c" placeholder="e.g. Serving supplies" /></div>'
       + '<div><label>Unit</label><input type="text" id="w63u" placeholder="e.g. boxes" /></div></div>'
