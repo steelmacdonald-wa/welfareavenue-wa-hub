@@ -1,4 +1,4 @@
--- 06/12/26 - wave369: keyword replies in the Content Studio (release). A good run ends with one row whose live_md5 is dd2d100153a753d56a667ad61e55077c.
+-- 06/12/26 - wave369: keyword replies in the Content Studio (release). A good run ends with one row whose live_md5 is 9d9f35e412d7ef4c9e4ca1c8057bb523.
 -- The page only: run build/data/wa369_keyword_replies.sql (the tables and functions) first. It changes only site_files 'index.html', logs one change_log row and asks host-sync to publish.
 -- It stops with "Nothing was changed" if the live page is not the one it expects.
 do $rel$
@@ -288,14 +288,14 @@ $w369_5$],
 begin
   select string_agg(content, '' order by part) into v from public.site_files where path = 'index.html';
   v_md5 := md5(v);
-  if v_md5 = 'dd2d100153a753d56a667ad61e55077c' then raise exception 'Nothing was changed: this has already been run.'; end if;
-  if v_md5 <> 'f95060ef6dd70715952ede0acb8cd0b1' then raise exception 'Nothing was changed: the live page is not the one this file was built on (%).', v_md5; end if;
+  if v_md5 = '9d9f35e412d7ef4c9e4ca1c8057bb523' then raise exception 'Nothing was changed: this has already been run.'; end if;
+  if v_md5 <> 'ad800c7477d6290bcdb39ff713b2ddcf' then raise exception 'Nothing was changed: the live page is not the one this file was built on (%).', v_md5; end if;
   for i in 1 .. array_length(edits, 1) loop
     n := (length(v) - length(replace(v, edits[i][1], ''))) / length(edits[i][1]);
     if n <> 1 then raise exception 'Nothing was changed: edit % matches % places.', i, n; end if;
     v := replace(v, edits[i][1], edits[i][2]);
   end loop;
-  if md5(v) <> 'dd2d100153a753d56a667ad61e55077c' or octet_length(v) <> 9537946 then raise exception 'Nothing was changed: the edited page does not match the tested build (%).', md5(v); end if;
+  if md5(v) <> '9d9f35e412d7ef4c9e4ca1c8057bb523' or octet_length(v) <> 9570850 then raise exception 'Nothing was changed: the edited page does not match the tested build (%).', md5(v); end if;
   if right(v, 8) <> E'</html>\n' then raise exception 'Nothing was changed: tail mismatch.'; end if;
   len := length(v); chunk := ceil(len / 10.0);
   for i in 1 .. 10 loop
@@ -304,8 +304,8 @@ begin
     pos := pos + chunk;
   end loop;
   select md5(string_agg(content, '' order by part)) into v_md5 from public.site_files where path = 'index.html';
-  if v_md5 <> 'dd2d100153a753d56a667ad61e55077c' then raise exception 'post-check failed: %', v_md5; end if;
+  if v_md5 <> '9d9f35e412d7ef4c9e4ca1c8057bb523' then raise exception 'post-check failed: %', v_md5; end if;
   insert into public.change_log (entity_type, entity_id, field, old_value, new_value, changed_by)
-  values ('site_deploy', 'index.html', 'wave369 release', 'f95060ef6dd70715952ede0acb8cd0b1', 'dd2d100153a753d56a667ad61e55077c', 'Claude (for Steel, 06/12/26)');
+  values ('site_deploy', 'index.html', 'wave369 release', 'ad800c7477d6290bcdb39ff713b2ddcf', '9d9f35e412d7ef4c9e4ca1c8057bb523', 'Claude (for Steel, 06/12/26)');
 end $rel$;
 select public.call_edge('host-sync', '{}'::jsonb) as rid, md5(string_agg(content, '' order by part)) as live_md5 from public.site_files where path = 'index.html';
