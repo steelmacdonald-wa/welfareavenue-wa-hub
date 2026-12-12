@@ -1,4 +1,4 @@
-// Welfare Avenue: social-flows (v1, 06/12/26, wave369)
+// Welfare Avenue: social-flows (v1.1, 12/12/26: Try a comment also finds a flow set on one post; v1 06/12/26, wave369)
 // Steel, 06/12/26: "Okay set up FewChat in content studio" (FewChat is a self-hosted ManyChat: comment a keyword on Instagram,
 // get the link by direct message). The Content Studio's keyword replies, on the Hub's own Meta app: when someone comments one
 // of a flow's keywords on our Instagram, they get the flow's message as Instagram's private reply (one direct message per
@@ -108,11 +108,11 @@ async function flows(onlyActive: boolean): Promise<Flow[]> {
 function norm(s: string): string {
   return String(s || '').toLowerCase().replace(/œ/g, 'o').replace(/æ/g, 'a').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 }
-function matchFlow(list: Flow[], text: string, mediaId: string | null): { flow: Flow; keyword: string } | null {
+function matchFlow(list: Flow[], text: string, mediaId: string | null, anyPost = false): { flow: Flow; keyword: string } | null {
   const t = norm(text); if (!t) return null;
   const padded = ' ' + t + ' ';
   /* a flow for this post goes before a flow for every post; then the older flow */
-  const order = list.filter(f => !f.media_external_id || (mediaId && f.media_external_id === mediaId))
+  const order = list.filter(f => anyPost || !f.media_external_id || (mediaId && f.media_external_id === mediaId))
     .sort((a, b) => (a.media_external_id ? 0 : 1) - (b.media_external_id ? 0 : 1) || a.id - b.id);
   for (const f of order) {
     for (const k of (f.keywords || [])) {
@@ -224,7 +224,8 @@ Deno.serve(async (req: Request) => {
     if (action === 'try') {
       const text = String(body.text || '').slice(0, 2200);
       const list = await flows(false);
-      const hit = matchFlow(list, text, body.media_external_id ? String(body.media_external_id) : null);
+      /* v1.1 (12/12/26): with no post named, Try a comment looks at every flow, the ones for a single post too */
+      const hit = matchFlow(list, text, body.media_external_id ? String(body.media_external_id) : null, !body.media_external_id);
       const st = await settings();
       return json({ ok: true, match: hit ? { id: hit.flow.id, name: hit.flow.name, keyword: hit.keyword, active: hit.flow.active, dm_text: hit.flow.dm_text, public_reply: hit.flow.public_reply } : null, mode: st.mode, read_as: norm(text) });
     }
