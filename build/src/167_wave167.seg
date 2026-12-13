@@ -391,7 +391,7 @@
     part(box, 'hero', heroHtml(J));
     part(box, 'road', roadHtml(J));
     part(box, 'wh', weekHeadHtml(J, J.byName[S.wk]));
-    part(box, 'sh', (J.byName[S.wk] && J.byName[S.wk].lesson ? 'Then, this week' : 'This week') + '<span style="font-family:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:' + MUTED + ';margin-left:10px">Tick each step as you go; steps marked Avenue Academy tick themselves.</span>');
+    part(box, 'sh', (J.byName[S.wk] && J.byName[S.wk].lesson ? 'Then, this week' : 'This week') + '<span style="font-family:inherit;font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:' + MUTED + ';margin-left:10px">Do each part of a step, tick it, then confirm the step.</span>');
     part(box, 'ppl', pplHtml(J));
     part(box, 'num', numHtml());
     part(box, 'dyk', dykHtml());
