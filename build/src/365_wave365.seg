@@ -65,7 +65,8 @@
       var core = k === 'count' && (f.core || CORE[f.k]);
       return '<div class="w365f' + (f.active === false ? ' off' : '') + '" data-w198skip="1"><div class="w365two"><input type="text" maxlength="60" value="' + E(f.en || '') + '" placeholder="Question, in English" data-w365i="' + fi + '.en"' + dis + ' aria-label="Question in English">'
         + '<input type="text" maxlength="60" value="' + E(f.fr || '') + '" placeholder="En français" data-w365i="' + fi + '.fr"' + dis + ' aria-label="Question in French"></div>'
-        + (core ? '<p class="w365n">On every count. The list of choices is fixed (the dashboard and past reports are built on it); the words can change.</p>'
+        + (core && f.k === 'bg' ? '<div class="w365fo"><label><input type="checkbox" data-w365do="active" data-f="' + fi + '"' + (f.active === false ? '' : ' checked') + dis + '> On the form</label></div><p class="w365n">Off since 07/12/26: nobody can tell by looking, so Indigenous is now a choice under Perceived race/ethnicity. Earlier counts keep their answers.</p>'   /* wave372 */
+          : core ? '<p class="w365n">On every count. The list of choices is fixed (the dashboard and past reports are built on it); the words can change.</p>'
           : '<div class="w365fo"><label><input type="checkbox" data-w365do="active" data-f="' + fi + '"' + (f.active === false ? '' : ' checked') + dis + '> On the form</label>'
             + '<label><input type="checkbox" data-w365do="multi" data-f="' + fi + '"' + (f.m ? ' checked' : '') + dis + '> Several choices can be tapped</label>'
             + (can && f._new ? '<button type="button" class="w365lk" data-w365do="delq" data-f="' + fi + '">Remove this question</button>' : '') + '</div>')

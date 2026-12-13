@@ -192,6 +192,7 @@
   /* one leaf, the same rule wherever its facts come from */
   function leafOf(t, done0, acad, cover) {
     var a = t && t.training_id != null && !!acad[String(t.training_id)], c = !!(t && t.setup_covered && cover);
+    a = !!(a && t && t.needs_confirm === false); c = false;   /* wave374: a step counts when the person has confirmed it; only a week's lesson still counts from the Academy */
     return { done: !!done0 || a || c, how: done0 ? 'ticked' : a ? 'academy' : c ? 'setup' : '' };
   }
   /* a plan from the tables (WA37): HR, managers and the hire (every staff member reads them) */

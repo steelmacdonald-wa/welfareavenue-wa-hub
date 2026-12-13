@@ -1,0 +1,42 @@
+/* =====================================================================
+   WA v375 The meals figure, one record everywhere (12/12/26)
+   =====================================================================
+   Steel (12/12/26): "tie it to the number in the hub and ensure it's every where".
+
+   - The public figures live in one record (app_config public_impact_figures, read through www_impact_figures): for
+     meals, a base (14,038 as of 12 December 2026) plus every meal counted at a serving in the Hub since, rounded
+     down to the hundred. welfareavenue.com reads the same record.
+   - window.waFigText('meals') gives that figure as text ("14,000+"). The onboarding journey's "Welfare Avenue in
+     numbers" (wave167) and the email writer's facts line (wave202) now ask it instead of carrying their own number.
+   - The last figure read is kept in this browser so the page has it at once on the next visit.
+   - Stored words (email starter blocks, Ask the Hub's knowledge, Key facts) are moved by wa375_meals_sync in the
+     database when the figure changes, once a day.
+   Wrapped: nothing. No observer, no hashchange listener (the ratchet). ASCII only.
+   ===================================================================== */
+(function () {
+  if (window.__wa375) return; window.__wa375 = true;
+  var KEY = 'wa375fig', F = { meals: 14000 };
+  function keep(o) {
+    var out = {}, ks = ['meals', 'servings', 'gifts', 'volunteers'], i, v;
+    for (i = 0; i < ks.length; i++) { v = Number(o && o[ks[i]]); if (isFinite(v) && v > 0) out[ks[i]] = Math.floor(v); }
+    return out;
+  }
+  try { var c = keep(JSON.parse(localStorage.getItem(KEY) || 'null')); if (c.meals) F = c; } catch (e) { F = { meals: 14000 }; }
+  window.waFigText = function (k) {
+    var v = Number(F[k]); if (!isFinite(v) || v <= 0) return '';
+    return Math.floor(v).toLocaleString('en-CA') + '+';
+  };
+  function load() {
+    var p;
+    try { p = db.rpc('www_impact_figures'); } catch (e) { p = null; }
+    if (!p || !p.then) return;
+    p.then(function (r) {
+      var n = keep(r && r.data); if (!n.meals) return;
+      F = n;
+      try { localStorage.setItem(KEY, JSON.stringify(n)); } catch (e) { F = n; }
+    });
+  }
+  load();
+})();
+</script>
+<script>

@@ -428,7 +428,7 @@
     var paths = (S.paths || []).filter(function (p) { return ['tours', 'firstweek'].indexOf(p.key) < 0; });
     var mods = (S.tr || []).filter(function (x) { return assignable(x) && String(x.kind || '') !== 'tour'; }).slice().sort(function (a, b) { return String(a.path_group || '~').localeCompare(String(b.path_group || '~')) || String(a.title).localeCompare(String(b.title)); });
     var groups = {}; mods.forEach(function (x) { var g = x.path_group || 'In the library'; (groups[g] = groups[g] || []).push(x); });
-    return '<label for="w169ac" style="margin-top:10px">Done in the Avenue Academy<span class="op">the step ticks itself when they finish it there</span></label><select id="w169ac" class="w36sel" style="width:100%">'
+    return '<label for="w169ac" style="margin-top:10px">Done in the Avenue Academy<span class="op">the Hub checks this part for them; they still confirm the step</span></label><select id="w169ac" class="w36sel" style="width:100%">'
       + '<option value="">Not an Academy step (they tick it)</option>'
       + '<optgroup label="A Learning Avenue">' + paths.map(function (p) { return '<option value="p:' + E(p.key) + '"' + (cur === 'p:' + p.key ? ' selected' : '') + '>' + E(p.title) + '</option>'; }).join('')
       + '<option value="p:team"' + (cur === 'p:team' ? ' selected' : '') + '>Their team\u2019s Learning Avenue</option><option value="p:any"' + (cur === 'p:any' ? ' selected' : '') + '>A Learning Avenue they choose</option></optgroup>'

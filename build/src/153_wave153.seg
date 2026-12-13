@@ -205,7 +205,7 @@
           { h: '#volunteering/phone', l: 'Messages', ic: 'chat', page: 'volunteering', also: ['#volunteering/messages'], n: (function () { try { return (window.w256 && window.w256.waiting && window.w256.waiting()) || null; } catch (e) { return null; } })() }
         ] }, { label: 'More', items: (st342 ? [{ h: '#volunteering/fundraisers', l: 'Fundraisers', ic: 'gift', page: 'volunteering' }] : []).concat([
           { h: '#volunteering/recipes', l: 'Recipes', ic: 'book', page: 'volunteering' },
-          { h: '#volunteering/inventory', l: 'Inventory', ic: 'box', page: 'volunteering' },
+          { h: '#volunteering/inventory', l: 'Inventory', ic: 'box', page: 'volunteering', n: window.WA_STORAGE && WA_STORAGE.alertCount || null },
           { h: '#volunteering/sop', l: 'The SOP', ic: 'list', page: 'volunteering' },
           { h: '#volunteering/setup', l: 'Settings', ic: 'layers', page: 'volunteering' }
         ]) }];
@@ -643,6 +643,7 @@
     if (!S.app) { var h = hashNow(); if (h && pageOf(h) && !ownerOf(pageOf(h))) store(KEY_LAST, h); }
     else if (citiesOf(S.app).length > 1 && read(KEY_CITY) !== S.app) store(KEY_CITY, S.app);   /* wave274 (one app): the city in use, for the tile next time */
     paintRail(); paintBar(); if (S.open) paintPop();
+    if (S.app === 'volunteer' && window.WA_STORAGE) WA_STORAGE.refreshBadge();
     if (was !== S.app) try { document.dispatchEvent(new CustomEvent('wa153app', { detail: { app: S.app } })); } catch (e) { /* fine */ }
     S.drawn++;
   }
@@ -778,7 +779,7 @@
     if (S.open && !t.closest('#w153pop') && !t.closest('#w153dock')) closePop();
   });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && S.open) { closePop(); var g = document.querySelector('#w153dock .w153grid'); if (g) { try { g.focus(); } catch (e) { /* fine */ } } } });
-  window.addEventListener('hashchange', function () { setTimeout(paint, 0); });
+  window.addEventListener('hashchange', function () { if (window.WA_STORAGE) WA_STORAGE.route(); setTimeout(paint, 0); });
   /* the Finances sections are switched inside the page: follow them in the rail */
   document.addEventListener('click', function (ev) { if (ev.target.closest && ev.target.closest('#finances .w94tab, #hrcentre .w47tab')) setTimeout(paint, 80); });
   if (typeof showPanel === 'function') {
