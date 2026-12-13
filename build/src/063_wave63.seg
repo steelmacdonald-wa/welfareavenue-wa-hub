@@ -41,7 +41,7 @@
       var wrap = panel.querySelector('.vl-tblwrap');
       if (!wrap) return;
       wrap.insertAdjacentHTML('beforebegin',
-        '<div id="w63bar"><b style="color:#103F39">Staff editing is on:</b> change In or Reorder and it saves when you leave the box. Record current quantities in Storage unit.'
+        '<div id="w63bar"><b style="color:#103F39">Staff editing is on:</b> change In or Reorder and it saves when you leave the box. Record current quantities on the Inventory page.'
         + ' <a data-w63add="1">+ Add an item</a>'
         + ' <a data-w63share="1">Share an editing link with volunteer leaders</a></div>');
       var inv = (typeof WA_VOL_INV !== 'undefined' ? WA_VOL_INV : []);

@@ -225,7 +225,6 @@
       },
       actions: [{ k: 'newevent', l: 'New event', ic: 'plus', page: 'toronto' }]
     },
-    storage: { id: 'storage', label: 'Storage unit', color: GREEN, ic: 'box', blurb: 'QR labels, shared stock and low-stock alerts', need: 'volunteering', pages: [], home: '#volunteering/inventory', groups: function () { return []; } },
     /* wave193: Steel (01/10/26): "a new app called Fundraising that holds: Fundraising Events, Donor relations (Donor Program), Events
        Calendar, Fundraising Event Sops (as it's own page), Grants". One page (#fund) with sections by address, plus wave124's Events page */
     fund: { id: 'fund', label: 'Fundraising', color: ORANGE, ic: 'heart', blurb: 'Events, donors, grants and the money they bring', pages: ['fund', 'fundevents'], need: 'fund', home: '#fund',
@@ -282,7 +281,7 @@
       }
     }
   };
-  var ORDER = ['hub', 'strategy', 'volunteer', 'programs', 'crm', 'fund', 'studio', 'hr', 'finance', 'admin', 'storage'];   /* the Storage unit shortcut comes last, so it takes no other app's place on Home; Operations Montreal has it under Your apps (TEAM_APPS) */   /* wave225: the Content Studio after Fundraising */   /* wave193: the Fundraising app, before HR and Finance */   /* wave274 (one app): Toronto is a city of the Volunteer Manager, no longer a tile of its own */
+  var ORDER = ['hub', 'strategy', 'volunteer', 'programs', 'crm', 'fund', 'studio', 'hr', 'finance', 'admin'];   /* wave225: the Content Studio after Fundraising */   /* wave193: the Fundraising app, before HR and Finance */   /* wave274 (one app): Toronto is a city of the Volunteer Manager, no longer a tile of its own */
   /* wave274 (one app): every app that frames pages, in the launcher's order with each app's cities in its place
      (hub, strategy, volunteer, toronto, crm, ...): who owns a page, and the body class each one sets */
   var FRAMES = []; ORDER.forEach(function (id) { (APPS[id].cities || [id]).forEach(function (c) { if (APPS[c] && FRAMES.indexOf(c) < 0) FRAMES.push(c); }); });
@@ -300,7 +299,7 @@
      wave279b (Steel, 05/11/26: "Yes, next release"): Toronto staff could already open the CRM, but their Your apps was empty;
      the CRM is now theirs.
      wave283 (CRM slice 1, Phase 3): Marketing also has the CRM, and Toronto also has the Volunteer Manager. */
-  var TEAM_APPS = { marketing: ['studio', 'crm'], fundraising: ['fund', 'crm'], opsmtl: ['volunteer', 'storage'], hr: ['hr'], progdev: ['strategy'], opsto: ['volunteer', 'crm'], board: [] };   /* wave274 (one app): the Toronto team's apps are the Volunteer Manager (it opens Toronto for them) and wave279b's CRM, as the CRM rebuild (wave283) also gives them */
+  var TEAM_APPS = { marketing: ['studio', 'crm'], fundraising: ['fund', 'crm'], opsmtl: ['volunteer'], hr: ['hr'], progdev: ['strategy'], opsto: ['volunteer', 'crm'], board: [] };   /* wave274 (one app): the Toronto team's apps are the Volunteer Manager (it opens Toronto for them) and wave279b's CRM, as the CRM rebuild (wave283) also gives them */
   /* wave284: the CRM rail's Imports item, for import_admin (admins) only, as the CRM page knows it (wa_my_caps through window.w152.can) */
   function importsOk() { try { return !!(window.w152 && window.w152.can && window.w152.can('import_admin')); } catch (e) { return false; } }
   function myProfile() {

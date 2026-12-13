@@ -10478,7 +10478,7 @@ window.WA_STORAGE={
     cleanup=mount(root,db,initialAction);
   },
   dispose(){if(cleanup){const stop=cleanup;cleanup=null;stop();}},
-  legacy(){this.classic=true;this.dispose();waVolRenderInv();const button=document.createElement('button');button.textContent='Open Storage unit';button.onclick=()=>{this.classic=false;this.show();};document.querySelector('#volunteering .vl-tblwrap')?.before(button);},
+  legacy(){this.classic=true;this.dispose();waVolRenderInv();const button=document.createElement('button');button.textContent='Back to the inventory';button.onclick=()=>{this.classic=false;this.show();};document.querySelector('#volunteering .vl-tblwrap')?.before(button);},
   route(){if(!/^#volunteering\/inventory(?:$|[/?])/.test(location.hash)){this.classic=false;this.dispose();}}
 };
 
