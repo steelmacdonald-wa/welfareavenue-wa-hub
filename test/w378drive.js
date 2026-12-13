@@ -12,10 +12,11 @@ const TODAY = {
   follow: [{ id: 1, contact_id: 9041, partner_id: null, follow_up_on: '2026-09-23', follow_up_note: 'Send the sponsorship one-pager', created_by: 'amanda@welfareavenue.com', full_name: 'Olivier Dube', partner_name: null },
     { id: 2, contact_id: null, partner_id: 7, follow_up_on: '2026-09-28', follow_up_note: 'Confirm the January delegate dates', created_by: 'steel.macdonald@welfareavenue.com', full_name: null, partner_name: 'JMCC' }]
 };
-const INIT = `window.__CALLS=[]; window.__INBOX={connected:true,inbox:{status:'connected',since:'2025-12-12',last_sync_at:'2026-09-25T14:00:00Z',catching_up:false},skips:[],waiting:2,touchpoints:42};
+const INIT = `window.__CALLS=[]; window.__INBOX={available:true,connected:true,inbox:{status:'connected',since:'2025-12-12',last_sync_at:'2026-09-25T14:00:00Z',catching_up:false},skips:[],waiting:2,touchpoints:42};
 window.__WA_INVOKE=function(n,o){ var b=(o&&o.body)||{}; window.__CALLS.push(n+':'+b.action);
   if(n!=='inbox-connect') return {data:null,error:null};
   if(b.action==='status') return {data:window.__INBOX,error:null};
+  if(b.action==='sync'&&b.dry) return {data:{dry:true,seen:5,kept:2,left_out:3,suggested:1,preview:[{subject:'January delegate dates',keep:true,why:'1 contact in the CRM'},{subject:'Your receipt from Canva',keep:false,why:'a newsletter or an automatic email'},{subject:'(not shown)',keep:false,why:'a board member, an applicant or HR is on it'},{subject:'Team lunch Friday',keep:false,why:'only teammates on it'},{subject:'Sponsorship one-pager',keep:true,why:'2 contacts in the CRM'}]},error:null};
   if(b.action==='sync') return {data:{ok:true,seen:12,kept:3,left_out:9,suggested:1,more:false},error:null};
   if(b.action==='pause'){ window.__INBOX.inbox.status='paused'; return {data:{ok:true},error:null}; }
   if(b.action==='resume'){ window.__INBOX.inbox.status='connected'; return {data:{ok:true},error:null}; }
@@ -28,8 +29,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
   const b = await launch();
   for (const W of [1366, 390]) {
     const tag = W < 700 ? 'phone' : 'desk';
-    const f = await fresh(b, { who: 'admin', width: W, height: W < 700 ? 844 : 1000, hash: '#crm/today', rpcs: { wa_org_editor: true, crm_today: TODAY, crm_inbox_decide: 77 }, init: INIT,
-      beforeGoto: async p => { await p.addInitScript(fx => { Object.assign(window.__WAFIX, fx); }, { crm_contacts_v: [C(9001, 'Marianne Cote'), C(9002, 'Devon Okafor')], crm_inbox_people: [{ id: 5, inbox_id: 1, email: 'lea@partner.org', name: 'Lea Martin', threads: 4, last_at: '2026-09-20T12:00:00Z', status: 'suggested' }, { id: 6, inbox_id: 1, email: 'sam@vendor.com', name: '', threads: 1, last_at: '2026-09-01T12:00:00Z', status: 'suggested' }], wa_partners: [{ id: 7, name: 'JMCC', visibility: 'everyone' }, { id: 8, name: 'Moisson Montreal', visibility: 'everyone' }] }); } });
+    const f = await fresh(b, { who: 'admin', width: W, height: W < 700 ? 844 : 1000, hash: '#crm/today', rpcs: { wa_org_editor: true, crm_today: TODAY, crm_inbox_decide: 77, crm_partner_touches: [{ id: 50, contact_id: 9050, partner_id: 7, kind: 'call', subject: null, summary: 'Agreed on eight delegates for the January servings.', occurred_at: '2026-09-18T15:00:00Z', created_by: 'amanda@welfareavenue.com' }] }, init: INIT,
+      beforeGoto: async p => { await p.addInitScript(fx => { Object.assign(window.__WAFIX, fx); }, { crm_contacts_v: [C(9001, 'Marianne Cote'), C(9002, 'Devon Okafor')], crm_inbox_people: [{ id: 5, inbox_id: 1, email: 'lea@partner.org', name: 'Lea Martin', threads: 4, last_at: '2026-09-20T12:00:00Z', status: 'suggested' }, { id: 6, inbox_id: 1, email: 'sam@vendor.com', name: '', threads: 1, last_at: '2026-09-01T12:00:00Z', status: 'suggested' }], wa_partners: [{ id: 7, name: 'JMCC', visibility: 'everyone', status: 'active', relationship: 'partner' }, { id: 8, name: 'Moisson Montreal', visibility: 'everyone', status: 'active', relationship: 'partner' }], crm_contact_orgs: [{ id: 1, contact_id: 9050, partner_id: 7, role_title: 'Coordinator', is_primary: true }], crm_contacts: [{ id: 9050, full_name: 'Lea Martin' }] }); } });
     const p = f.page, shot = async n => { if (SH) await p.screenshot({ path: SH + '/w378_' + tag + '_' + n + '.png', fullPage: W < 700 }); };
     const T = () => p.evaluate(() => (document.getElementById('w378') || {}).innerText || '');
     await p.waitForSelector('#w378 .seg', { timeout: 15000 });
@@ -103,6 +104,28 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
       ok(/From the Hub, out of 6 touchpoints/i.test(bt) && /Next: Send her the January serving dates/.test(bt) && !/\bAI\b/.test(bt), tag + ': the summary shows, says where it comes from and never says AI');
       await shot('6_brief');
     }
+    /* an organisation's page: its people, its touchpoints, Log a touch carries the name over */
+    await p.keyboard.press('Escape'); await p.evaluate(() => { const c = document.querySelector('#w152sheet [data-w152close], #w152sheet .w152x'); if (c) c.click(); });
+    await p.evaluate(() => { location.hash = '#partners/7'; });
+    await p.waitForSelector('.w378p', { timeout: 10000 }).catch(() => {});
+    await p.waitForTimeout(700);
+    const pt = await p.evaluate(() => (document.querySelector('.w378p') || {}).innerText || '');
+    ok(/People there/i.test(pt) && /Lea Martin/.test(pt) && /Coordinator/.test(pt), tag + ': the organisation lists its people with their role');
+    ok(/Call with Lea Martin/.test(pt) && /Sep 18, 2026/.test(pt) && /Amanda/.test(pt), tag + ': and its touchpoints, with who and when');
+    await shot('7_partner');
+    await p.click('.w378p [data-w378plog]'); await p.waitForSelector('#w378 [data-w378orgn]', { timeout: 8000 }).catch(() => {});
+    ok((await p.inputValue('#w378 [data-w378orgn]').catch(() => '')) === 'JMCC', tag + ': Log a touch opens Today with the organisation filled in');
+    /* the first time: a trial read before anything is kept */
+    await p.evaluate(() => { window.__INBOX = { available: true, connected: true, inbox: { status: 'connected', since: '2025-12-12', last_sync_at: null, catching_up: true, threads_seen: 0 }, skips: [], waiting: 0, touchpoints: 0 }; const S = window.w378.state(); S.inbox = null; S.org = false; S.orgName = ''; location.hash = '#crm'; });
+    await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#crm/today'; });
+    await p.waitForSelector('#w378 [data-w378trial]', { timeout: 8000 }).catch(() => {});
+    ok(/Nothing has been read yet/.test(await T()), tag + ': a new connection says nothing has been read');
+    await p.click('#w378 [data-w378trial]'); await p.waitForTimeout(700);
+    ok(/2 of 5 threads would be kept/.test(await T()) && /Left out · only teammates on it/.test(await T()) && /Nothing was saved/.test(await T()), tag + ': Show me first lists what would be kept and why the rest is left out');
+    ok(!/Press again to disconnect/.test(await T()), tag + ': an old Disconnect prompt does not linger');
+    await shot('8_trial');
+    await p.evaluate(() => { window.__INBOX = { available: false }; window.w378.state().inbox = null; location.hash = '#crm'; }); await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#crm/today'; }); await p.waitForTimeout(900);
+    ok(!(await p.locator('#w378inbox').count()), tag + ': someone the inbox is not open to yet does not see the card');
     ok(f.errs ? f.errs.length === 0 : true, tag + ': no page errors');
     await f.close();
   }

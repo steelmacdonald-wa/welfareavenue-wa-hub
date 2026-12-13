@@ -20,14 +20,14 @@
   if (window.w378) return;
   var GREEN = '#103F39', GOLD = '#DCA527', MUTED = '#585B57', FLAG = '#B3402F', CREAM = '#FFFAF2', EASE = 'cubic-bezier(.23,1,.32,1)';
   var GROUPS = [
-    ['thank', 'To thank', 'A gift in the last 45 days, and nobody has been in touch since.'],
-    ['lapsed', 'Gave last year', 'Gave in the last fiscal year and not yet in this one. A personal note now is worth more than an appeal later.'],
-    ['quiet', 'Quiet volunteers', 'Served with us before, but not in the last six months, and nobody has been in touch for three.'],
-    ['welcome', 'To welcome', 'Joined in the last three weeks, and nobody has reached out yet.'],
-    ['follow', 'Follow-ups', 'What someone said they would come back to, due this week or already late.']
+    ['thank', 'To thank', 'Gave in the last 45 days. Nobody has been in touch since.'],
+    ['lapsed', 'Gave last year', 'Gave last fiscal year, not yet this one.'],
+    ['quiet', 'Quiet volunteers', 'Have not served in six months.'],
+    ['welcome', 'To welcome', 'Joined in the last three weeks. Nobody has reached out yet.'],
+    ['follow', 'Follow-ups', 'Due this week, or late.']
   ];
   var KINDS = [['call', 'A call', 'out'], ['meeting', 'A meeting', 'out'], ['email', 'An email', 'out'], ['sms', 'A text', 'out'], ['note', 'A note', 'internal']];
-  var S = { d: null, busy: false, err: '', group: 'thank', open: null, saving: false, formErr: '', inbox: null, inboxBusy: false, inboxMsg: '', people: null, peopleOpen: false, partners: null, org: false, sure: '', brief: {}, me: '' };
+  var S = { d: null, busy: false, err: '', group: 'thank', open: null, saving: false, formErr: '', inbox: null, inboxBusy: false, inboxMsg: '', people: null, peopleOpen: false, partners: null, org: false, orgName: '', sure: '', brief: {}, me: '', trial: null, trialBusy: false, px: {} };
   var ROOT = { el: null, top: '' };
 
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -88,6 +88,9 @@
       + '.w378 .card ul{margin:0 0 10px;padding:0 0 0 18px;font-size:12.5px;line-height:1.55;color:' + MUTED + ';}'
       + '.w378 .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}.w378 .acts.sub{gap:2px 4px;padding-top:10px;border-top:1px solid rgba(16,63,57,.08);}.w378 .acts.sub .btn.soft{margin-right:6px;}'
       + '.w378 .pp{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;padding:9px 0;border-top:1px solid rgba(16,63,57,.07);}.w378 .pp > span{flex:1 1 160px;min-width:0;overflow-wrap:anywhere;font-size:13px;}.w378 .pp small{display:block;color:' + MUTED + ';font-size:12px;}'
+      + '.w378 .tr{max-height:300px;overflow:auto;overscroll-behavior:contain;margin:0 0 8px;border-radius:10px;background:rgba(16,63,57,.05);padding:2px 10px;}.w378 .tl{padding:7px 0;border-top:1px solid rgba(16,63,57,.08);font-size:13px;overflow-wrap:anywhere;}.w378 .tl:first-child{border-top:0;}.w378 .tl small{display:block;font-size:12px;color:' + MUTED + ';}.w378 .tl.k small{color:' + GREEN + ';font-weight:600;}'
+      + '.w378p h4{margin-top:14px;}.w378p .row button{all:unset;cursor:pointer;color:' + GREEN + ';font-weight:600;}.w378p .tp{padding:7px 0;border-top:1px solid rgba(16,63,57,.08);font-size:13px;line-height:1.45;}.w378p .tp small{display:block;color:' + MUTED + ';font-size:12px;}.w378p .m{color:' + MUTED + ';font-size:12.5px;margin:4px 0;}'
+      + '.w378more{margin:4px 0 10px;}.w378more summary{cursor:pointer;font-size:12.5px;font-weight:600;color:' + GREEN + ';width:fit-content;padding:4px 0;}.w378more[open] summary{margin-bottom:4px;}'
       + '.w378b{margin:0 0 10px;}.w378b button{font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;box-shadow:none;border:0;border-radius:10px;padding:8px 13px;min-height:38px;background:#EAF1EF;color:' + GREEN + ';cursor:pointer;transition:transform 140ms ' + EASE + ';}.w378b button:active{transform:scale(.97);}.w378b button[disabled]{opacity:.6;}'
       + '.w378b .out{margin-top:8px;padding:12px 14px;border-radius:12px;background:rgba(16,63,57,.06);font-size:13.5px;line-height:1.55;}.w378b .out b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:' + MUTED + ';margin-bottom:4px;}.w378b .out p{margin:0 0 6px;}'
       + '@media (prefers-reduced-motion:reduce){.w378 .btn,.w378 .seg button,.w378 .form,.w378b button{transition:none;}}';
@@ -112,7 +115,7 @@
   function loadInbox() {
     if (S.inboxBusy) return;
     S.inboxBusy = true;
-    fn('status').then(function (d) { S.inbox = d; S.inboxBusy = false; repaint(); }, function (e) { S.inbox = { connected: false, error: msgOf(e) }; S.inboxBusy = false; repaint(); });
+    fn('status').then(function (d) { S.inbox = d; S.inboxBusy = false; repaint(); }, function (e) { S.inbox = { available: false }; S.inboxBusy = false; repaint(); });
   }
   function loadPeople() {
     Promise.resolve(db.from('crm_inbox_people').select('id,email,name,threads,last_at').eq('status', 'suggested').order('threads', { ascending: false }).limit(40)).then(function (r) {
@@ -163,16 +166,18 @@
   }
   function inboxHtml() {
     var ib = S.inbox;
+    if (ib && ib.available === false) return '';   /* not open to this person yet (app_config crm_inbox_pilot) */
     var h = '<div class="card" id="w378inbox"><h3>Your inbox</h3>';
     if (!ib) return h + '<p class="m">Checking\u2026</p></div>';
     if (!ib.connected) {
-      h += '<p>Connect your Welfare Avenue Gmail and the people you already write with show up here, with a line on what was said. The team sees who we know and where each conversation stands.</p>'
-        + '<ul><li>Read-only. The Hub never sends, labels or deletes your mail.</li><li>Only threads with outside contacts. Mail between teammates, the board, hiring and anything personal is left out.</li><li>The subject and one or two sentences are kept, never the email itself.</li><li>You can keep any thread, person or organisation out, and disconnect whenever you like.</li></ul>'
+      h += '<p>Connect your Welfare Avenue Gmail and the people you write with show up here, with a line on what was said.</p>'
+        + '<details class="w378more"><summary>What the Hub reads</summary><ul><li>Read-only. It never sends, labels or deletes.</li><li>Only threads with outside contacts. Teammates, the board, hiring and personal mail are left out.</li><li>It keeps the subject and a line or two, never the email.</li><li>You can keep anything out, or disconnect.</li></ul></details>'
         + (ib.error ? '<p class="err">' + E(ib.error) + '</p>' : '')
         + '<div class="acts"><button type="button" class="btn gold" data-w378connect="1">Connect your inbox</button></div>';
       return h + '</div>';
     }
     var st = ib.inbox || {};
+    if (st.status === 'connected' && !Number(st.threads_seen) && !Number(ib.touchpoints)) return h + firstRunHtml() + '</div>';
     h += '<p>' + (st.status === 'paused' ? 'Paused. Nothing new is read until you resume.' : st.status === 'error' ? 'The Hub could not read your inbox last time. Connect it again to fix it.' : st.catching_up ? 'Connected. The Hub is still working back through your mail since ' + E(dayTxt(st.since)) + '.' : 'Connected' + (st.last_sync_at ? ', last read ' + E(dayTxt(st.last_sync_at)) : '') + '.')
       + ' <span class="m">' + Number(ib.touchpoints || 0) + ' touchpoints from your mail so far.</span></p>';
     if (S.inboxMsg) h += '<p class="m" aria-live="polite">' + E(S.inboxMsg) + '</p>';
@@ -190,10 +195,24 @@
     if ((ib.skips || []).length) h += '<p class="m" style="margin-top:10px">Kept out: ' + ib.skips.map(function (s) { return E(s.kind === 'thread' ? 'a thread' : s.value); }).join(', ') + '</p>';
     return h + '</div>';
   }
+  function firstRunHtml() {
+    var h = '<p>Connected. Nothing has been read yet.</p>';
+    if (S.trial) {
+      var t = S.trial, pv = t.preview || [];
+      h += '<p><b>' + Number(t.kept || 0) + ' of ' + Number(t.seen || 0) + '</b> threads would be kept. The other ' + Number(t.left_out || 0) + ' would be left out.</p>'
+        + '<div class="tr">' + pv.map(function (x) { return '<div class="tl' + (x.keep ? ' k' : '') + '"><span data-w198skip>' + E(x.subject) + '</span><small>' + (x.keep ? 'Kept \u00b7 ' : 'Left out \u00b7 ') + E(x.why) + '</small></div>'; }).join('') + '</div>'
+        + '<p class="m">Nothing was saved. Only you can see this list.</p>';
+    }
+    if (S.inboxMsg) h += '<p class="err" aria-live="polite">' + E(S.inboxMsg) + '</p>';
+    h += '<div class="acts">' + (S.trial ? '<button type="button" class="btn" data-w378sync="1"' + (S.inboxBusy ? ' disabled' : '') + '>' + (S.inboxBusy ? 'Reading\u2026' : 'Start reading') + '</button>'
+      : '<button type="button" class="btn" data-w378trial="1"' + (S.trialBusy ? ' disabled' : '') + '>' + (S.trialBusy ? 'Looking\u2026' : 'Show me first') + '</button><button type="button" class="btn plain" data-w378sync="1">Start reading</button>')
+      + '<button type="button" class="btn plain" data-w378disc="1">' + (S.sure === 'disc' ? 'Press again to disconnect' : 'Disconnect\u2026') + '</button></div>';
+    return h;
+  }
   function orgHtml() {
     var h = '<div class="card"><h3>A touch with an organisation</h3>';
-    if (!S.org) return h + '<p>A call with a partner, a sponsor meeting, a visit: put it on the organisation so the next person finds it.</p><div class="acts"><button type="button" class="btn soft" data-w378org="1">Log one</button></div></div>';
-    h += '<div class="form" data-w378form="org"><label>Which organisation<input type="text" list="w378orgs" data-w378orgn autocomplete="off" placeholder="Start typing a name\u2026" data-w198skip></label>'
+    if (!S.org) return h + '<p>A call, a meeting or a visit with a partner.</p><div class="acts"><button type="button" class="btn soft" data-w378org="1">Log one</button></div></div>';
+    h += '<div class="form" data-w378form="org"><label>Which organisation<input type="text" list="w378orgs" data-w378orgn autocomplete="off" placeholder="Start typing a name\u2026" value="' + E(S.orgName) + '" data-w198skip></label>'
       + '<datalist id="w378orgs">' + (S.partners || []).map(function (p) { return '<option value="' + E(p.name) + '">'; }).join('') + '</datalist>'
       + '<div class="g"><label>What happened<select data-w378k>' + KINDS.map(function (k) { return '<option value="' + k[0] + '">' + E(k[1]) + '</option>'; }).join('') + '</select></label><label>Follow up on (optional)<input type="date" data-w378fu min="' + E(today()) + '"></label></div>'
       + '<label>What was said<textarea data-w378t maxlength="1200" placeholder="A line or two the next person will be glad to find\u2026"></textarea></label>'
@@ -237,8 +256,7 @@
     var back = parts[2] || '';
     if (/^inbox-/.test(back)) {
       S.inbox = null;
-      say(back === 'inbox-connected' ? 'Your inbox is connected. The Hub starts reading in a moment.' : back === 'inbox-wrong-account' ? 'That was a different Google account. Connect the one you sign in to the Hub with.' : back === 'inbox-declined' ? 'Nothing was connected.' : 'The connection did not go through. Try again.');
-      if (back === 'inbox-connected') fn('sync', { max: 15 }).then(function () { S.inbox = null; loadInbox(); load(); }, function (e) { console.warn('w378 first read', e); });
+      say(back === 'inbox-connected' ? 'Your inbox is connected. Nothing is read until you say so.' : back === 'inbox-wrong-account' ? 'That was a different Google account. Connect the one you sign in to the Hub with.' : back === 'inbox-declined' ? 'Nothing was connected.' : 'The connection did not go through. Try again.');
       if (history && history.replaceState) history.replaceState(null, '', '#crm/today');
     }
     if (!S.d || !S.busy) load();
@@ -265,7 +283,7 @@
       S.saving = false;
       if (r && r.error) { S.formErr = 'Could not save: ' + msgOf(r.error); repaint(); return; }
       if (grp && S.d && S.d[grp]) S.d[grp] = S.d[grp].filter(function (x) { return String(x.id) !== String(id); });
-      S.open = null; S.org = false;
+      S.open = null; S.org = false; S.orgName = ''; if (row.partner_id) delete S.px[String(row.partner_id)];
       if (row.follow_up_on && S.d) load();
       say(row.follow_up_on ? 'Saved, with a follow-up on ' + dayTxt(row.follow_up_on) : 'Saved to the timeline');
       repaint();
@@ -283,14 +301,23 @@
 
   /* ---------- clicks ---------- */
   document.addEventListener('click', function (e) {
-    var t = e.target && e.target.closest ? e.target.closest('#w378 [data-w378g],#w378 [data-w378open],#w378 [data-w378log],#w378 [data-w378cancel],#w378 [data-w378save],#w378 [data-w378done],#w378 [data-w378connect],#w378 [data-w378sync],#w378 [data-w378pause],#w378 [data-w378disc],#w378 [data-w378people],#w378 [data-w378add],#w378 [data-w378skipp],#w378 [data-w378org],[data-w378brief]') : null;
+    var t = e.target && e.target.closest ? e.target.closest('#w378 [data-w378g],#w378 [data-w378open],#w378 [data-w378log],#w378 [data-w378cancel],#w378 [data-w378save],#w378 [data-w378done],#w378 [data-w378connect],#w378 [data-w378sync],#w378 [data-w378pause],#w378 [data-w378disc],#w378 [data-w378people],#w378 [data-w378add],#w378 [data-w378skipp],#w378 [data-w378org],#w378 [data-w378trial],[data-w378brief],[data-w378briefp],[data-w378pc],[data-w378plog]') : null;
     if (!t) return;
     var a;
-    if ((a = t.getAttribute('data-w378brief'))) { e.preventDefault(); brief(a); return; }
+    if (S.sure && !t.hasAttribute('data-w378disc')) S.sure = '';
+    if ((a = t.getAttribute('data-w378brief'))) { e.preventDefault(); brief(a, false); return; }
+    if ((a = t.getAttribute('data-w378briefp'))) { e.preventDefault(); brief(a, true); return; }
+    if ((a = t.getAttribute('data-w378pc'))) { e.preventDefault(); location.hash = '#crm'; if (window.w152 && window.w152.sheet) window.w152.sheet(Number(a)); return; }
+    if ((a = t.getAttribute('data-w378plog'))) { e.preventDefault(); S.org = true; S.orgName = t.getAttribute('data-name') || ''; S.open = null; S.formErr = ''; loadPartners(); location.hash = '#crm/today'; return; }
+    if (t.hasAttribute('data-w378trial')) {
+      S.trialBusy = true; S.inboxMsg = ''; repaint();
+      fn('sync', { dry: true, max: 25 }).then(function (d) { S.trialBusy = false; S.trial = d; repaint(); }, function (er) { S.trialBusy = false; S.inboxMsg = msgOf(er); repaint(); });
+      return;
+    }
     if ((a = t.getAttribute('data-w378g'))) { S.group = a; S.open = null; S.formErr = ''; repaint(); return; }
     if ((a = t.getAttribute('data-w378open'))) { e.preventDefault(); if (window.w152 && window.w152.sheet) window.w152.sheet(Number(a)); return; }
     if ((a = t.getAttribute('data-w378log'))) { S.open = a; S.org = false; S.formErr = ''; repaint(); var ta = document.querySelector('#w378 .form [data-w378t]'); if (ta && window.matchMedia && window.matchMedia('(pointer:fine)').matches) ta.focus(); return; }
-    if (t.hasAttribute('data-w378cancel')) { S.open = null; S.org = false; S.formErr = ''; repaint(); return; }
+    if (t.hasAttribute('data-w378cancel')) { S.open = null; S.org = false; S.orgName = ''; S.formErr = ''; repaint(); return; }
     if ((a = t.getAttribute('data-w378save'))) { save(a); return; }
     if ((a = t.getAttribute('data-w378done'))) { t.disabled = true; done(a); return; }
     if (t.hasAttribute('data-w378org')) { S.org = true; S.open = null; S.formErr = ''; loadPartners(); repaint(); return; }
@@ -337,16 +364,50 @@
 
   /* ---------- sum up our touchpoints, on a contact's page ---------- */
   function briefHtml(id) {
+    css();
     var b = S.brief[String(id)];
-    return '<div class="w378b" data-w378bx="' + E(id) + '"><button type="button" data-w378brief="' + E(id) + '"' + (b && b.busy ? ' disabled' : '') + '>' + (b && b.busy ? 'Reading the timeline\u2026' : b && b.brief ? 'Sum up again' : 'Sum up our touchpoints') + '</button>'
+    var isOrg = /^p/.test(String(id));
+    return '<div class="w378b" data-w378bx="' + E(id) + '"><button type="button" ' + (isOrg ? 'data-w378briefp="' + E(String(id).slice(1)) : 'data-w378brief="' + E(id)) + '"' + (b && b.busy ? ' disabled' : '') + '>' + (b && b.busy ? 'Reading the timeline\u2026' : b && b.brief ? 'Sum up again' : 'Sum up our touchpoints') + '</button>'
       + (b && b.err ? '<div class="out"><p>' + E(b.err) + '</p></div>' : '')
       + (b && b.brief ? '<div class="out" data-w198skip><b>From the Hub, out of ' + Number(b.count || 0) + ' touchpoints on record</b><p>' + E(b.brief) + '</p>' + (b.next ? '<p><strong>Next:</strong> ' + E(b.next) + '</p>' : '') + '</div>' : '') + '</div>';
   }
   function briefPaint(id) { css(); var el = document.querySelector('[data-w378bx="' + id + '"]'); if (el) el.outerHTML = briefHtml(id); }
-  function brief(id) {
-    var k = String(id); if (S.brief[k] && S.brief[k].busy) return;
-    S.brief[k] = { busy: true }; briefPaint(id);
-    fn('brief', { contact_id: Number(id) }).then(function (d) { S.brief[k] = d; briefPaint(id); }, function (er) { S.brief[k] = { err: msgOf(er) }; briefPaint(id); });
+  function brief(id, org) {
+    var k = (org ? 'p' : '') + String(id); if (S.brief[k] && S.brief[k].busy) return;
+    S.brief[k] = { busy: true }; briefPaint(k);
+    fn('brief', org ? { partner_id: Number(id) } : { contact_id: Number(id) }).then(function (d) { S.brief[k] = d; briefPaint(k); }, function (er) { S.brief[k] = { err: msgOf(er) }; briefPaint(k); });
+  }
+
+  /* ---------- an organisation's page (Partners): its people, its touchpoints, a summary when asked ---------- */
+  function loadPartner(id) {
+    var k = String(id); S.px[k] = { busy: true };
+    Promise.all([db.from('crm_contact_orgs').select('contact_id,role_title,is_primary').eq('partner_id', id), db.rpc('crm_partner_touches', { p_partner: Number(id) })]).then(function (r) {
+      var links = (r[0] && !r[0].error && r[0].data) || [], touches = (r[1] && !r[1].error && r[1].data) || [];
+      var ids = links.map(function (l) { return l.contact_id; });
+      return Promise.resolve(ids.length ? db.from('crm_contacts').select('id,full_name').in('id', ids) : { data: [] }).then(function (c) {
+        var nm = {}; ((c && c.data) || []).forEach(function (x) { nm[String(x.id)] = x.full_name; });
+        var was = S.px[k] || {};
+        S.px[k] = { name: was.name || '', people: links.map(function (l) { return { id: l.contact_id, name: nm[String(l.contact_id)] || 'Someone', role: l.role_title || '', primary: !!l.is_primary }; }).sort(function (a, b) { return (b.primary - a.primary) || String(a.name).localeCompare(String(b.name)); }), touches: touches, names: nm };
+        var el = document.querySelector('[data-w378px="' + k + '"]'); if (el) el.outerHTML = partnerHtml(id);
+      });
+    }, function (e) { S.px[k] = { people: [], touches: [], names: {}, err: msgOf(e) }; });
+  }
+  function partnerHtml(id, name) {
+    css();
+    var k = String(id), d = S.px[k];
+    if (!d) { loadPartner(id); d = S.px[k]; }
+    if (d && name) d.name = name;
+    var h = '<div class="w378p" data-w378px="' + E(k) + '">';
+    if (!d || d.busy) return h + '<h4>People there</h4><p class="m">Loading\u2026</p></div>';
+    var KT = { call: 'Call', meeting: 'Meeting', email: 'Email', sms: 'Text', note: 'Note', form: 'Form' };
+    h += '<h4>People there</h4>' + (d.people.length ? d.people.map(function (x) { return '<div class="row"><b>' + E(x.role || (x.primary ? 'Main contact' : 'Contact')) + '</b><button type="button" data-w378pc="' + E(x.id) + '" data-w198skip>' + E(x.name) + '</button></div>'; }).join('') : '<p class="m">Nobody is linked yet. Open a contact in the CRM and use Link an organization.</p>');
+    h += '<h4>Touchpoints</h4>' + (d.touches.length ? briefHtml('p' + k) : '');
+    h += d.touches.length ? d.touches.slice(0, 12).map(function (t) {
+      var whoT = t.contact_id && d.names[String(t.contact_id)] ? ' with ' + d.names[String(t.contact_id)] : '';
+      return '<div class="tp" data-w198skip>' + E(KT[String(t.kind || '').toLowerCase()] || 'Touch') + E(whoT) + (t.subject ? ': ' + E(t.subject) : '') + '<small>' + E(dayTxt(t.occurred_at)) + (t.created_by ? ' \u00b7 ' + E(nameOf(t.created_by)) : '') + (t.summary || t.body ? ' \u00b7 ' + E(String(t.summary || t.body).slice(0, 220)) : '') + '</small></div>';
+    }).join('') + (d.touches.length > 12 ? '<p class="m">And ' + (d.touches.length - 12) + ' earlier.</p>' : '') : '<p class="m">Nothing on record with them yet.</p>';
+    h += '<div style="margin-top:10px"><button type="button" class="w140btn soft" data-w378plog="' + E(k) + '" data-name="' + E(d.name || '') + '">Log a touch</button></div>';
+    return h + '</div>';
   }
 
   /* ---------- the page tour (wave122's engine; trainings row tour:crmtoday) ---------- */
@@ -362,7 +423,7 @@
     ] };
   }
 
-  window.w378 = { paintCrm: paintCrm, route: route, briefHtml: briefHtml, state: function () { return S; }, groups: GROUPS };
+  window.w378 = { paintCrm: paintCrm, route: route, briefHtml: briefHtml, partnerHtml: partnerHtml, state: function () { return S; }, groups: GROUPS };
   /* a fast first load can paint the CRM before this part of the page has run: draw Today now if the person is already there */
   if (/^#crm\/today/.test(location.hash || '') && window.w152 && window.w152.state && window.w152.state().contacts && typeof window.w152.paint === 'function') { route(String(location.hash).replace(/^#/, '').split('/')); window.w152.paint(); }
 })();

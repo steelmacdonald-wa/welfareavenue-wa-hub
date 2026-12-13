@@ -433,6 +433,7 @@
   document.head.appendChild(css);
   /* ======================= the contacts (#crm) ======================= */
   var ACTS = [['', 'Any activity'], ['served12', 'Served in the last 12 months'], ['served', 'Has served at an event'], ['never', 'Volunteers who have not served yet'],
+    ['quiet6', 'Served, but not in the last 6 months'], ['lybunt', 'Gave last fiscal year, not yet this one'],
     ['review', 'Volunteer record needs a review'], ['noemail', 'No email address'], ['new30', 'Added in the last 30 days']];
   var PERMS = [['', 'Any email permission'], ['express', 'Express consent'], ['implied', 'Implied consent'], ['unknown', 'Not recorded'], ['none', 'No consent'], ['unsub', 'Unsubscribed or bouncing']];
   var SORTS = [['recent', 'Recently active'], ['name', 'Name'], ['served', 'Most servings'], ['new', 'Newest']];
@@ -446,6 +447,8 @@
     if (a === 'served12') { var n = daysSince(c.last_serving_on); return n != null && n <= 365 && n >= 0; }
     if (a === 'served') return c._served > 0;
     if (a === 'never') return c.kinds.indexOf('volunteer') >= 0 && !c._served;
+    if (a === 'quiet6') { var q6 = daysSince(c.last_serving_on); return q6 != null && q6 > 183; }   /* wave378 */
+    if (a === 'lybunt') { var ld = String(c.last_donation_at || '').slice(0, 10), nw = new Date(), fy = (nw.getMonth() >= 9 ? nw.getFullYear() : nw.getFullYear() - 1); return !!ld && ld >= (fy - 1) + '-10-01' && ld < fy + '-10-01'; }
     if (a === 'review') return !!c.volunteer_needs_review;
     if (a === 'noemail') return !c.emails.length;
     if (a === 'new30') { var d = daysSince(c.created_at); return d != null && d <= 30; }
@@ -767,7 +770,7 @@
     return permLine(c) +
       (hist ? '<div class="w152line w152hist"><span class="w152hl">History</span> ' + hist + '</div>' : '') +
       (c.sms_opt_out ? '<div class="w152line m">No text messages, they asked.</div>' : '') +
-      '<p class="w152pnote w152measure">' + E(RULE_TEXT) + ' Nobody marked do not contact gets any email, and a bouncing address stops everything.</p>';   /* final review M6: Steel's rule of 5 Nov 2026 */
+      '<details class="w378more"><summary>How this works</summary><p class="w152pnote w152measure">' + E(RULE_TEXT) + ' Nobody marked do not contact gets any email, and a bouncing address stops everything.</p></details>';   /* final review M6: Steel's rule of 5 Nov 2026 */
   }
   function tagsHtml(c) {
     return '<div class="w152tags">' + c.tags.map(function (t) { return '<span class="w152tg">' + I('tag') + E(t) + '<button data-w152untag="' + E(t) + '" aria-label="Remove the tag ' + E(t) + '">\u00d7</button></span>'; }).join('') +
@@ -785,9 +788,9 @@
       var system = /^(crm_sync|wa\d+_import|mail-unsubscribe|mail-events)$/.test(String(x.created_by || ''));
       var sent = lower(x.source) === 'resend' && x.meta && x.meta.send_id; /* wave154: an email the Hub sent, with what happened to it */
       var hubForm = lower(x.source) === 'hub_form'; /* wave156: an answer to one of the CRM's forms */
-      out.push({ at: x.occurred_at || x.created_at, undated: undated, icon: hubForm ? 'form' : (ICON[k] || 'note'), t: t + (x.subject && x.subject !== t ? ': ' + x.subject : ''), p: sent ? '' : (x.body || x.summary || ''), pre: hubForm,
+      out.push({ at: x.occurred_at || x.created_at, undated: undated, icon: hubForm ? 'form' : (ICON[k] || 'note'), t: t + (x.subject && x.subject !== t ? ': ' + x.subject : ''), p: sent ? '' : (x.body || x.summary || '') + (x.follow_up_on ? ' (Follow-up ' + (x.follow_up_done_at ? 'done' : 'due ' + fmtDay(x.follow_up_on)) + (x.follow_up_note ? ': ' + x.follow_up_note : '') + ')' : ''), pre: hubForm,
         st: sent ? (x.meta.status || 'sent') : '', by: hubForm ? 'The form at hub.welfareavenue.com/f/' + ((x.meta && x.meta.slug) || '') : sent ? 'Sent from the Hub' + (x.meta.template_name ? ' (' + x.meta.template_name + ')' : '') + (x.created_by && x.created_by !== 'automation' ? ' by ' + x.created_by : '') :
-        system ? (undated ? 'The old website (the form kept no date)' : (x.created_by === 'mail-unsubscribe' ? 'Their unsubscribe link' : '')) : (x.created_by || ''), del: !sent && (mine || amAdmin()) ? x.id : null });
+        system ? (undated ? 'The old website (the form kept no date)' : (x.created_by === 'mail-unsubscribe' ? 'Their unsubscribe link' : '')) : (lower(x.source) === 'gmail' ? 'From ' + String(x.created_by || 'a teammate').split('@')[0] + '\u2019s inbox \u00b7 summed up by the Hub' : (x.created_by || '')), del: !sent && (mine || amAdmin()) ? x.id : null });
     });
     (d.gifts || []).forEach(function (g) {
       out.push({ at: g.donated_at, icon: 'heart', t: cents(g.amount) + (g.recurring ? ' monthly gift' : ' gift'),   /* task 10b: two decimals in lists */
@@ -821,6 +824,7 @@
     return '<div class="w152log"><div class="r"><select data-w152logk aria-label="What happened">' + LOG_ORDER.map(function (k) { return '<option value="' + k + '">' + E(LOGS[k][2]) + '</option>'; }).join('') + '</select>' +
       '<input type="date" data-w152logd value="' + E(today()) + '" max="' + E(today()) + '" aria-label="When"></div>' +
       '<textarea data-w152logt placeholder="What happened, or what to remember next time" aria-label="Note"></textarea>' +
+      '<label class="w152pnote" style="display:flex;gap:8px;align-items:center;margin:0">Follow up on (optional) <input type="date" data-w152logfu min="' + E(today()) + '" aria-label="Follow up on"></label>' +
       '<div class="r" style="justify-content:space-between"><span class="w152err" data-w152logerr></span><button class="w152btn sm" data-w152log="' + E(c.id) + '">' + I('check') + ' Save to the timeline</button></div></div>';
   }
   function timelineHtml(c, d) {
@@ -1027,7 +1031,7 @@
       '<button class="w152btn sm soft" data-w283dnc="' + E(id) + '"' + (r && !st.ask ? '' : ' disabled') + '>' + I('lock') + ' Do not contact</button></div>' +
       (st.ask ? '<div class="w283cf" data-w283cf><b>Set do not contact for ' + E(c.full_name) + '?</b> This unsubscribes them from everything. Clearing it later will not resubscribe them.' +
           '<div class="w283acts"><button class="w152btn sm danger" data-w283dncyes="' + E(id) + '">Yes, set do not contact</button><button class="w152btn sm ghost" data-w283dncno="' + E(id) + '">Cancel</button></div></div>'
-        : '<p class="w283m" id="w283dnch-' + E(id) + '">Pick why, then Do not contact. It stops every email (a receipt is still issued and kept, not emailed), texts and WhatsApp, and unsubscribes them.</p>') + err;
+        : '<details class="w378more"><summary>What it does</summary><p class="w283m" id="w283dnch-' + E(id) + '">Pick why, then Do not contact. It stops every email (a receipt is still issued and kept, not emailed), texts and WhatsApp, and unsubscribes them.</p></details>') + err;
   }
   function saveDnc(id, reason) {
     var c = contact(id); if (!c) return;
@@ -1253,7 +1257,7 @@
     if (!text) { if (errEl) errEl.textContent = 'Write what happened first.'; return; }
     if (when > today()) { if (errEl) errEl.textContent = 'That date is in the future.'; return; }
     var L = LOGS[k] || LOGS.note;
-    var row = { contact_id: c.id, kind: L[0], direction: L[1], channel: L[0] === 'note' ? null : L[0], body: text, occurred_at: when === today() ? new Date().toISOString() : when + 'T12:00:00Z', source: 'hub', created_by: actor() };
+    var row = { contact_id: c.id, kind: L[0], direction: L[1], channel: L[0] === 'note' ? null : L[0], body: text, occurred_at: when === today() ? new Date().toISOString() : when + 'T12:00:00Z', source: 'hub', created_by: actor(), follow_up_on: ((o.querySelector('[data-w152logfu]') || {}).value || null) };
     try {
       var res = await db.from('crm_interactions').insert(row).select('*');
       if (res && res.error) throw res.error;
@@ -1925,6 +1929,7 @@
     if (u.act === 'served12') all.push({ f: 'served', op: 'within', v: '365' });
     else if (u.act === 'served') all.push({ f: 'served', op: 'ever' });
     else if (u.act === 'never') { all.push({ f: 'kind', op: 'is', v: 'volunteer' }); all.push({ f: 'served', op: 'never' }); }
+    else if (u.act === 'quiet6') all.push({ f: 'served', op: 'lapsed', v: '183' });
     else if (u.act === 'review') all.push({ f: 'review', op: 'is' });
     else if (u.act === 'noemail') all.push({ f: 'email', op: 'none' });
     else if (u.act === 'new30') all.push({ f: 'added', op: 'within', v: '30' });

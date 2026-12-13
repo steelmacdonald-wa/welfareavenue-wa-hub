@@ -16,7 +16,8 @@
 // Actions (POST {action}, the owner unless said):
 //   start                     the Google link to connect (opens in a new tab)
 //   status                    their inbox row, counts and what they keep out
-//   sync {max?}               read the next threads now (the owner), or every connected inbox (the secret)
+//   sync {max?, dry?}         read the next threads now (the owner), or every connected inbox (the secret); dry: a trial read that
+//                             writes nothing and returns, per thread, whether it would be kept and why not
 //   pause | resume            stop or restart reading, keeping what is there
 //   disconnect {forget?}      revoke Google's access and drop the token; forget also removes this inbox's touchpoints
 //   skip {kind, value}        keep a thread, an address or a domain out, and remove what it had added
@@ -164,7 +165,10 @@ const T_BRIEF = { name: 'touch_brief', description: 'A short summary of the touc
 type Inbox = { id: number; email: string; member_id: number | null; status: string; history_id: string | null; last_sync_at: string | null; since: string; threads_seen: number; threads_kept: number };
 
 /* ---- reading one inbox ---- */
-async function syncInbox(inbox: Inbox, max: number): Promise<Record<string, unknown>> {
+async function syncInbox(inbox: Inbox, max: number, dry = false): Promise<Record<string, unknown>> {
+  /* dry (a trial read, the owner only): nothing is written and no model reads anything; the owner sees, thread by thread, what would be kept and why the rest is left out */
+  const preview: Array<{ subject: string; keep: boolean; why: string }> = [];
+  const out = (subject: string, why: string) => { if (dry) preview.push({ subject, keep: false, why }); };
   const token = await accessToken(inbox.id);
   const [{ data: skips }, { data: board }, { data: cands }] = await Promise.all([
     svc.from('crm_inbox_skips').select('kind, value').eq('inbox_id', inbox.id),
@@ -181,7 +185,7 @@ async function syncInbox(inbox: Inbox, max: number): Promise<Record<string, unkn
   let seen = 0, kept = 0, left = 0, suggested = 0;
   for (const th of (list.threads || []) as Array<{ id: string }>) {
     seen++;
-    if (skipSet.has('thread:' + th.id.toLowerCase())) { left++; continue; }
+    if (skipSet.has('thread:' + th.id.toLowerCase())) { left++; out('(a thread you keep out)', 'you keep it out'); continue; }
     const meta = await gmail(token, '/threads/' + th.id + '?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe&metadataHeaders=Precedence&metadataHeaders=Message-ID');
     const msgs = (meta.messages || []) as unknown[];
     if (!msgs.length) continue;
@@ -196,16 +200,23 @@ async function syncInbox(inbox: Inbox, max: number): Promise<Record<string, unkn
     const all = [...people.keys()];
     const outside = all.filter(e => !e.endsWith('@' + DOMAIN));
     // left out before anything is read: internal, bulk, board, hiring and HR, personal and confidential subjects, the owner's own list
-    if (bulk || !outside.length || outside.length > 12) { left++; continue; }
-    if (all.some(e => hush.has(e) || HR_BOX.test(e))) { left++; continue; }
-    if (NEVER_READ.test(subject) || CONFIDENTIAL.test(subject) || HIRING.test(subject)) { left++; continue; }
-    if (outside.some(e => skipSet.has('address:' + e) || skipSet.has('domain:' + e.split('@')[1]))) { left++; continue; }
+    if (bulk) { left++; out(subject, 'a newsletter or an automatic email'); continue; }
+    if (!outside.length) { left++; out(subject, 'only teammates on it'); continue; }
+    if (outside.length > 12) { left++; out(subject, 'a mass email'); continue; }
+    if (all.some(e => hush.has(e) || HR_BOX.test(e))) { left++; out('(not shown)', 'a board member, an applicant or HR is on it'); continue; }
+    if (NEVER_READ.test(subject) || CONFIDENTIAL.test(subject) || HIRING.test(subject)) { left++; out('(not shown)', 'personal, hiring or confidential by its subject'); continue; }
+    if (outside.some(e => skipSet.has('address:' + e) || skipSet.has('domain:' + e.split('@')[1]))) { left++; out(subject, 'someone you keep out'); continue; }
     // who of them is a contact; the rest become suggestions for the owner (a name, an address and a count, nothing else)
     const { data: contacts } = await svc.from('crm_contacts').select('id, emails').is('merged_into', null).overlaps('emails', outside);
     const byEmail = new Map<string, number>();
     for (const c of (contacts || []) as Array<{ id: number; emails: string[] }>) for (const e of c.emails || []) if (outside.includes(String(e).toLowerCase())) byEmail.set(String(e).toLowerCase(), c.id);
     const last = msgs[msgs.length - 1];
     const lastAt = new Date(Number((last as { internalDate?: string }).internalDate || Date.now())).toISOString();
+    if (dry) {
+      if (byEmail.size) { kept++; preview.push({ subject, keep: true, why: byEmail.size + (byEmail.size === 1 ? ' contact' : ' contacts') + ' in the CRM' }); }
+      else { left++; suggested += outside.length; preview.push({ subject, keep: false, why: 'nobody on it is in the CRM yet' }); }
+      continue;
+    }
     for (const e of outside) if (!byEmail.has(e)) {
       const { data: had } = await svc.from('crm_inbox_people').select('id, threads, status').eq('inbox_id', inbox.id).eq('email', e).maybeSingle();
       if (!had) { await svc.from('crm_inbox_people').insert({ inbox_id: inbox.id, email: e, name: clip(people.get(e) || '', 120) || null, last_at: lastAt }); suggested++; }
@@ -239,6 +250,7 @@ async function syncInbox(inbox: Inbox, max: number): Promise<Record<string, unkn
     kept++;
   }
   const next = list.nextPageToken as string | undefined;
+  if (dry) return { dry: true, seen, kept, left_out: left, suggested, preview };
   await svc.from('crm_inboxes').update({ last_sync_at: new Date().toISOString(), last_error: null, status: 'connected', history_id: backfill ? (next || 'done') : 'done', threads_seen: inbox.threads_seen + seen, threads_kept: inbox.threads_kept + kept }).eq('id', inbox.id);
   return { seen, kept, left_out: left, suggested, more: backfill && !!next };
 }
@@ -311,7 +323,12 @@ Deno.serve(async (req) => {
     if (!(await crmOk(who.auth))) return json({ error: 'The CRM is not open to you yet.' }, 403);
     if (action === 'brief') return json(await brief(who.auth, Number(body.contact_id) || null, Number(body.partner_id) || null));
 
-    if (!who.email.endsWith('@' + DOMAIN)) return json({ error: 'Only a Welfare Avenue mailbox can be connected.' }, 400);
+    if (!who.email.endsWith('@' + DOMAIN)) return action === 'status' ? json({ available: false }) : json({ error: 'Only a Welfare Avenue mailbox can be connected.' }, 400);
+    /* the roll-out: app_config crm_inbox_pilot is "all", or a list of the addresses that may connect for now (an admin setting) */
+    const { data: pilot } = await svc.from('app_config').select('value').eq('key', 'crm_inbox_pilot').maybeSingle();
+    const pv = pilot?.value;
+    const allowed = pv === 'all' || (Array.isArray(pv) && pv.map((x: unknown) => String(x).toLowerCase()).includes(who.email));
+    if (!allowed) return action === 'status' ? json({ available: false }) : json({ error: 'Connecting an inbox is not open to you yet.' }, 403);
     if (action === 'start') {
       if (!CLIENT_ID || !CLIENT_SECRET) return json({ error: 'The Google connection is not set up yet.' }, 503);
       const exp = String(Date.now() + 15 * 60000);
@@ -321,18 +338,18 @@ Deno.serve(async (req) => {
     }
     const { data: inbox } = await svc.from('crm_inboxes').select('*').eq('email', who.email).maybeSingle();
     if (action === 'status') {
-      if (!inbox) return json({ connected: false });
+      if (!inbox) return json({ available: true, connected: false });
       const [{ data: skips }, { count: waiting }, { count: touches }] = await Promise.all([
         svc.from('crm_inbox_skips').select('id, kind, value').eq('inbox_id', inbox.id).order('id', { ascending: false }),
         svc.from('crm_inbox_people').select('id', { count: 'exact', head: true }).eq('inbox_id', inbox.id).eq('status', 'suggested'),
         svc.from('crm_interactions').select('id', { count: 'exact', head: true }).eq('source', 'gmail').eq('created_by', who.email),
       ]);
-      return json({ connected: inbox.status !== 'disconnected', inbox: { status: inbox.status, since: inbox.since, last_sync_at: inbox.last_sync_at, last_error: inbox.last_error, catching_up: inbox.history_id !== 'done', threads_seen: inbox.threads_seen }, skips: skips || [], waiting: waiting || 0, touchpoints: touches || 0 });
+      return json({ available: true, connected: inbox.status !== 'disconnected', inbox: { status: inbox.status, since: inbox.since, last_sync_at: inbox.last_sync_at, last_error: inbox.last_error, catching_up: inbox.history_id !== 'done', threads_seen: inbox.threads_seen }, skips: skips || [], waiting: waiting || 0, touchpoints: touches || 0 });
     }
     if (!inbox) return json({ error: 'Connect your inbox first.' }, 400);
     if (action === 'sync') {
       if (inbox.status !== 'connected' && inbox.status !== 'error') return json({ error: 'Your inbox is paused.' }, 400);
-      return json({ ok: true, ...(await syncInbox(inbox as Inbox, Math.min(Number(body.max) || PER_RUN, 40))) });
+      return json({ ok: true, ...(await syncInbox(inbox as Inbox, Math.min(Number(body.max) || PER_RUN, 40), body.dry === true)) });
     }
     if (action === 'pause' || action === 'resume') {
       await svc.from('crm_inboxes').update({ status: action === 'pause' ? 'paused' : 'connected' }).eq('id', inbox.id);

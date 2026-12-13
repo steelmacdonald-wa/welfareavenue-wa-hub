@@ -604,6 +604,7 @@
     var html = '<h2>' + E(p.name) + '</h2><div class="sub">' + catTag(p) + statusChip(p.status) + (p.aka && p.aka.length ? ' Also written ' + E(p.aka.join(', ')) : '') + '</div>' +
       (p.summary ? '<p style="font-size:14px;line-height:1.55;margin:8px 0 4px">' + E(p.summary) + '</p>' : '') + rows +
       (p.notes ? '<h4>Good to know</h4><p style="font-size:13px;margin:0">' + E(p.notes) + '</p>' : '') +
+      (window.w378 && staffOk() && !boardMode() ? window.w378.partnerHtml(p.id, p.name) : '') +   /* wave378: its people and its touchpoints */
       '<h4>In our story</h4>' + (ms.length ? ms.slice(0, 14).map(function (h) { return '<div class="row"><b>' + E(yearOf(h)) + '</b><button class="w140mini" style="padding:0;text-align:left" data-w140go="#ourstory/e/' + E(h.id) + '">' + E(h.title) + '</button></div>'; }).join('') : '<p class="w140count">No moment in the timeline names them yet.</p>') +
       (S.docs ? '<h4>In our documents</h4>' + (ds.length ? ds.map(function (d) { return '<div class="row"><b>' + E(d.year || '') + '</b>' + (d.url ? '<a href="' + E(d.url) + '" target="_blank" rel="noopener">' + E(d.title) + '</a>' : '<span>' + E(d.title) + '</span>') + '</div>'; }).join('') : '<p class="w140count">No document in the finder mentions them.</p>') : '') +
       '<h4>Where this comes from</h4>' + (srcHtml(p.sources, 'Show the sources') || '<p class="w140count">Added by hand.</p>') +
