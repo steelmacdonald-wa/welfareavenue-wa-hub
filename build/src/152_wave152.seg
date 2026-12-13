@@ -477,6 +477,7 @@
   function tabsHtml() {
     var t = S.ui.tab, n = S.contacts && S.dupes ? dupePairs().length : 0;
     return '<nav class="w152tabs" role="tablist">' +
+      '<button role="tab" class="' + (t === 'today' ? 'on' : '') + '" data-w152go="#crm/today">' + I('spark') + ' Today</button>' +
       '<button role="tab" class="' + (t === 'contacts' ? 'on' : '') + '" data-w152go="#crm">' + I('people') + ' Contacts</button>' +
       '<button role="tab" class="' + (t === 'dupes' ? 'on' : '') + '" data-w152go="#crm/dupes">' + I('merge') + ' Possible duplicates' + (n ? ' <em>' + n + '</em>' : '') + '</button>' +
       '<button role="tab" class="' + (t === 'sources' ? 'on' : '') + '" data-w152go="#crm/sources">' + I('db') + ' Sources</button>' +
@@ -568,6 +569,7 @@
     else if (S.ui.tab === 'automations') paintAutos(root);
     else if (S.ui.tab === 'reports') paintReports(root);
     else if (S.ui.tab === 'imports') paintImports(root);
+    else if (S.ui.tab === 'today' && window.w378) window.w378.paintCrm(root, tabsHtml());   /* wave378 */
     else if ((S.ui.tab === 'folders' || S.ui.tab === 'insights') && window.w312) window.w312.paintCrm(root, S.ui.tab, tabsHtml());   /* wave312 */
     else paintContacts(root);
   }
@@ -603,12 +605,13 @@
     }
     var parts = String(h || '').split('/');
     var sub = parts[1] || '';
-    S.ui.tab = sub === 'dupes' ? 'dupes' : sub === 'sources' ? 'sources' : sub === 'gifts' ? 'gifts' : sub === 'email' ? 'email' : sub === 'studio' ? 'studio' : sub === 'lists' ? 'lists' : sub === 'campaigns' ? 'campaigns' : sub === 'forms' ? 'forms' : sub === 'automations' ? 'automations' : sub === 'reports' ? 'reports' : (sub === 'folders' || sub === 'insights') ? sub : (sub === 'settings' && parts[2] === 'imports') ? 'imports' : 'contacts';   /* wave312: Campaigns and Email insights */   /* wave284: imports from #crm/settings/imports */
+    S.ui.tab = sub === 'today' ? 'today' : sub === 'dupes' ? 'dupes' : sub === 'sources' ? 'sources' : sub === 'gifts' ? 'gifts' : sub === 'email' ? 'email' : sub === 'studio' ? 'studio' : sub === 'lists' ? 'lists' : sub === 'campaigns' ? 'campaigns' : sub === 'forms' ? 'forms' : sub === 'automations' ? 'automations' : sub === 'reports' ? 'reports' : (sub === 'folders' || sub === 'insights') ? sub : (sub === 'settings' && parts[2] === 'imports') ? 'imports' : 'contacts';   /* wave312: Campaigns and Email insights */   /* wave284: imports from #crm/settings/imports */
     if (sub === 'campaigns') openCampaigns(parts);
     if (sub === 'studio' && window.w202 && window.w202.open) window.w202.open(parts);
     if (sub === 'forms') openForms(parts);
     if (sub === 'automations') openAutos(parts);
     if (sub === 'reports') openReports(parts);
+    if (sub === 'today' && window.w378) window.w378.route(parts);   /* wave378 */
     if ((sub === 'folders' || sub === 'insights') && window.w312) window.w312.route(parts);   /* wave312 */
     if (sub === 'gifts') { GF.view = parts[2] === 'receipts' ? 'receipts' : parts[2] === 'online' ? 'online' : ''; DG.confirm = false; DG.msg = ''; DG.err = ''; DG.draft = {}; if (GF.view === 'receipts') { GF.cfg = null; S.rcpts = null; RB.act = null; RB.confirmOn = false; } GF.msg = ''; GF.err = ''; RB.msg = ''; RB.err = ''; }
     if (!staffOk() || boardMode()) { paint(); return; }
@@ -782,7 +785,7 @@
       var system = /^(crm_sync|wa\d+_import|mail-unsubscribe|mail-events)$/.test(String(x.created_by || ''));
       var sent = lower(x.source) === 'resend' && x.meta && x.meta.send_id; /* wave154: an email the Hub sent, with what happened to it */
       var hubForm = lower(x.source) === 'hub_form'; /* wave156: an answer to one of the CRM's forms */
-      out.push({ at: x.occurred_at || x.created_at, undated: undated, icon: hubForm ? 'form' : (ICON[k] || 'note'), t: t + (x.subject && x.subject !== t ? ': ' + x.subject : ''), p: sent ? '' : (x.body || ''), pre: hubForm,
+      out.push({ at: x.occurred_at || x.created_at, undated: undated, icon: hubForm ? 'form' : (ICON[k] || 'note'), t: t + (x.subject && x.subject !== t ? ': ' + x.subject : ''), p: sent ? '' : (x.body || x.summary || ''), pre: hubForm,
         st: sent ? (x.meta.status || 'sent') : '', by: hubForm ? 'The form at hub.welfareavenue.com/f/' + ((x.meta && x.meta.slug) || '') : sent ? 'Sent from the Hub' + (x.meta.template_name ? ' (' + x.meta.template_name + ')' : '') + (x.created_by && x.created_by !== 'automation' ? ' by ' + x.created_by : '') :
         system ? (undated ? 'The old website (the form kept no date)' : (x.created_by === 'mail-unsubscribe' ? 'Their unsubscribe link' : '')) : (x.created_by || ''), del: !sent && (mine || amAdmin()) ? x.id : null });
     });
@@ -823,7 +826,7 @@
   function timelineHtml(c, d) {
     if (!d) return logFormHtml(c) + busy('Loading their history\u2026');
     var items = timeline(c, d);
-    return logFormHtml(c) + (items.length ? '<ul class="w152tl">' + items.map(function (x) {
+    return (window.w378 ? window.w378.briefHtml(c.id) : '') + logFormHtml(c) + (items.length ? '<ul class="w152tl">' + items.map(function (x) {
       return '<li class="w152it' + (x.faint ? ' faint' : '') + '"><span class="ic">' + I(x.icon) + '</span><div><div class="t">' + E(x.t) + (x.st ? '<span class="w154st" style="background:' + (MSTATUS[x.st] || MSTATUS.sent)[1] + '1a;color:' + (MSTATUS[x.st] || MSTATUS.sent)[1] + '">' + E((MSTATUS[x.st] || [x.st])[0]) + '</span>' : '') + '<span class="d">' + (x.undated ? 'date not recorded' : E(fmtDay(x.at)) + (dayOf(x.at) >= today() && dayOf(x.at) !== today() ? ' (' + E(ago(x.at)) + ')' : '')) + '</span></div>' +
         (x.p ? '<p' + (x.pre ? ' class="pre"' : '') + '>' + E(x.p) + '</p>' : '') + (x.rc ? '<div class="by">' + (x.rcUrl ? '<a class="w152mini" style="padding:0" href="' + E(x.rcUrl) + '" target="_blank" rel="noopener">' + E(x.rc) + ' ' + I('ext') + '</a>' : E(x.rc)) + '</div>' : '') +
         (x.by || x.del ? '<div class="by">' + (x.by ? '<span>' + E(x.by) + '</span>' : '') + (x.del ? '<button class="w152mini" data-w152delint="' + E(x.del) + '">' + I('trash') + 'Delete</button>' : '') + '</div>' : '') + '</div></li>';

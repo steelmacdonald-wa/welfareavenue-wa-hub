@@ -125,6 +125,7 @@
     crm: { id: 'crm', label: 'CRM', color: TEAL, ic: 'people', blurb: 'Contacts, partners, gifts, email', pages: ['crm', 'partners'], home: '#crm',
       groups: function () {
         return [{ label: 'Contacts', items: [
+          { h: '#crm/today', l: 'Today', ic: 'star', page: 'crm' },   /* wave378 */
           { h: '#crm', l: 'Contacts', ic: 'people', page: 'crm' },
           { h: '#partners', l: 'Partners', ic: 'link', page: 'partners' },
           { h: '#crm/dupes', l: 'Possible duplicates', ic: 'merge', page: 'crm' },

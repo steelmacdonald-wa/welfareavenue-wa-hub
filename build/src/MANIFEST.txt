@@ -337,6 +337,8 @@
 373_wave373
 375_wave375
 374_wave374
+# The CRM's Today, touchpoints with follow-ups and Your inbox (the CRM hands the tab over; loads after 152 and 153).
+378_wave378
 # Shared inventory: code labels, transaction-backed stock and per-item alerts.
 storage_inventory
 999_tail

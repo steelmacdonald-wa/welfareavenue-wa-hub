@@ -40,7 +40,7 @@ const CORS: Record<string, string> = {
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, 'Content-Type': 'application/json' } });
-const back = (q: string) => new Response(null, { status: 302, headers: { Location: HUB + '?inbox=' + q } });
+const back = (q: string) => new Response(null, { status: 302, headers: { Location: HUB + '/inbox-' + q } });
 
 /* personal and confidential subjects are left alone before any model reads them (mybox's list, plus the Hub's confidential ones) */
 const NEVER_READ = /\b(alcoholics anonymous|narcotics anonymous|al-anon|sobriety|12[- ]step|twelve[- ]step|big book|home group|sponsee|therapy session|your therapist|counsell?ing session|psychiatr\w*|prescription|lab results|medical appointment|doctor'?s appointment|diagnosis|divorce|custody)\b/i;
