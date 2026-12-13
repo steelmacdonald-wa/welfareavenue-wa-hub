@@ -4,13 +4,18 @@ Steel, 12/12/26: "make the inventory module of volunteer manager a workable piec
 
 ## Status
 
+**Live since 12/12/26, 20:12 (Montreal).** Live page md5 fdb0ef94a99452785730ccc1e86f6f19, the tested build.
+
 | Piece | State |
 | --- | --- |
-| Ibrahim's four pull requests (10 to 13) | Merged together on branch `claude/inventory-live`, on top of the live page of 12/12/26 (md5 9d9f35e4...) |
-| Sources | Re-based on the live page first (waves 368 and 369 were live but not on `main`); the plain build reproduced live byte for byte before the merge |
-| Tests | 25 database checks, 29 page checks, the function's syntax check: all pass. Page gate against live: only the apps menu differs (the Storage unit shortcut) |
-| Live database | **Not changed.** The dry run asked for a confirmation that went unanswered |
-| Live Hub page, `inventory-share` function | **Not released** |
+| `inventory-share` function | Live (version 11), deployed from the session |
+| Database (`build/data/storage_inventory.sql`) | Applied by Steel in the SQL editor; checked after: 21 items, 21 codes, both triggers, the page policy, the Hub's access rule |
+| Hub page | Released by Steel with `12-12-26 - inventory page release (2).sql` (built on the page with waves 373 to 375); the hosted page matches the build |
+| Tests | 25 database checks, 29 page checks on the released build |
+| Security advisor | No error from this release. The new functions show as warnings ("security definer function executable"), as the Hub's other checked functions do; each checks access inside |
+| Code | Draft pull request 15; pull requests 10 to 13 still open |
+
+Not run: the dry run on the live database as real people (its confirmation went unanswered twice). The same checks passed on the local copy of the schema.
 
 ## What the team gets
 
@@ -32,7 +37,7 @@ Steel, 12/12/26: "make the inventory module of volunteer manager a workable piec
 
 All 21 items have a unit but no current quantity (the Remaining column was never filled). Each one shows **Count needed** until someone counts it at the storage unit. The In numbers are not taken as current stock. Nothing can be taken out of an item before its first count.
 
-## Release order (not run)
+## Release order (as planned; see Status for what ran)
 
 1. Dry run on the live database: `docs/12-12-26 - inventory, dry run on the live database (rolls back).sql`. It applies the migration, acts as a real Operations Montreal member, a director, a staff member with no role row and a signed-out visitor, repeats the team leader's check write, then raises an error on purpose so everything rolls back. The error text is the report.
 2. Deploy `fn/inventory-share` (it refuses changed Remaining values from old shared links with a clear message).
@@ -40,7 +45,7 @@ All 21 items have a unit but no current quantity (the Remaining column was never
 4. Release the page (`build/candidate.html`, md5 in the pull request) through the usual staged parts and `host-sync`.
 5. Security advisor; regenerate `docs/DATA_MODEL.md`.
 
-Not before the 13 December serving unless Steel says so: step 3 changes how the inventory table accepts writes, and the team leader's check uses that table the same afternoon. The dry run covers that write, but it has not run.
+Steel asked for the release on 12/12/26, before the 13 December serving. The team leader's storage check writes only the Reorder note, which the new rules let through (tested locally); watch the first check after the serving.
 
 ## Undo
 
