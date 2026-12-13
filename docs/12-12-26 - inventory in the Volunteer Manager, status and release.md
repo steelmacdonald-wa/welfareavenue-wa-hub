@@ -50,6 +50,7 @@ Not before the 13 December serving unless Steel says so: step 3 changes how the 
 ## Still open
 
 - The repository is public. Ibrahim asked for it to be private; that is a setting on Steel's GitHub account.
-- Scanning with a real phone camera and a printed label has only been tested by Ibrahim on his side, not on the live Hub.
+- Scanning has been tested with QR images, not yet with a real phone camera and a printed label (Ibrahim's notes say the same).
+- Code: draft pull request 15 on `welfareavenue-wa-hub`. Pull requests 10 to 13 stay open until this is released.
 - No Slack or email goes out for low stock (by design; nothing new is sent without Steel's yes).
 - Toronto has no inventory of its own; this is the Montreal storage unit.
