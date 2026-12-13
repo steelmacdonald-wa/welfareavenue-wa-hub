@@ -14,7 +14,7 @@
      window; saving a bio ticks the person's own step (inside wa373_my_profile_set).
    - The profile menu gets "Your bio and LinkedIn (website)" under wave232's "Your photos".
    - welfareavenue.com reads the photo (www_team_photos) and the LinkedIn address (www_team_links). A bio is read by
-     the marketing team before it goes on the page: nothing a person types is published by itself.
+     the Hub before it goes on the page (wave377: wa377_bio_review_request, route bio_review); a held bio is not shown.
    Wrapped: nothing. No observer, no hashchange listener (the ratchet): it listens for clicks and checks once on a timer.
    ASCII only.
    ===================================================================== */
@@ -94,7 +94,7 @@
       + '<p class="lead">Everyone on the team is featured on <a href="https://welfareavenue.com/about/#team" target="_blank" rel="noopener">welfareavenue.com</a>, so the people we serve, our partners and our funders can see who is behind every serving. Add yours below.</p>'
       + '<label class="f" for="w373bio">A short bio <span class="cnt" data-w373cnt></span></label>'
       + '<textarea id="w373bio" maxlength="400" data-w373bio data-w198skip placeholder="What you do at Welfare Avenue, what you study or work in, and why you joined.">' + E(me.bio) + '</textarea>'
-      + '<p class="hint">Two or three sentences, in your own words. The marketing team reads each bio before it goes on the page.</p>'
+      + '<p class="hint">Two or three sentences, in your own words. It shows on the website once the Hub has read it, usually within a minute.</p>'
       + '<label class="f">Your website photo</label>'
       + '<div class="ph"><div data-w373prev>' + picHtml(me.website_photo || me.hub_photo) + '</div><div>'
       + '<label class="choose">Choose a photo<input type="file" accept="image/jpeg,image/png,image/webp" data-w373file></label>'
@@ -105,7 +105,20 @@
       + '<div class="acts"><button type="button" class="go" data-w373save>Save</button><button type="button" class="cx" data-w373later>' + (popup ? 'Later' : 'Cancel') + '</button></div>'
       + '<div class="msg" data-w373msg role="status"></div></div>');
     count();
+    db.rpc('wa377_my_bio_status').then(function (r) {
+      var s = r && r.data && r.data.status;
+      if (s === 'held') msg('Your bio is not on the website: the Hub held it. Reword it and save again, or ask a co-executive director.');
+      else if (s === 'pending') msg('Your bio is being read and will show on the website shortly.');
+    });
     return true;
+  }
+  /* wave377: where the person's bio stands (ok, pending, held); a held bio is said plainly, once */
+  function bioCheck(again) {
+    db.rpc('wa377_my_bio_status').then(function (r) {
+      var s = r && r.data && r.data.status;
+      if (s === 'held') toastIt('Your bio is saved but is not on the website: the Hub held it. Reword it, or ask a co-executive director.');
+      else if (s === 'pending' && !again) setTimeout(function () { bioCheck(true); }, 20000);
+    });
   }
   async function save(btn) {
     var me = S.me; if (!me) return;
@@ -127,7 +140,9 @@
       me.bio = bio; me.linkedin = (r.data && r.data.linkedin) || '';
       if (S.popup && (!me.bio || !me.website_photo)) { await db.rpc('wa373_profile_later'); }
       try { closeModal(); } catch (e) { S.closeErr = String(e); }
-      toastIt('Saved. Thank you!');
+      var st = (r.data && r.data.bio_status) || 'ok';
+      toastIt(st === 'pending' ? 'Saved. Your bio shows on the website once the Hub has read it.' : 'Saved. Thank you!');
+      if (st === 'pending') setTimeout(function () { bioCheck(false); }, 7000);
     } catch (e) {
       btn.disabled = false; btn.textContent = 'Save'; msg(String(e.message || e));
     }
