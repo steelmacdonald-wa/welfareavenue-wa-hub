@@ -1,5 +1,6 @@
 {
- "lines": 93,
+ "lines": 94,
  "set": "06/12/26",
- "why": "Re-based on the live page: waves 205, 225 and 297 to 365 ship 93 lines with #fff or an older grey. Bake them in a release of their own, then lower this."
+ "why": "Re-based on the live page: waves 205, 225 and 297 to 365 ship 93 lines with #fff or an older grey. Bake them in a release of their own, then lower this.",
+ "note_373": "12/12/26: wave373 (live, released from another session) carries one more such line; held, not baked, as on 06/12/26."
 }
