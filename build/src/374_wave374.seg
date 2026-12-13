@@ -1,0 +1,198 @@
+/* =====================================================================
+   WA v374 Onboarding: the person confirms every step (12/12/26)
+   =====================================================================
+   Steel (12/12/26): "I want to ensure that action is taken for each onboarding task and that to complete the task they need to tick something
+   along the lines of Complete or Signed Up or anything that confirms they completed the task and all parts of it." His three answers:
+   the person confirms every step (nothing ticks by itself); the parts are listed and one button, worded for the step, unlocks when every part
+   is ticked; steps already ticked stay done.
+
+   The database (migration onb_confirm_20261212):
+   - onboarding_template: parts (the parts the person ticks), confirm_label (the word on the button), auto_part (the part the Hub checks itself),
+     auto_required, needs_confirm (false for the lesson that opens a week: passing its knowledge check is the confirm).
+   - onboarding_steps: auto_done (the Hub has seen its part), parts_done, confirmed_at.
+   - trg_onb_step_guard: a tick that is not the person's confirm becomes auto_done and the step stays open. HR, a lead or an admin can still tick a
+     step for someone. Group headers follow their steps as before.
+   - onb_step_save(p_step, p_parts, p_confirm): the person saves their ticks, and confirms when every part is done and the Hub has seen its own.
+   The page (this file): every open step row (wave166's checklist, .w37step) gets its parts and its button, for the person whose plan it is; anyone
+   else sees the parts read only and who is to confirm. After a confirm the row's own checkbox is ticked through wave37's handler, so every wave
+   that listens (the counts, the week's celebration, the plan completing) runs as before.
+   Edited in place for this wave: wave285's leafOf (a step counts when its row is done; only a week's lesson still counts from the Academy), and
+   four sentences in wave166, wave167 and wave169 that said steps tick themselves. Undo: remove this block and put those five strings back. */
+(function () {
+  if (window.w374) return;
+  var GREEN = '#103F39', GOLD = '#DCA527', FLAG = '#B3402F';
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function lower(s) { return String(s == null ? '' : s).trim().toLowerCase(); }
+  function W() { try { return (typeof WA37 !== 'undefined' && WA37) ? WA37 : null; } catch (e) { return null; } }
+  function meEmail() { try { return lower(USER && USER.email); } catch (e) { return ''; } }
+  function members() { try { return (typeof DB_MEMBERS !== 'undefined' && DB_MEMBERS) || []; } catch (e) { return []; } }
+  function memberById(id) { var all = members(); for (var i = 0; i < all.length; i++) if (all[i] && String(all[i].id) === String(id)) return all[i]; return null; }
+  function onbById(id) { var w = W(); if (!w || !w.onbs) return null; for (var i = 0; i < w.onbs.length; i++) if (String(w.onbs[i].id) === String(id)) return w.onbs[i]; return null; }
+  function stepById(id) { var w = W(); if (!w || !w.steps) return null; for (var i = 0; i < w.steps.length; i++) if (String(w.steps[i].id) === String(id)) return w.steps[i]; return null; }
+  function tmplById(id) { var w = W(); if (!w || !w.tmpl) return null; for (var i = 0; i < w.tmpl.length; i++) if (String(w.tmpl[i].id) === String(id)) return w.tmpl[i]; return null; }
+  function arr(v) { if (Array.isArray(v)) return v; if (typeof v === 'string') { try { var x = JSON.parse(v); return Array.isArray(x) ? x : []; } catch (e) { return []; } } return []; }
+  function first(n) { return String(n || '').trim().split(/\s+/)[0] || 'them'; }
+  /* is this plan the signed-in person's own (by their roster row, never by name)? A preview is nobody's. */
+  function isMine(onb) {
+    if (!onb || window.__w169view) return false;
+    var em = meEmail(); if (!em) return false;
+    var m = onb.member_id != null ? memberById(onb.member_id) : null;
+    return !!(m && lower(m.email) === em);
+  }
+  /* a group header: a step with steps under it in the same plan */
+  function isHeader(s, t) {
+    try { var y = window.w285 && window.w285.stepWhy ? window.w285.stepWhy(s.onboarding_id, t.id) : null; if (y) return !!y.header; } catch (e) { /* the count below */ }
+    var w = W(); if (!w) return false;
+    var kids = {}; (w.tmpl || []).forEach(function (x) { if (x && x.parent_id != null && String(x.parent_id) === String(t.id)) kids[String(x.id)] = 1; });
+    return (w.steps || []).some(function (x) { return String(x.onboarding_id) === String(s.onboarding_id) && kids[String(x.template_id)]; });
+  }
+
+  var CSS = ''
+    + '.w374{margin-top:9px;padding:10px 12px 11px;border-radius:12px;background:rgba(16,63,57,.045);border:1px solid rgba(16,63,57,.09);font-size:13px;line-height:1.45;color:#1F201E;}'
+    + '.w374 .h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(16,63,57,.64);margin:0 0 6px;}'
+    + '.w374 .p{display:flex;gap:9px;align-items:flex-start;padding:4px 0;cursor:pointer;}'
+    + '.w374 .p.ro,.w374 .p.auto{cursor:default;}'
+    + '.w374 .p input{width:17px;height:17px;margin:1px 0 0;flex:none;accent-color:' + GREEN + ';}'
+    + '.w374 .p .d{width:17px;height:17px;flex:none;margin-top:1px;border-radius:50%;border:1.5px solid rgba(16,63,57,.35);box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:#FFFAF2;}'
+    + '.w374 .p .d.on{background:' + GREEN + ';border-color:' + GREEN + ';}'
+    + '.w374 .p small{display:block;font-size:11.5px;color:rgba(16,63,57,.64);}'
+    + '.w374 .p.auto.wait small{color:' + FLAG + ';}'
+    + '.w374 .f{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:9px;}'
+    + '.w374 .go{appearance:none;border:0;border-radius:999px;background:' + GREEN + ';color:#FFFAF2;font:inherit;font-size:13px;font-weight:700;padding:8px 18px;cursor:pointer;transition:transform .12s ease,opacity .15s ease,background .15s ease;}'
+    + '.w374 .go:active{transform:scale(.97);}'
+    + '.w374 .go:focus-visible{outline:2px solid ' + GOLD + ';outline-offset:2px;}'
+    + '.w374 .go[disabled]{opacity:.38;cursor:not-allowed;transform:none;}'
+    + '.w374 .n{font-size:12px;color:rgba(16,63,57,.64);}'
+    + '.w374 .n.err{color:' + FLAG + ';}'
+    + '@media (prefers-reduced-motion: reduce){.w374 .go{transition:none;}}';
+  function css() { if (document.getElementById('w374css')) return; var st = document.createElement('style'); st.id = 'w374css'; st.textContent = CSS; document.head.appendChild(st); }
+
+  /* what one open step shows */
+  function boxHtml(s, t, mine, onb) {
+    var parts = arr(t.parts), got = {}, n = 0;
+    arr(s.parts_done).forEach(function (i) { got[String(i)] = 1; });
+    var seen = !!s.auto_done, needAuto = !!t.auto_part, h = '';
+    h += '<div class="h">' + (mine ? 'To finish this step' : 'What ' + E(first(onb && onb.person_name)) + ' confirms') + '</div>';
+    if (needAuto) {
+      h += '<div class="p auto' + (seen ? '' : ' wait') + '"><span class="d' + (seen ? ' on' : '') + '">' + (seen ? '&#10003;' : '') + '</span><span>' + E(t.auto_part)
+        + '<small>' + (seen ? 'The Hub has seen this done' : (t.auto_required ? 'The Hub checks this one itself: not seen yet' : 'The Hub marks this when it sees it')) + '</small></span></div>';
+    }
+    parts.forEach(function (p, i) {
+      var on = !!got[String(i)]; if (on) n++;
+      h += mine ? '<label class="p"><input type="checkbox" data-w374part="' + i + '"' + (on ? ' checked' : '') + '><span>' + E(p) + '</span></label>'
+        : '<div class="p ro"><span class="d' + (on ? ' on' : '') + '">' + (on ? '&#10003;' : '') + '</span><span>' + E(p) + '</span></div>';
+    });
+    var ready = n >= parts.length && (!t.auto_required || seen);
+    if (mine) {
+      var why = ready ? 'Every part is done. Confirm to complete the step.'
+        : (n < parts.length ? 'Tick each part when it is done.' : 'Waiting for the Hub to see the first part.');
+      h += '<div class="f"><button type="button" class="go" data-w374go="' + E(s.id) + '"' + (ready ? '' : ' disabled') + '>' + E(t.confirm_label || 'Complete') + '</button><span class="n" data-w374msg="1">' + why + '</span></div>';
+    } else {
+      h += '<div class="f"><span class="n">' + (ready ? 'Every part is done. ' : '') + 'Waiting for ' + E(first(onb && onb.person_name)) + ' to confirm this step.</span></div>';
+    }
+    return h;
+  }
+  function sigOf(s, t, mine) { return [s.done ? 1 : 0, s.auto_done ? 1 : 0, arr(s.parts_done).join(','), mine ? 1 : 0, arr(t.parts).length, t.confirm_label || '', t.auto_part || ''].join('|'); }
+
+  var S = { busy: {}, touched: {}, fetchAt: 0, fetching: false, timer: null };
+  function decorate() {
+    var w = W(); if (!w || !w.steps || !w.tmpl) return;
+    var boxes = document.querySelectorAll('.w37step input[data-w37chk]'); if (!boxes.length) return;
+    css();
+    var anyMine = null;
+    for (var i = 0; i < boxes.length; i++) {
+      var chk = boxes[i], row = chk.closest('.w37step'); if (!row) continue;
+      var s = stepById(chk.getAttribute('data-w37chk')); if (!s) continue;
+      var t = tmplById(s.template_id); if (!t) continue;
+      var onb = onbById(s.onboarding_id), mine = isMine(onb);
+      if (mine) anyMine = onb;
+      var old = row.querySelector('.w374');
+      if (t.needs_confirm === false || t.needs_confirm == null || isHeader(s, t)) { if (old) old.parentNode.removeChild(old); continue; }
+      /* the person's own row: the box below is how a step is completed, so the tick mark only shows where they are */
+      if (mine && !chk.disabled) { chk.disabled = true; chk.title = s.done ? 'You confirmed this step' : 'Do the parts below, then confirm'; }
+      if (s.done) { if (old) old.parentNode.removeChild(old); row.removeAttribute('data-w374'); continue; }
+      var sig = sigOf(s, t, mine);
+      if (old && row.getAttribute('data-w374') === sig) continue;
+      var host = row.children[1] || row, box = old || document.createElement('div');
+      box.className = 'w374'; box.setAttribute('data-w374box', String(s.id));
+      box.innerHTML = boxHtml(s, t, mine, onb);
+      if (!old) host.appendChild(box);
+      row.setAttribute('data-w374', sig);
+    }
+    if (anyMine) refresh(anyMine);
+  }
+  function soon(ms) { if (S.timer) clearTimeout(S.timer); S.timer = setTimeout(function () { S.timer = null; try { decorate(); } catch (e) { /* the plan still shows */ } }, ms == null ? 120 : ms); }
+
+  /* the person's own rows, fresh: what the Hub has seen since the page loaded (a video watched, a policy signed) */
+  function refresh(onb, gap) {
+    if (!onb || S.fetching || typeof db === 'undefined' || !db) return;
+    var now = Date.now(); if (now - S.fetchAt < (gap == null ? 8000 : gap)) return;
+    S.fetchAt = now; S.fetching = true;
+    Promise.resolve(db.from('onboarding_steps').select('id,done,done_at,done_by,auto_done,auto_at,auto_by,parts_done').eq('onboarding_id', onb.id)).then(function (r) {
+      var rows = (r && !r.error && r.data) || [], changed = false;
+      rows.forEach(function (x) {
+        var s = stepById(x.id); if (!s || S.busy[String(x.id)]) return;
+        if (!!s.auto_done !== !!x.auto_done) { s.auto_done = x.auto_done; s.auto_at = x.auto_at; s.auto_by = x.auto_by; changed = true; }
+        if (!s.done && x.done) { s.done = true; s.done_at = x.done_at; s.done_by = x.done_by; changed = true; }
+        if (arr(s.parts_done).join(',') !== arr(x.parts_done).join(',') && !(S.touched[String(x.id)] && Date.now() - S.touched[String(x.id)] < 6000)) { s.parts_done = arr(x.parts_done); changed = true; }
+      });
+      if (changed) soon(0);
+    }).catch(function () { /* next time */ }).then(function () { S.fetching = false; });
+  }
+
+  function partsOf(box) { var out = []; [].forEach.call(box.querySelectorAll('input[data-w374part]'), function (c) { if (c.checked) out.push(Number(c.getAttribute('data-w374part'))); }); return out; }
+  function say(box, text, bad) { var m = box.querySelector('[data-w374msg]'); if (m) { m.textContent = text; m.className = 'n' + (bad ? ' err' : ''); } }
+  function nice(msg) {
+    msg = String(msg || '');
+    if (/Tick every part/i.test(msg)) return 'Tick every part first.';
+    var m = /Not yet:\s*(.+)$/i.exec(msg); if (m) return 'Not yet: ' + m[1].replace(/\.$/, '') + '.';
+    if (/Only the person/i.test(msg)) return 'Only the person onboarding can confirm this step.';
+    return 'That did not save. Try again in a moment.';
+  }
+
+  document.addEventListener('change', function (e) {
+    var c = e.target && e.target.closest ? e.target.closest('input[data-w374part]') : null; if (!c) return;
+    var box = c.closest('.w374'); if (!box) return;
+    var sid = box.getAttribute('data-w374box'), s = stepById(sid), t = s ? tmplById(s.template_id) : null; if (!s || !t) return;
+    var got = partsOf(box); s.parts_done = got; S.touched[String(sid)] = Date.now();
+    var ready = got.length >= arr(t.parts).length && (!t.auto_required || !!s.auto_done);
+    var go = box.querySelector('[data-w374go]'); if (go) go.disabled = !ready;
+    say(box, ready ? 'Every part is done. Confirm to complete the step.' : (got.length < arr(t.parts).length ? 'Tick each part when it is done.' : 'Waiting for the Hub to see the first part.'), false);
+    var row = box.closest('.w37step'); if (row) row.setAttribute('data-w374', sigOf(s, t, true));
+    try { Promise.resolve(db.rpc('onb_step_save', { p_step: Number(sid), p_parts: got, p_confirm: false })).catch(function () { /* saved again at confirm */ }); } catch (x) { /* fine */ }
+  });
+
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('[data-w374go]') : null;
+    if (!b) { if (e.target && e.target.closest && e.target.closest('#w122sheet, #training')) { var o = null, w = W(); if (w && w.onbs) for (var i = 0; i < w.onbs.length; i++) if (isMine(w.onbs[i])) { o = w.onbs[i]; break; } if (o) setTimeout(function () { refresh(o, 2500); }, 1800); } return; }
+    e.preventDefault();
+    var box = b.closest('.w374'); if (!box || b.disabled) return;
+    var sid = String(b.getAttribute('data-w374go')); if (S.busy[sid]) return;
+    var s = stepById(sid); if (!s) return;
+    S.busy[sid] = true; b.disabled = true; say(box, 'Saving...', false);
+    var got = partsOf(box);
+    Promise.resolve(db.rpc('onb_step_save', { p_step: Number(sid), p_parts: got, p_confirm: true })).then(function (r) {
+      if (r && r.error) throw r.error;
+      var d = (r && r.data) || {};
+      if (!d.done) throw new Error('not done');
+      s.done = true; s.done_at = new Date().toISOString(); s.done_by = d.done_by || s.done_by; s.parts_done = got; s.auto_done = !!(s.auto_done || d.seen);
+      /* wave37's own handler does the rest (the counts, the week's celebration, the plan completing): the row's checkbox is ticked through it */
+      var row = box.closest('.w37step'), chk = row ? row.querySelector('input[data-w37chk]') : null;
+      if (chk) { chk.disabled = false; chk.checked = true; try { chk.dispatchEvent(new Event('change', { bubbles: true })); } catch (x) { /* older browsers repaint on the next visit */ } chk.disabled = true; }
+      try { if (typeof toast === 'function') toast('Step confirmed'); } catch (x) { /* fine */ }
+    }).catch(function (err) {
+      b.disabled = false; say(box, nice(err && err.message), true);
+      var o = onbById(s.onboarding_id); if (o) refresh(o, 0);
+    }).then(function () { delete S.busy[sid]; soon(60); });
+  });
+
+  try {
+    var mo = new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) { var t = list[i].target; if (t && t.closest && t.closest('.w374')) continue; soon(); return; }
+    });
+    var start = function () { try { mo.observe(document.body, { childList: true, subtree: true }); } catch (e) { /* no observer */ } soon(400); };
+    if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+  } catch (e) { setInterval(function () { try { decorate(); } catch (x) { /* fine */ } }, 1500); }
+
+  window.w374 = { decorate: decorate, refresh: refresh, state: function () { return S; } };
+})();
