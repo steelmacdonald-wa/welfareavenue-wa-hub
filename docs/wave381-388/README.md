@@ -8,3 +8,6 @@
   Undo: `wave387-undo.sql`.
 - **388** meal counts asked for in Slack when a serving was not counted: `wa388_meal_count_asks.sql`, `fn/meal-count-ask`,
   and the additions to `fn/slack-command` (the "Add the count" box and thread replies).
+- **389** phone versions of the eleven animations (portrait layouts, 720 x 1280): `design/loading-animations/portrait_layouts.py`
+  applied to the preview engine; the Hub block is `design/loading-animations/w387-w389.block.html` (it replaces the wave387 block in place,
+  so `wave387-undo.sql` still removes it). `build/candidate.html` is the page with it.

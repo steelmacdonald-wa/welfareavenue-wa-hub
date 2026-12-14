@@ -4,7 +4,7 @@
   var today = (function () { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })();
   var veil = document.getElementById('wa110veil');
   var reduce = false; try { reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { reduce = false; }
-  var wide = window.innerWidth >= 900 && window.innerWidth / Math.max(1, window.innerHeight) >= 1.05;
+  var wide = W387P ? window.innerWidth >= 300 : (window.innerWidth >= 700 && window.innerWidth / Math.max(1, window.innerHeight) >= 0.9);
   var force = /[?&]w387=(\d+)/.exec(location.search || '');
   refresh();
   if (!force && (!veil || ready() || reduce || !wide || !signedIn())) return;
