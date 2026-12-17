@@ -14,6 +14,8 @@
    - wave393 (16/12/26, Steel: "I still see the loading screen as the old one"): this block now sits right after the normal
      veil at the top of the page, so the animation is the first thing a signed-in person sees on every load. After the day's
      full showing, later loads play the next animation in the rotation and close as soon as the Hub is ready (after 2.2 s).
+   - wave396 (16/12/26, Steel: "I think it runs behind the loading screen"): it did. The boot CSS hides every body child but
+     the normal veil until html.wa-ready, so the animation played unseen. The overlay is now exempt from that rule.
    - The overlay sits above the normal veil and leaves as the story ends, once the Hub is ready (never before it is ready,
      never longer than 40 s). Everything it shows comes from wa387_loading_feed, cached for the next load.
    Wrapped: nothing. Reads html.wa-ready only. ASCII only.
