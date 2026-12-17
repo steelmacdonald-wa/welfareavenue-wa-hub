@@ -1,0 +1,20 @@
+/* =====================================================================
+   wave387 (14/12/26, Steel): the loading screen plays one of eleven brand animations.
+   Steel (13/12 and 14/12/26): "animations on the loading page that highlight Building Pathways in our Community",
+   "one going through our 8 charitable activities", "one on the partners we work with", "the flagship events like flag
+   football, gift basket drive, rally paper", "every 100 meals we attain should be fun", "recent emails we've sent out",
+   "an individual at Welfare Avenue for a milestone, a team making progress on a project". Then: "go ahead and publish -
+   just make sure that it always aligns with how many meals we actually have given - there should be one number across the
+   hub on how much we've given and that's add too as we count at our events".
+   - The meals number comes only from www_impact_figures (through wa387_loading_feed): the base set with Steel plus every
+     meal counted at a serving in the Program Builder tally. It is the same rounded figure wave375 shows everywhere else.
+     The milestone animation plays once when that figure passes a new hundred.
+   - Once a day per browser, a signed-in person sees one animation in full (a rotation), with Skip and Escape. Phones held
+     upright get portrait layouts (wave389, 14/12/26). Reduced motion and signed-out visits keep the normal loading screen.
+   - wave393 (16/12/26, Steel: "I still see the loading screen as the old one"): this block now sits right after the normal
+     veil at the top of the page, so the animation is the first thing a signed-in person sees on every load. After the day's
+     full showing, later loads play the next animation in the rotation and close as soon as the Hub is ready (after 2.2 s).
+   - The overlay sits above the normal veil and leaves as the story ends, once the Hub is ready (never before it is ready,
+     never longer than 40 s). Everything it shows comes from wa387_loading_feed, cached for the next load.
+   Wrapped: nothing. Reads html.wa-ready only. ASCII only.
+   ===================================================================== */
