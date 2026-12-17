@@ -1,3 +1,4 @@
+// v9 (16/12/26, wave391): campaign_check and campaign_queue accept a Send with picked lists or tags and no single list (crm_campaigns.audience_lists, audience_tags).
 // v8 (10/11/26): a template's design.cc copies team addresses on our domain on its real sends (sendRow).
 // Welfare Avenue: mail-send (v5, 30/09/26 Toronto, wave185; v4 wave182; v3 wave157; v2 wave155; v1.1 wave154: links styled before the button is built, footer line once)
 // v7 (wave282, 06/11/26, not deployed): Steel's email rule of 5 Nov 2026 lives in crm_email_permission (newsletters and fundraising go to anyone
@@ -787,7 +788,8 @@ Deno.serve(async (req: Request) => {
         const out = await deliver({ c, to, tpl, vars: campaignContent(k, tpl).vars, cfg, kind: campaignContent(k, tpl).kind, isTest: true, basis: 'test of campaign ' + k.id, who, content: campaignContent(k, tpl), campaignId: k.id });
         return json(out, out.error && !out.send_id ? 400 : 200);
       }
-      if (!k.list_id) return json({ error: 'pick a list first' }, 400);
+      /* v9 (wave391, 16/12/26): a Send goes to its lists and its tags (crm_campaign_audience); any one of them is enough */
+      if (!k.list_id && !(k.audience_lists || []).length && !(k.audience_tags || []).length) return json({ error: 'pick a list or a tag first' }, 400);
       if (!String(k.subject || '').trim()) return json({ error: 'a subject is needed' }, 400);
       const a = await audience(k);
       const u = await usage(cfg);
