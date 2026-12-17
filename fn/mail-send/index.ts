@@ -32,6 +32,7 @@
 //   test address, or a test run's own team address, gets an automation's email; anything else is cancelled with the
 //   reason, and campaigns wait as before. Also fixed: a {{placeholder}} typed inside a message (headline, body, button)
 //   is now filled like the subject (wave155 inserted those words without filling them).
+// v10 (wave400): campaign_test sends to several teammates at once (people or whole teams), never outside the team.
 // v2: campaigns (campaign_check, campaign_queue, campaign_pump, campaign_cancel, campaign_test), the volunteer kind,
 //   a sender per campaign (any @domain address), a daily cap for Resend's free plan (mail_daily_cap, mail_campaign_daily_cap),
 //   preview with subject, preheader and kind overrides, a test to the caller's own staff address.
@@ -61,7 +62,7 @@
 //   campaign_queue {campaign_id}   -> live mode only: one queued send per allowed address, the held ones logged; starts the pump
 //   campaign_pump                  -> takes queued sends (crm_claim_queued) within the daily cap, re-checks the rule, sends
 //   campaign_cancel {campaign_id}  -> the sends still waiting are cancelled
-//   campaign_test {campaign_id, to?} -> the campaign as it will look, to a test recipient or the caller's own staff address
+//   campaign_test {campaign_id, to?} -> the campaign as it will look, to up to 25 people on the team (v10), test recipients or the caller
 //   receipt {receipt_id, to?}      -> the thank-you with the official receipt PDF attached (wa_can gifts_edit, or the automation)
 //   receipt_sample {to?, lang?}    -> the same email with a SAMPLE receipt attached, to a test recipient (admins)
 //   itinerary_preview {roster_id, note?, is_update?, lang?} -> a volunteer's itinerary email as it will look (leaders, HR, admins)
@@ -781,12 +782,27 @@ Deno.serve(async (req: Request) => {
       const tpl = await template(k.template_key || 'newsletter'); if (!tpl) return json({ error: 'the campaign has no template' }, 400);
       if (k.from_email && !onDomain(String(k.from_email), cfg)) return json({ error: 'the sending address must be on ' + (cfg.mail_domain || 'welfareavenue.com') }, 400);
       if (action === 'campaign_test') {
-        const to = String(body.to || who.email || '').trim().toLowerCase();
-        if (!isEmail(to)) return json({ error: 'a recipient is needed' }, 400);
-        if (!listOf(cfg.mail_test_recipients).includes(to) && !(to === who.email && onDomain(to, cfg))) return json({ error: 'Tests go only to the test recipients or to your own team address.' }, 403);
-        const c = await contactByEmail(to);
-        const out = await deliver({ c, to, tpl, vars: campaignContent(k, tpl).vars, cfg, kind: campaignContent(k, tpl).kind, isTest: true, basis: 'test of campaign ' + k.id, who, content: campaignContent(k, tpl), campaignId: k.id });
-        return json(out, out.error && !out.send_id ? 400 : 200);
+        /* v10 (wave400, 17/12/26, Soraya: "I only see the option to send to myself as a test"): a test may go to several people
+           at once (to: an address, a list of them, or comma-separated), each one the caller, a test recipient or someone on the
+           Welfare Avenue team (an active team_members row). Never an outside contact: that would be a real send. At most 25. */
+        const raw = Array.isArray(body.to) ? (body.to as unknown[]).map(String).join(',') : String(body.to || who.email || '');
+        const want = [...new Set(listOf(raw))];
+        if (!want.length || want.some(e => !isEmail(e))) return json({ error: 'a recipient is needed' }, 400);
+        if (want.length > 25) return json({ error: 'A test goes to 25 people at most. Pick fewer, or send the real thing.' }, 400);
+        const tm = await svc.from('team_members').select('email').eq('active', true);
+        const team = new Set(((tm.data || []) as { email: string | null }[]).map(r => String(r.email || '').trim().toLowerCase()).filter(Boolean));
+        const tests = listOf(cfg.mail_test_recipients);
+        const bad = want.filter(e => !(tests.includes(e) || e === who.email || team.has(e)));
+        if (bad.length) return json({ error: 'Tests go only to people on the Welfare Avenue team. Not on the team: ' + bad.join(', ') }, 403);
+        const sent: string[] = [], failed: { to: string; error: string }[] = []; let last: Record<string, unknown> = {};
+        for (const to of want) {
+          const c = await contactByEmail(to);
+          const out = await deliver({ c, to, tpl, vars: campaignContent(k, tpl).vars, cfg, kind: campaignContent(k, tpl).kind, isTest: true, basis: 'test of campaign ' + k.id, who, content: campaignContent(k, tpl), campaignId: k.id });
+          last = out as Record<string, unknown>;
+          if (out.error && !out.send_id) failed.push({ to, error: String(out.error) }); else sent.push(to);
+        }
+        if (want.length === 1) return json(last, failed.length ? 400 : 200);
+        return json({ ok: sent.length > 0, sent: sent.length, to: sent.join(', '), failed, error: !sent.length && failed.length ? failed[0].error : undefined }, sent.length ? 200 : 400);
       }
       /* v9 (wave391, 16/12/26): a Send goes to its lists and its tags (crm_campaign_audience); any one of them is enough */
       if (!k.list_id && !(k.audience_lists || []).length && !(k.audience_tags || []).length) return json({ error: 'pick a list or a tag first' }, 400);
