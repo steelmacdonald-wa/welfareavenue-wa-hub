@@ -25,6 +25,7 @@
 //   brief {contact_id | partner_id}   (any CRM staff) a short summary of the touchpoints on record, from those records only
 //   send {to[], cc[], subject, text, contact_id?, partner_id?, reply_to?}   (v5, wave393) send from the owner's own Gmail (needs the
 //                             gmail.send permission); reply_to is a touchpoint id to answer in its thread; the send is logged as a touchpoint
+// v6 (wave403, 17/12/26): shared mailboxes (info@) run by an admin: action shared, and {mailbox} on start, status, sync, pause, resume, disconnect, skip.
 // v5 (16/12/26, Steel): "look back as early as 2020" (crm_inboxes.since), "It should read all my emails I've received and sent": the
 //   people an inbox meets who are not in the CRM are added as contacts (wa393_inbox_contact: no automation, no list, same address
 //   never twice, same full name flagged on the duplicates list, organisation linked by email domain) when crm_inboxes.add_people;
@@ -91,6 +92,28 @@ async function crmOk(auth: string): Promise<boolean> {
   if (error) return false;
   const { data } = await asUser.rpc('is_wa_staff');
   return data === true;
+}
+
+/* v6: shared mailboxes and who may run them */
+async function sharedList(): Promise<string[]> {
+  const { data } = await svc.from('app_config').select('value').eq('key', 'crm_inbox_shared').maybeSingle();
+  let v: unknown = data?.value ?? '["info@welfareavenue.com"]';
+  if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = String(v).split(/[,\s]+/); } }
+  return (Array.isArray(v) ? v : []).map(x => String(x).trim().toLowerCase()).filter(e => e.endsWith('@' + DOMAIN));
+}
+async function isAdmin(auth: string): Promise<boolean> {
+  const asUser = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: auth } } });
+  const { data } = await asUser.rpc('get_my_role');
+  return String(data || '') === 'admin';
+}
+async function sharedStatus(email: string) {
+  const { data: ib } = await svc.from('crm_inboxes').select('*').eq('email', email).maybeSingle();
+  if (!ib) return { email, connected: false };
+  const [{ count: touches }, { count: waiting }] = await Promise.all([
+    svc.from('crm_interactions').select('id', { count: 'exact', head: true }).eq('source', 'gmail').eq('created_by', email),
+    svc.from('crm_inbox_people').select('id', { count: 'exact', head: true }).eq('inbox_id', ib.id).eq('status', 'suggested'),
+  ]);
+  return { email, connected: ib.status !== 'disconnected', status: ib.status, catching_up: ib.history_id !== 'done', last_sync_at: ib.last_sync_at, threads_seen: ib.threads_seen, last_error: ib.last_error, touchpoints: touches || 0, waiting: waiting || 0 };
 }
 
 /* ---- Google ---- */
@@ -431,13 +454,27 @@ Deno.serve(async (req) => {
     if (!(await crmOk(who.auth))) return json({ error: 'The CRM is not open to you yet.' }, 403);
     if (action === 'brief') return json(await brief(who.auth, Number(body.contact_id) || null, Number(body.partner_id) || null));
 
+    /* v6 (wave403, 17/12/26, Steel: "I want to do it with ... info@welfareavenue.com"): a shared mailbox (app_config crm_inbox_shared,
+       info@ by default) is connected and run by an admin from their own Today. Google's consent is still the mailbox's own (the admin
+       picks that account at Google); its touchpoints carry the mailbox's address. Reading only: a shared mailbox never sends. */
+    const shared = await sharedList();
+    if (action === 'shared') {
+      if (!(await isAdmin(who.auth))) return json({ mailboxes: [] });
+      return json({ mailboxes: await Promise.all(shared.map(sharedStatus)) });
+    }
+    const mbox = String(body.mailbox || '').trim().toLowerCase();
+    if (mbox && mbox !== who.email) {
+      if (!shared.includes(mbox) || !(await isAdmin(who.auth))) return json({ error: 'Only an admin can run a shared mailbox.' }, 403);
+      if (action === 'send') return json({ error: 'A shared mailbox is read only here.' }, 400);
+      who.email = mbox;   /* everything below runs as that mailbox */
+    }
     if (!who.email.endsWith('@' + DOMAIN)) return action === 'status' ? json({ available: false }) : json({ error: 'Only a Welfare Avenue mailbox can be connected.' }, 400);
     /* the roll-out: app_config crm_inbox_pilot is "all", or a list of the addresses that may connect for now (an admin setting) */
     const { data: pilot } = await svc.from('app_config').select('value').eq('key', 'crm_inbox_pilot').maybeSingle();
     /* v4 (16/12/26): app_config.value is text, so a JSON list arrives as a string: parse it (the list never matched before) */
     let pv: unknown = pilot?.value;
     if (typeof pv === 'string') { const t = pv.trim(); if (t.startsWith('[') || t.startsWith('"')) { try { pv = JSON.parse(t); } catch (_) { /* keep the text */ } } }
-    const allowed = pv === 'all' || (Array.isArray(pv) && pv.map((x: unknown) => String(x).toLowerCase()).includes(who.email));
+    const allowed = !!mbox || pv === 'all' || (Array.isArray(pv) && pv.map((x: unknown) => String(x).toLowerCase()).includes(who.email));
     if (!allowed) return action === 'status' ? json({ available: false }) : json({ error: 'Connecting an inbox is not open to you yet.' }, 403);
     if (action === 'start') {
       if (!CLIENT_ID || !CLIENT_SECRET) return json({ error: 'The Google connection is not set up yet.' }, 503);
