@@ -1023,10 +1023,115 @@
       }
     };
   };
+
+  /* =================================================================================================
+     12. OUR LOOK, OVER THE YEARS. The old street-sign logos (2021, late 2021, 2022) swing in on their
+         posts. The camera walks down the avenue to today's wordmark: the sign became the E, and each bar
+         runs out as a path. Then the people who brought it to life, and how they got there.
+     ================================================================================================= */
+  SCENES[12] = function (stage) {
+    var svg = stageSvg(stage), amb = backdrop(svg, null);
+    var all = el('g', {}, svg), road = el('g', {}, all);
+    var L = (typeof LOGOS !== 'undefined' && LOGOS) || {};
+    var H1 = headBlock(svg, all, PV(110, 60), 0, [
+      { y: PV(118, 150), s: 'OUR BRAND, THEN AND NOW', o: { size: 15, w: 700, ls: 3.2, fill: C.G } },
+      { y: PV(186, 226), s: 'A STREET SIGN FROM DAY ONE', o: { head: true, size: PV(64, 58), ls: 1 } }]);
+    /* the old signs, hanging from a wire */
+    var CW = PV(236, 198), CH = PV(292, 250), CY = PV(470, 560), XS = PV([330, 600, 870], [133, 360, 587]);
+    var wire = el('path', { d: 'M-60 ' + (CY - CH / 2 - 26) + 'Q' + CX + ' ' + (CY - CH / 2 + 4) + ' ' + (W + 60) + ' ' + (CY - CH / 2 - 26), fill: 'none', stroke: C.C, 'stroke-width': 2, opacity: .35 }, road);
+    var OLD = [['l2021a', '2021'], ['l2021b', 'LATE 2021'], ['l2022', '2022 TO 2026']];
+    var cards = OLD.map(function (o, i) {
+      var x = XS[i], g = el('g', {}, road), sw = el('g', {}, g), top = CY - CH / 2;
+      el('line', { x1: x, y1: top - 22, x2: x, y2: top, stroke: C.C, 'stroke-width': 3, opacity: .7 }, sw);
+      el('circle', { cx: x, cy: top - 22, r: 5, fill: C.G }, sw);
+      el('rect', { x: x - CW / 2, y: top, width: CW, height: CH, rx: 18, fill: C.C }, sw);
+      var lg = L[o[0]], bw = CW - 44, bh = CH - 86, w = bw, h = bw * (lg ? lg.h / lg.w : 1.3);
+      if (h > bh) { w = w * bh / h; h = bh; }
+      if (lg) el('image', { href: lg.uri, x: x - w / 2, y: top + 16 + (bh - h) / 2, width: w, height: h }, sw);
+      txt(sw, x, top + CH - 26, o[1], { head: true, size: 26, ls: 1.2, anchor: 'middle', fill: C.D });
+      return { g: g, sw: sw, x: x, top: top };
+    });
+    var cap1 = txt(road, CX, PV(706, 760), 'Our first logos were all avenue signs.', { size: 19, anchor: 'middle' });
+    /* today, further down the avenue */
+    var OFF = W * 1.6, NX = OFF + CX, WS = PV(0.62, 0.78), WW = 664 * WS, WY = PV(118, 210);
+    var nowG = el('g', {}, road);
+    var nowOver = txt(nowG, NX, WY - 26, '2026 · OUR NEW LOOK', { size: 15, w: 700, ls: 3.2, fill: C.G, anchor: 'middle' });
+    var wm = wordmark(nowG, NX - WW / 2, WY, WS, false);
+    var bars = BAR.map(function (b) { return el('rect', { x: b[0], y: b[1], width: 0, height: b[3], fill: C.G }, wm); });
+    var trails = BAR.map(function (b, k) { var y = WY + (b[1] + b[3] / 2) * WS; var x0 = NX + WW / 2 + 16; return el('path', { d: 'M' + x0 + ' ' + y + 'C' + (x0 + 60) + ' ' + y + ' ' + (x0 + 90) + ' ' + (y + (k - 1) * 40) + ' ' + (x0 + PV(170, 40)) + ' ' + (y + (k - 1) * 60), fill: 'none', stroke: C.G, 'stroke-width': 3, 'stroke-linecap': 'round', opacity: .8 }, nowG); });
+    /* the people */
+    var PY = PV(424, 600), PX = PV([NX - 170, NX + 170], [NX - 150, NX + 150]);
+    var ppl = [['E', 'EDUARDO', 'Branding lead', C.P], ['A', 'ALEJANDRA', 'Designer', C.G]].map(function (p, i) {
+      var g = el('g', {}, nowG), x = PX[i], av = el('g', {}, g);
+      el('circle', { cx: x, cy: PY, r: PV(46, 52), fill: p[3] }, av);
+      txt(av, x, PY + PV(18, 21), p[0], { head: true, w: 600, size: PV(54, 60), anchor: 'middle', fill: i ? C.D : C.C });
+      av.style.transformBox = 'fill-box'; av.style.transformOrigin = 'center';
+      txt(g, x, PY + PV(92, 104), p[1], { head: true, size: PV(40, 44), ls: 1.5, anchor: 'middle' });
+      txt(g, x, PY + PV(120, 140), p[2], { size: 16, anchor: 'middle', fill: C.C });
+      return { g: g, av: av };
+    });
+    var byline = txt(nowG, NX, PY - PV(84, 100), 'BROUGHT TO LIFE BY', { size: 14, w: 700, ls: 3, fill: C.G, anchor: 'middle' });
+    /* how they got there */
+    var TY = PV(652, 910), TX0 = NX - PV(330, 225), TX1 = NX + PV(330, 225);
+    var tl = el('g', {}, nowG);
+    el('line', { x1: TX0, y1: TY, x2: TX1, y2: TY, stroke: C.C, 'stroke-width': 3, opacity: .2, 'stroke-linecap': 'round' }, tl);
+    var tfill = el('line', { x1: TX0, y1: TY, x2: TX0, y2: TY, stroke: C.G, 'stroke-width': 3, 'stroke-linecap': 'round' }, tl);
+    var STEPS = [['FALL 2025', 'Listening to the', 'whole community'], ['SPRING 2026', 'Urbano and Habitat,', 'then one direction'], ['JULY 2026', 'Our new brand', 'goes live']];
+    var steps = STEPS.map(function (s, i) {
+      var x = lerp(TX0, TX1, i / 2), g = el('g', {}, tl);
+      var dot = el('circle', { cx: x, cy: TY, r: 9, fill: C.G }, g); dot.style.transformBox = 'fill-box'; dot.style.transformOrigin = 'center';
+      txt(g, x, TY - 22, s[0], { size: 13, w: 700, ls: 2.4, anchor: 'middle', fill: C.G });
+      txt(g, x, TY + 34, s[1], { size: 15, anchor: 'middle' });
+      txt(g, x, TY + PV(54, 62), s[2], { size: 15, anchor: 'middle' });
+      return { g: g, dot: dot, x: x, ring: ring(tl, x, TY) };
+    });
+    var fin = headBlock(svg, all, CX, 0, [
+      { y: PV(782, 1170), s: 'THANK YOU, <tspan fill="' + C.G + '">EDUARDO AND ALEJANDRA</tspan>', o: { head: true, size: PV(44, 46), ls: 1, anchor: 'middle', html: true } }]);
+    var hearts = [[CX - PV(360, 250), PV(770, 1158), 'heart', .8], [CX + PV(360, 250), PV(770, 1158), 'heart', .8]].map(function (s) { return icon(all, ICN[s[2]], s[0] - 24 * s[3], s[1] - 40 * s[3], s[3]); });
+    var conf = confetti(all, 22, 12, CX, PV(770, 1150), 1.6);
+    var PAN0 = 4.3, PAN1 = 5.6;
+    return {
+      dur: 13.2, hold: 11.8,
+      draw: function (t) {
+        amb(t);
+        H1(seg(t, 0.15, 1.0), seg(t, PAN0 - 0.2, PAN0 + 0.4));
+        op(wire, 0.35 * SOFT(seg(t, 0.2, 0.8)) * (1 - SOFT(seg(t, PAN0, PAN0 + 0.6))));
+        cards.forEach(function (c, i) {
+          var a = 0.45 + i * 0.42, u = t - a, d = OUT(seg(t, a, a + 0.55));
+          var rot = u > 0 ? 11 * Math.exp(-3.2 * u) * Math.cos(8.5 * u) : 0;
+          setT(c.g, 'translate(0,' + (-70 * (1 - d)).toFixed(1) + ')'); op(c.g, SOFT(seg(t, a, a + 0.3)));
+          setT(c.sw, 'rotate(' + rot.toFixed(2) + ' ' + c.x + ' ' + (c.top - 22) + ')');
+        });
+        op(cap1, SOFT(seg(t, 2.3, 2.9)) * (1 - SOFT(seg(t, PAN0 - 0.3, PAN0 + 0.2))));
+        var pan = IO(seg(t, PAN0, PAN1)); cards.forEach(function (c) { op(c.g, (1 - SOFT(seg(t, PAN0 + 0.2, PAN1 - 0.3)))); });
+        setT(road, 'translate(' + (-OFF * pan).toFixed(1) + ',0)');
+        op(nowOver, SOFT(seg(t, PAN1 - 0.4, PAN1 + 0.2)));
+        bars.forEach(function (b, k) { var p = OUT(seg(t, PAN1 - 0.2 + k * 0.12, PAN1 + 0.6 + k * 0.12)); b.setAttribute('width', (BAR[k][2] * p).toFixed(1)); b.setAttribute('fill', t > PAN1 + 1.6 ? C.C : C.G); });
+        trails.forEach(function (p, k) { var a = PAN1 + 0.5 + k * 0.12; drawOn(p, SOFT(seg(t, a, a + 0.7))); op(p, 0.8 * (1 - SOFT(seg(t, a + 0.9, a + 1.5)))); });
+        op(byline, SOFT(seg(t, 6.6, 7.1)));
+        ppl.forEach(function (p, i) {
+          var a = 6.8 + i * 0.25, q = BACK(seg(t, a, a + 0.55));
+          p.av.style.transform = 'scale(' + Math.max(0.001, q).toFixed(3) + ')';
+          op(p.g, SOFT(seg(t, a, a + 0.35)));
+        });
+        op(tl, SOFT(seg(t, 7.9, 8.3)));
+        var tp = SOFT(seg(t, 8.1, 9.9)); tfill.setAttribute('x2', lerp(TX0, TX1, tp).toFixed(1));
+        steps.forEach(function (s, i) {
+          var at = 8.1 + i * 0.9, q = BACK(seg(t, at, at + 0.4));
+          s.dot.style.transform = 'scale(' + Math.max(0.001, q).toFixed(3) + ')';
+          op(s.g, SOFT(seg(t, at - 0.1, at + 0.3))); s.ring(seg(t, at, at + 0.8));
+        });
+        fin(seg(t, 10.2, 11.0), 0);
+        hearts.forEach(function (h, k) { h.set(seg(t, 10.5 + k * 0.1, 11.3 + k * 0.1)); });
+        conf(t - 10.4);
+        op(all, 1 - SOFT(seg(t, 12.7, 13.2)));
+      }
+    };
+  };
   function invIO(y) { var a = 0, b = 1; for (var i = 0; i < 30; i++) { var m = (a + b) / 2; if (IO(m) < y) a = m; else b = m; } return (a + b) / 2; }
 
   /* ---------- the player ---------- */
-  var NAMES = { 1: 'The pathway', 2: 'Eight addresses', 3: 'Gathering', 4: 'Around the meal', 5: 'Community', 6: 'Our partners', 7: 'Flagship events', 8: 'Every 100 meals', 9: 'From our outbox', 10: 'A shout-out', 11: 'A team on the move' };
+  var NAMES = { 1: 'The pathway', 2: 'Eight addresses', 3: 'Gathering', 4: 'Around the meal', 5: 'Community', 6: 'Our partners', 7: 'Flagship events', 8: 'Every 100 meals', 9: 'From our outbox', 10: 'A shout-out', 11: 'A team on the move', 12: 'Our look, over the years' };
   var CAP = {
     1: 'The three bars of the E pull back, then run out as roads, each drawn by a gold pulse, to three of our values. Each value answers when its road arrives; a second wave of light keeps the roads alive.',
     2: 'The E stretches into the avenue. Each of our eight charitable activities lives at an address: the house draws itself, the door opens, and the activity comes out of the door as the card from the 2025 onboarding deck. Every door we pass stays lit.',
@@ -1038,6 +1143,7 @@
     9: 'The envelope opens and each recent email rises out of it, gets its gold postmark and files itself into the list. In the Hub the list is read from what was actually sent.',
     10: 'Two spotlights find the centre, a star draws itself around the person\'s initial, and the Hub\'s shout-out says why. In the Hub it reads from the week\'s shout-outs and milestones.',
     11: 'The project is a stretch of avenue with one mark per task. A gold line runs to where the team is now, and the flags at a quarter and halfway go up. In the Hub it picks a team project that moved this week.',
+    12: 'The old street-sign logos swing in on their posts. The camera walks down the avenue to today\'s wordmark, where each bar of the E runs out as a path. Then Eduardo and Alejandra, who brought it to life, and how they got there.',
     5: 'Our volunteers rise through the letters of COMMUNITY, with a gold edge that shows the fill climbing. The line above rises from behind a clean cut; a gleam passes while the Hub loads.'
   };
   var stage = document.getElementById('stage'), S = null, cur = 1, t0 = 0, cache = {};
