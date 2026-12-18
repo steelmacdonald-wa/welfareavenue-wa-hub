@@ -77,7 +77,7 @@ begin
       group by pr.id)
     select jsonb_build_object('projects', coalesce(jsonb_agg(jsonb_build_object('name', p.name, 'team', p.department, 'status', p.status,
       'leads', p.leads, 'open', p.open_n, 'done', p.done_n, 'overdue', p.overdue_n, 'open_without_owner', p.no_owner_n,
-      'last_activity', (p.last_move at time zone 'America/Toronto')::date, 'link', '#projects/' || p.id,
+      'last_activity', (p.last_move at time zone 'America/Toronto')::date, 'link', '#project/' || p.id,
       'flags', array_remove(array[case when p.open_n = 0 then 'no open tasks' end, case when p.leads is null or p.leads = '[]'::jsonb or p.leads = 'null'::jsonb then 'no lead' end, case when p.overdue_n > 0 then 'overdue work' end, case when p.last_move < now() - interval '30 days' then 'quiet 30+ days' end], null))
       order by p.overdue_n desc, p.open_n desc), '[]'::jsonb)) into out from p;
   elsif k = 'task_moves' then
@@ -104,7 +104,7 @@ begin
   elsif k = 'fundraising' then
     select jsonb_build_object(
       'events', (select coalesce(jsonb_agg(jsonb_build_object('title', f.title, 'status', f.status, 'starts', f.start_date, 'ends', f.end_date, 'lead', f.lead,
-          'target', case when f.target_min is not null or f.target_max is not null then concat_ws(' to ', f.target_min, f.target_max) end, 'raised', f.raised, 'result', f.result_note, 'link', '#fund/events/' || f.id) order by f.start_date nulls last), '[]'::jsonb)
+          'target', case when f.target_min is not null or f.target_max is not null then concat_ws(' to ', f.target_min, f.target_max) end, 'raised', f.raised, 'result', f.result_note, 'link', '#fundevents/' || f.id) order by f.start_date nulls last), '[]'::jsonb)
         from public.fund_events f where coalesce(f.status, '') <> 'cancelled' and (f.start_date is null or f.start_date between today - 90 and today + 150)),
       'grants_due', (select coalesce(jsonb_agg(jsonb_build_object('title', coalesce(g.title, g.program), 'stage', g.stage, 'ask', g.amount_ask, 'deadline', g.deadline,
           'next', g.next_action, 'next_due', g.next_action_due, 'report_due', g.report_due, 'owner', g.owner_name, 'link', '#fund/grants') order by least(g.deadline, g.next_action_due, g.report_due)), '[]'::jsonb)
@@ -151,9 +151,9 @@ begin
     if not (hr or admin) then out := jsonb_build_object('not_allowed', 'the hiring pipeline is for HR and admins');
     else
       select jsonb_build_object('by_stage', coalesce(jsonb_object_agg(s.status, s.n), '{}'::jsonb),
-        'waiting', (select coalesce(jsonb_agg(jsonb_build_object('who', left(r.title, 80), 'stage', r.status, 'handled_by', coalesce(r.assignee, 'nobody yet'), 'since', r.created_at::date, 'link', '#requests/' || r.id) order by r.created_at), '[]'::jsonb)
+        'waiting', (select coalesce(jsonb_agg(jsonb_build_object('who', left(r.title, 80), 'stage', r.status, 'handled_by', coalesce(r.assignee, 'nobody yet'), 'since', r.created_at::date, 'link', '#requests/r/' || r.id) order by r.created_at), '[]'::jsonb)
           from public.dept_requests r where r.department = 'hr' and r.type_key = 'new-applicant' and not coalesce(r.done, false) and coalesce(r.status, '') not in ('Done', 'denied')),
-        'link', '#hrcentre') into out
+        'link', '#hrcentre/applications') into out
       from (select coalesce(r.status, 'new') status, count(*) n from public.dept_requests r where r.department = 'hr' and r.type_key = 'new-applicant' and not coalesce(r.done, false) group by 1) s;
     end if;
   elsif k = 'finance' then
