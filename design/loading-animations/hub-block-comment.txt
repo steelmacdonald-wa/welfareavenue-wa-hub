@@ -22,7 +22,7 @@
      never longer than 40 s). Everything it shows comes from wa387_loading_feed, cached for the next load.
    Wrapped: nothing. Reads html.wa-ready only. ASCII only.
    =====================================================================
-   - wave408 (18/12/26, Steel: "show the evolution of our brand and highlight Eduardo and Alejandra"): scene 12, Our look over
+   - wave409 (18/12/26, Steel: "show the evolution of our brand and highlight Eduardo and Alejandra"): scene 12, Our look over
      the years. The 2021, late 2021 and 2022 street-sign logos (from Drive) swing in; the camera walks to today's wordmark; then
      Eduardo (branding lead) and Alejandra (designer) and their path from the Looms: listening in fall 2025, the Urbano and
      Habitat directions in spring 2026, the launch in July 2026. It joins the rotation for everyone.
