@@ -25,7 +25,7 @@ begin
   v_city := nullif(initcap(btrim(coalesce(a->>'city', ''))), '');
   page := case k when 'impact' then null when 'program' then 'programs' when 'goals' then 'orggoals' when 'projects' then 'projects'
     when 'task_moves' then null when 'volunteers' then 'volunteering' when 'fundraising' then 'fund' when 'studio' then 'studio'
-    when 'people' then null when 'hr' then null when 'finance' then 'finances' else null end;
+    when 'people' then null when 'hr' then null when 'finance' then 'finances' when 'partners' then 'crm' else null end;
   if not staff then out := jsonb_build_object('not_allowed', 'only the Welfare Avenue team');
   elsif page is not null and not coalesce(public.wa_page_ok(page), false) and not admin then
     out := jsonb_build_object('not_allowed', page);
@@ -43,7 +43,24 @@ begin
     )
     select jsonb_build_object('official', public.www_impact_figures(),
       'note', 'official.meals is the one meals figure the Hub and the website use; by_month counts only meals recorded in the Hub per serving, so older months can be lower than reality',
-      'by_month', coalesce((select jsonb_agg(to_jsonb(m) order by mon, c) from m), '[]'::jsonb), 'from', d0, 'to', d1) into out;
+      'by_month', coalesce((select jsonb_agg(to_jsonb(m) order by mon, c) from m), '[]'::jsonb), 'from', d0, 'to', d1,
+      'this_fiscal_year', (select jsonb_build_object('since', fy0, 'fiscal_year', 'FY' || to_char(fy0 + 365, 'YY') || ' (Oct 1 to Sep 30)',
+          'servings', count(*), 'meals_counted_in_hub', sum(coalesce(public.wa393_event_meals(e3.id), 0)),
+          'servings_without_a_count', count(*) filter (where coalesce(public.wa393_event_meals(e3.id), 0) = 0))
+        from public.volunteer_events e3 where e3.kind in ('service', 'meal') and coalesce(e3.status, '') <> 'cancelled' and e3.event_date between fy0 and today
+          and (v_city is null or public.wa298_city(e3.location) = v_city))) into out;
+  elsif k = 'partners' then
+    with pt as (
+      select p.id, p.name, p.relationship, p.status, p.city,
+        (select max(i.occurred_at) from public.crm_interactions i where i.partner_id = p.id
+            or i.contact_id in (select c.id from public.crm_contacts c where c.org_id = p.id)) last_touch
+      from public.wa_partners p where coalesce(p.status, '') in ('active', 'prospect') and coalesce(p.visibility, 'everyone') = 'everyone')
+    select jsonb_build_object('quiet', coalesce((select jsonb_agg(jsonb_build_object('name', pt.name, 'kind', pt.relationship, 'status', pt.status, 'city', pt.city,
+          'last_touch', (pt.last_touch at time zone 'America/Toronto')::date, 'days', case when pt.last_touch is null then null else today - (pt.last_touch at time zone 'America/Toronto')::date end,
+          'link', '#crm') order by pt.last_touch nulls first) from pt where pt.last_touch is null or pt.last_touch < now() - make_interval(days => coalesce((a->>'days')::int, 90))), '[]'::jsonb),
+      'active_partners', (select count(*) from pt where pt.status = 'active'),
+      'rule', 'quiet means no logged touchpoint (email, call, text, meeting note) in the CRM for that many days; never logged means none at all',
+      'days', coalesce((a->>'days')::int, 90)) into out;
   elsif k = 'program' then
     out := jsonb_build_object('dashboard', public.pb_dashboard(d0, d1, v_city), 'from', d0, 'to', d1, 'city', v_city,
       'monthly', (select coalesce(jsonb_agg(x order by x->>'month'), '[]'::jsonb) from (
@@ -165,9 +182,10 @@ begin
       'food_lines', (select coalesce(jsonb_agg(jsonb_build_object('on', t.txn_date, 'what', left(t.description, 60), 'amount', t.amount) order by t.amount), '[]'::jsonb)
         from (select * from public.finance_transactions t2 where t2.txn_date between d0 and d1 and t2.duplicate_of is null and t2.amount < 0
           and (t2.category ilike '%purchases%' or t2.category ilike '%supplies%' or t2.description ~* '(maxi|iga|metro|costco|instacart|super ?c|provigo|walmart|loblaw|no ?frills|food ?basics|adonis|epicerie|grocer)') order by t2.amount limit 15) t),
-      'note', 'amounts are from the bank statements in the Finance app; spent is money out') into out;
+      'latest_statement_line', (select max(t3.txn_date) from public.finance_transactions t3),
+      'note', 'amounts are from the bank statements in the Finance app; spent is money out; if the period is after latest_statement_line, the statements are not in yet') into out;
   else
-    out := jsonb_build_object('error', 'unknown kind', 'kinds', 'impact, program, goals, projects, task_moves, volunteers, fundraising, studio, people, hr, finance');
+    out := jsonb_build_object('error', 'unknown kind', 'kinds', 'impact, program, goals, projects, task_moves, volunteers, fundraising, studio, people, hr, finance, partners');
   end if;
   perform set_config('request.jwt.claims', coalesce(old_claims, ''), true);
   perform set_config('request.jwt.claim', coalesce(old_claim, ''), true);
@@ -175,4 +193,4 @@ begin
 end $f$;
 revoke all on function public.wf_lookup(text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.wf_lookup(text, text, jsonb) to service_role;
-comment on function public.wf_lookup(text, text, jsonb) is 'Wayfinder (wave Wayfinder, 18/12/26): the Hub''s numbers for one person, by the Hub''s own access rules (impact, program, goals, projects, task_moves, volunteers, fundraising, studio, people, hr, finance). Service role only; reads only.';
+comment on function public.wf_lookup(text, text, jsonb) is 'Wayfinder (wave Wayfinder, 18/12/26): the Hub''s numbers for one person, by the Hub''s own access rules (impact, program, goals, projects, task_moves, volunteers, fundraising, studio, people, hr, finance, partners). Service role only; reads only.';
