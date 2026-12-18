@@ -496,6 +496,51 @@ Deno.serve(async (req) => {
       await log(String(row.id), 'connected', 'read through the Hub service account', who.email);
       return json({ ok: true, id: row.id });
     }
+    /* v7.1 (17/12/26, Steel: "read info@'s email as long back as possible to see what contacts we should add and the interactions involved"):
+       census, admins, a delegated mailbox only. One page of threads (up to 100), headers and Gmail's own snippet only, the same rules as
+       the reading (no bulk, no teammates, no board, applicants or HR, no confidential subjects); returns, thread by thread, the outside
+       people who are not in the CRM yet. Nothing is written. */
+    if (action === 'census') {
+      const m = String(body.mailbox || '').trim().toLowerCase();
+      if (!shared.includes(m) || !(await isAdmin(who.auth))) return json({ error: 'Admins only, for a listed mailbox.' }, 403);
+      const token = await delegatedToken(m);
+      const [{ data: board }, { data: cands }, { data: mates }] = await Promise.all([
+        svc.from('board_viewers').select('email'), svc.from('hub_candidates').select('email').not('email', 'is', null).limit(5000), svc.from('team_members').select('email').not('email', 'is', null)]);
+      const team = new Set<string>(((mates || []) as Array<{ email: string }>).map(r => String(r.email || '').toLowerCase()));
+      const hush = new Set<string>([...(board || []), ...(cands || [])].map(r => String(r.email || '').toLowerCase()));
+      const q = encodeURIComponent('-in:chats -in:spam -in:trash -in:drafts -category:promotions -category:social');
+      const list = await gmail(token, '/threads?maxResults=' + Math.min(Number(body.max) || 50, 100) + '&q=' + q + (body.pageToken ? '&pageToken=' + encodeURIComponent(String(body.pageToken)) : ''));
+      const ids = ((list.threads || []) as Array<{ id: string }>).map(t => t.id);
+      const why: Record<string, number> = {};
+      const rows: Array<{ email: string; name: string; subject: string; at: string; snippet: string; wrote: boolean; n: number }> = [];
+      for (let i = 0; i < ids.length; i += 10) {
+        const metas = await Promise.all(ids.slice(i, i + 10).map(id => gmail(token, '/threads/' + id + '?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date&metadataHeaders=List-Unsubscribe&metadataHeaders=Precedence').catch(() => null)));
+        for (const meta of metas) {
+          const msgs = ((meta && meta.messages) || []) as unknown[]; if (!msgs.length) continue;
+          const subject = clip(hdr(msgs[0], 'Subject') || '(no subject)', 200);
+          const people = new Map<string, string>(); let bulk = false;
+          for (const x of msgs) {
+            const from = parseAddr(hdr(x, 'From'));
+            if (hdr(x, 'List-Unsubscribe') || /bulk|list|junk/i.test(hdr(x, 'Precedence')) || BULK_LOCAL.test(from.email) || BULK_SUB.test(from.email) || BULK_ESP.test(hdr(x, 'From'))) bulk = true;
+            for (const a of [from, ...addrs(hdr(x, 'To')), ...addrs(hdr(x, 'Cc'))]) if (a.email && !people.has(a.email)) people.set(a.email, a.name);
+          }
+          const all = [...people.keys()];
+          const outside = all.filter(e => !e.endsWith('@' + DOMAIN) && !team.has(e));
+          const k = bulk ? 'bulk' : !outside.length ? 'internal' : outside.length > 12 ? 'mass' : all.some(e => hush.has(e) || HR_BOX.test(e)) ? 'board, applicant or HR' : (NEVER_READ.test(subject) || CONFIDENTIAL.test(subject) || HIRING.test(subject)) ? 'confidential subject' : '';
+          if (k) { why[k] = (why[k] || 0) + 1; continue; }
+          const { data: cs } = await svc.from('crm_contacts').select('emails').is('merged_into', null).overlaps('emails', outside);
+          const known = new Set<string>(); for (const c of (cs || []) as Array<{ emails: string[] }>) for (const e of c.emails || []) known.add(String(e).toLowerCase());
+          const fresh = outside.filter(e => !known.has(e));
+          if (!fresh.length) { why['already in the CRM'] = (why['already in the CRM'] || 0) + 1; continue; }
+          why['someone new'] = (why['someone new'] || 0) + 1;
+          const lastAt = new Date(Number((msgs[msgs.length - 1] as { internalDate?: string }).internalDate || 0)).toISOString();
+          const wrote = msgs.some(x => parseAddr(hdr(x, 'From')).email === m);
+          const snip = clip(String((msgs[0] as { snippet?: string }).snippet || '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 220);
+          for (const e of fresh) rows.push({ email: e, name: clip(people.get(e) || '', 120), subject, at: lastAt, snippet: snip, wrote, n: msgs.length });
+        }
+      }
+      return json({ ok: true, scanned: ids.length, next: list.nextPageToken || null, why, rows });
+    }
     const mbox = String(body.mailbox || '').trim().toLowerCase();
     if (mbox && mbox !== who.email) {
       if (!shared.includes(mbox) || !(await isAdmin(who.auth))) return json({ error: 'Only an admin can run a shared mailbox.' }, 403);
