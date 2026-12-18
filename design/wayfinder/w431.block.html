@@ -1,0 +1,216 @@
+<script>
+/* Welfare Avenue: wave431, Wayfinder (18/12/26). Steel: "Ask the Hub also needs to be rethought with careful consideration on design", then "Wayfinder
+   sounds good". Ask the Hub is renamed Wayfinder (the signpost mark) and redesigned: a calm floating sheet (a bottom sheet on a phone), a clean header,
+   a short hello, For you, Shortcuts and Try asking as light rows and pills, plain-text answers, one composer, three gold dots while it thinks. */
+(function(){
+  if (window.__wfx) return; window.__wfx = true;
+  var st = document.createElement('style'); st.id = 'wfxcss'; st.textContent = "html body #waChatPanel{top:12px !important;right:12px !important;bottom:12px !important;left:auto !important;height:auto !important;max-height:none !important;width:420px !important;max-width:calc(100vw - 24px) !important;border-radius:24px !important;border:1px solid rgba(16,63,57,.10) !important;box-shadow:0 30px 80px -24px rgba(16,63,57,.5),0 2px 8px rgba(16,63,57,.08) !important;background:#FFFAF2 !important;animation:wfxin .34s cubic-bezier(.32,.72,0,1) both !important;overflow:hidden !important;}\nhtml body #waChatPanel::after,html body #waChatPanel::before{display:none !important;}\n@keyframes wfxin{from{opacity:0;transform:translateX(28px) scale(.985);}to{opacity:1;transform:none;}}\nhtml body #waChatPanel .wac-h{position:relative !important;z-index:3;display:flex !important;align-items:center;gap:10px;min-height:0 !important;height:auto !important;padding:14px 60px 12px 16px !important;background:rgba(255,250,242,.86) !important;-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);border-bottom:1px solid rgba(16,63,57,.08);color:#103F39 !important;}\nhtml body #waChatPanel .wac-h > svg,html body #waChatPanel .wac-h .w117st,html body #waChatPanel .wac-h small{display:none !important;}\nhtml body #waChatPanel .wac-h::before,html body #waChatPanel .wac-h::after{display:none !important;}\nhtml body #waChatPanel .wfxtile{width:34px;height:34px;flex:none;border-radius:10px;background:#103F39;display:flex;align-items:center;justify-content:center;}\nhtml body #waChatPanel .wfxtile .wfxpl{width:29px;height:29px;display:block;}\nhtml body #waChatPanel .wac-h .w117tt{font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif !important;font-weight:600 !important;font-size:23px !important;letter-spacing:.4px !important;text-transform:uppercase;color:#103F39 !important;line-height:1 !important;width:auto !important;height:auto !important;}\nhtml body #waChatPanel #w81close{top:50% !important;right:14px !important;transform:translateY(-50%);width:34px !important;height:34px !important;border-radius:50% !important;background:rgba(16,63,57,.06) !important;color:#103F39 !important;display:flex !important;align-items:center;justify-content:center;padding:0 !important;transition:background .15s ease,transform .15s ease;}\nhtml body #waChatPanel #w81close:hover{background:rgba(16,63,57,.12) !important;}\nhtml body #waChatPanel #w81close:active{transform:translateY(-50%) scale(.94);}\nhtml body #waChatPanel #w81close svg{width:16px !important;height:16px !important;}\nhtml body #waChatPanel #wacMsgs{padding:18px 18px 10px !important;scroll-behavior:smooth;}\nhtml body #waChatPanel #wacMsgs > .wac-m[data-w117pop]:first-child{display:none !important;}\nhtml body #waChatPanel .wac-m{margin:0 0 16px !important;font-size:15px !important;line-height:1.55 !important;font-family:'Space Grotesk','Helvetica Neue',Arial,sans-serif !important;animation:wfxmsg .24s ease-out both;}\n@keyframes wfxmsg{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}\nhtml body #waChatPanel .wac-m.user{display:flex !important;justify-content:flex-end;text-align:left !important;}\nhtml body #waChatPanel .wac-m.user > span{background:#103F39 !important;color:#FFFAF2 !important;border-radius:20px 20px 6px 20px !important;padding:10px 15px !important;max-width:84%;display:inline-block;box-shadow:none !important;font-size:15px !important;}\nhtml body #waChatPanel .wac-m.bot{display:flex !important;gap:10px;align-items:flex-start;}\nhtml body #waChatPanel .wac-m.bot > i.w117av,html body #waChatPanel .wac-m.bot .wfxav{width:26px !important;height:26px !important;flex:none;border-radius:8px !important;background:#103F39 url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20x%3D%2247%22%20y%3D%2212%22%20width%3D%226%22%20height%3D%2278%22%20rx%3D%223%22%20fill%3D%22%23FFFAF2%22%2F%3E%3Cpath%20d%3D%22M20%2022%20H66%20L76%2030%20L66%2038%20H20%20Z%22%20fill%3D%22%23DCA527%22%2F%3E%3Cpath%20d%3D%22M80%2044%20H34%20L24%2052%20L34%2060%20H80%20Z%22%20fill%3D%22%23FFFAF2%22%2F%3E%3Cpath%20d%3D%22M24%2040.5C8%2029%205.5%2014.5%2014.5%2011c5-1.5%208.5%202.5%209.5%207%202-5%206-9%2011-7%208.5%204%204%2018.5-11%2029.5z%22%20fill%3D%22%236F64AB%22%20transform%3D%22translate%2838.81%2044.03%29%20scale%280.3125%29%22%2F%3E%3C%2Fsvg%3E\") center/22px no-repeat !important;margin-top:1px;box-shadow:none !important;border:none !important;}\nhtml body #waChatPanel .wac-m.bot > i.w117av > svg{display:none !important;}\nhtml body #waChatPanel .wac-m.bot > div,html body #waChatPanel .wac-m.bot > span{background:none !important;padding:2px 0 0 !important;border-radius:0 !important;color:#1F201E !important;box-shadow:none !important;max-width:none !important;min-width:0;flex:1;font-size:15px !important;}\nhtml body #waChatPanel .wac-m.bot span{background:none !important;padding:0 !important;}\nhtml body #waChatPanel .wac-m.bot p{margin:0 0 10px !important;}\nhtml body #waChatPanel .wac-m.bot p:last-child{margin-bottom:0 !important;}\nhtml body #waChatPanel .wac-m.bot ul,html body #waChatPanel .wac-m.bot ol{margin:4px 0 10px !important;padding-left:20px !important;}\nhtml body #waChatPanel .wac-m.bot li{margin:3px 0 !important;}\nhtml body #waChatPanel .wac-m.bot a{color:#103F39 !important;font-weight:600;text-decoration:underline;text-decoration-color:#DCA527;text-decoration-thickness:2px;text-underline-offset:3px;}\nhtml body #waChatPanel .wac-src{font-size:12px !important;color:rgba(31,32,30,.55) !important;margin-top:6px !important;}\nhtml body #waChatPanel .wac-m.wfxthink > div,html body #waChatPanel .wac-m.wfxthink > span{font-size:0 !important;height:26px;display:flex !important;align-items:center;gap:5px;}\nhtml body #waChatPanel .wac-m.wfxthink > div::before,html body #waChatPanel .wac-m.wfxthink > span::before{content:\"\";width:7px;height:7px;border-radius:50%;background:#DCA527;box-shadow:12px 0 0 #DCA527,24px 0 0 #DCA527;animation:wfxdot 1.1s ease-in-out infinite;margin-left:2px;}\n@keyframes wfxdot{0%,100%{opacity:.35;}50%{opacity:1;}}\nhtml body #waChatPanel #wfxhero{display:none;padding:30px 22px 6px;text-align:left;}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m:only-child) #wfxhero,html body #waChatPanel:not(:has(#wacMsgs > .wac-m.user)) #wfxhero{display:block;}\nhtml body #waChatPanel:not(:has(#wacMsgs > .wac-m.user)) #wacMsgs{display:none !important;}\nhtml body #waChatPanel:not(:has(#wacMsgs > .wac-m.user)){overflow-y:auto !important;}\nhtml body #waChatPanel #wfxhero .wfxbig{width:58px;height:58px;border-radius:16px;background:#103F39;display:flex;align-items:center;justify-content:center;margin-bottom:16px;}\nhtml body #waChatPanel #wfxhero .wfxbig .wfxpl{width:50px;height:50px;display:block;}\nhtml body #waChatPanel #wfxhero h3{margin:0 0 6px;font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif;font-weight:600;font-size:34px;line-height:1;text-transform:uppercase;color:#103F39;letter-spacing:.3px;}\nhtml body #waChatPanel #wfxhero p{margin:0;font-size:14.5px;line-height:1.5;color:rgba(31,32,30,.72);max-width:330px;}\nhtml body #waChatPanel #w320box{padding:10px 18px 0 !important;background:none !important;border:none !important;}\nhtml body #waChatPanel #w320box .w320h,html body #waChatPanel .w81chips .w81h{font-size:0 !important;margin:16px 0 8px !important;padding:0 !important;display:block !important;}\nhtml body #waChatPanel #w320box .w320h::after,html body #waChatPanel .w81chips .w81h::after{font:600 11.5px 'Space Grotesk','Helvetica Neue',Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:rgba(31,32,30,.55);}\nhtml body #waChatPanel #w320box .w320h:not(.two)::after{content:\"For you\";}\nhtml body #waChatPanel #w320box .w320h.two::after{content:\"Shortcuts\";}\nhtml body #waChatPanel .w81chips .w81h::after{content:\"Try asking\";}\nhtml body #waChatPanel #w320box .w320card{background:rgba(16,63,57,.045) !important;border:none !important;border-radius:16px !important;padding:12px 12px 12px 14px !important;margin:0 0 8px !important;box-shadow:none !important;display:flex !important;align-items:center;gap:12px;}\nhtml body #waChatPanel #w320box .w320card b{font-size:14.5px !important;font-weight:600 !important;color:#103F39 !important;}\nhtml body #waChatPanel #w320box .w320card span{font-size:13px !important;color:rgba(31,32,30,.62) !important;}\nhtml body #waChatPanel #w320box .w320acts button,html body #waChatPanel #w320box .w320acts .pri{height:34px !important;padding:0 14px !important;border-radius:999px !important;background:#103F39 !important;color:#FFFAF2 !important;border:none !important;font:600 13px 'Space Grotesk','Helvetica Neue',Arial,sans-serif !important;white-space:nowrap;box-shadow:none !important;transition:transform .15s ease,background .15s ease;}\nhtml body #waChatPanel #w320box .w320acts button:active{transform:scale(.96);}\nhtml body #waChatPanel #w320box .w320tiles{display:flex !important;flex-wrap:wrap;gap:8px !important;grid-template-columns:none !important;}\nhtml body #waChatPanel #w320box .w320tiles button,html body #waChatPanel .w81chips .w81chip{width:auto !important;height:36px !important;min-height:0 !important;padding:0 14px !important;border-radius:999px !important;display:inline-flex !important;align-items:center;font:500 13.5px 'Space Grotesk','Helvetica Neue',Arial,sans-serif !important;text-align:left;cursor:pointer;box-shadow:none !important;transition:background .15s ease,transform .15s ease,border-color .15s ease;}\nhtml body #waChatPanel #w320box .w320tiles button{background:transparent !important;border:1px solid rgba(16,63,57,.18) !important;color:#103F39 !important;}\nhtml body #waChatPanel #w320box .w320tiles button:hover{border-color:rgba(16,63,57,.4) !important;}\nhtml body #waChatPanel .w81chips{padding:0 18px 14px !important;display:flex !important;flex-direction:row !important;flex-wrap:wrap;gap:8px !important;background:none !important;}\nhtml body #waChatPanel .w81chips .w81h{flex-basis:100%;}\nhtml body #waChatPanel .w81chips .w81chip{background:rgba(111,100,171,.12) !important;border:none !important;color:#103F39 !important;}\nhtml body #waChatPanel .w81chips .w81chip::before,html body #waChatPanel .w81chips .w81chip::after{display:none !important;}\nhtml body #waChatPanel .w81chips .w81chip:hover{background:rgba(111,100,171,.2) !important;}\nhtml body #waChatPanel .w81chip:active,html body #waChatPanel #w320box .w320tiles button:active{transform:scale(.97);}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m.user) .w81chips{flex-wrap:nowrap;overflow-x:auto;padding:4px 14px 6px !important;scrollbar-width:none;}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m.user) .w81chips::-webkit-scrollbar{display:none;}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m.user) .w81chips .w81h{display:none !important;}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m.user) .w81chips .w81chip{flex:none;height:32px !important;font-size:13px !important;}\nhtml body #waChatPanel .wfxsp{flex:1 0 8px;}\nhtml body #waChatPanel .wac-in:has(#w38in){position:sticky;bottom:0;z-index:3;margin:6px 14px 14px !important;padding:6px 6px 6px 16px !important;background:#FFFAF2 !important;border:1px solid rgba(16,63,57,.16) !important;border-radius:26px !important;box-shadow:0 10px 28px -14px rgba(16,63,57,.45) !important;display:flex !important;align-items:center;gap:6px !important;transition:border-color .15s ease,box-shadow .15s ease;}\nhtml body #waChatPanel .wac-in:has(#w38in):focus-within{border-color:rgba(16,63,57,.45) !important;box-shadow:0 12px 30px -14px rgba(16,63,57,.55) !important;}\nhtml body #waChatPanel #w38in{flex:1;min-width:0;height:40px !important;border:none !important;background:transparent !important;box-shadow:none !important;outline:none !important;padding:0 !important;font:15px 'Space Grotesk','Helvetica Neue',Arial,sans-serif !important;color:#1F201E !important;border-radius:0 !important;}\nhtml body #waChatPanel #w38in::placeholder{color:rgba(31,32,30,.45);}\nhtml body #waChatPanel .wac-in .w201mic{width:38px !important;height:38px !important;border-radius:50% !important;background:transparent !important;color:#103F39 !important;border:none !important;box-shadow:none !important;display:flex !important;align-items:center;justify-content:center;transition:background .15s ease;}\nhtml body #waChatPanel .wac-in .w201mic:hover{background:rgba(16,63,57,.07) !important;}\nhtml body #waChatPanel #w38send{width:38px !important;height:38px !important;border-radius:50% !important;background:#103F39 !important;color:#FFFAF2 !important;border:none !important;box-shadow:none !important;display:flex !important;align-items:center;justify-content:center;transition:opacity .15s ease,transform .15s ease;}\nhtml body #waChatPanel #w38send svg{width:17px !important;height:17px !important;}\nhtml body #waChatPanel #w38in:placeholder-shown ~ #w38send{opacity:.3;transform:scale(.92);}\nhtml body #waChatPanel #w38send:active{transform:scale(.92);}\nhtml body #waChatPanel #w320box{height:auto !important;max-height:none !important;overflow:visible !important;flex:none !important;}\nhtml body #waChatPanel .w81chips{flex:none !important;height:auto !important;max-height:none !important;}\nhtml body #waChatPanel .w81chips .w81h{margin-left:0 !important;text-indent:0 !important;}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m.user) .wfxsp{display:none !important;}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m.user) #wacMsgs{flex:1 1 auto !important;overflow-y:auto !important;min-height:0;}\nhtml body #waChatPanel:has(#wacMsgs > .wac-m.user) #w320box{display:none !important;}\nhtml body #waChatPanel .w81chips .w81h > *{display:none !important;}\nhtml body #waChatPanel .wac-m.w117think > div,html body #waChatPanel .wac-m.w117think span{font-size:0 !important;}\nhtml body #waChatPanel .wac-m.w117think .w117load{display:inline-flex !important;gap:6px;align-items:center;height:24px;width:auto !important;margin:0 !important;}\nhtml body #waChatPanel .wac-m.w117think .w117load b{display:block !important;width:7px !important;height:7px !important;border-radius:50% !important;background:#DCA527 !important;transform:none !important;animation:wfxdot 1.1s ease-in-out infinite !important;}\nhtml body #waChatPanel .wac-m.w117think .w117load b:nth-child(2){animation-delay:.15s !important;}\nhtml body #waChatPanel .wac-m.w117think .w117load b:nth-child(3){animation-delay:.3s !important;}\nhtml body #waChatPanel .wac-h{position:sticky !important;top:0;}\nhtml body #waChatPanel .w226rich{padding:0 !important;font-size:15px !important;}\nhtml body #waChatPanel #w320box .w320h,html body #waChatPanel .w81chips .w81h{letter-spacing:0 !important;word-spacing:0 !important;}\nhtml body #waChatPanel .wac-m.w117think .w117load{flex-direction:row !important;flex-wrap:nowrap !important;height:24px !important;}\nhtml body #waChatPanel .wac-m.w117think .w117load b{flex:none !important;margin:0 !important;}\nhtml body #waChatPanel .wac-m.w117think span,html body #waChatPanel .wac-m.w117think > div{border:none !important;box-shadow:none !important;}\nhtml body #waChatPanel .wac-m.w117think span::before,html body #waChatPanel .wac-m.w117think span::after,html body #waChatPanel .wac-m.w117think > div::before,html body #waChatPanel .wac-m.w117think > div::after,html body #waChatPanel .wac-m.w117think .w117load::before,html body #waChatPanel .wac-m.w117think .w117load::after{display:none !important;content:none !important;}\nbody:has(#waChatPanel[style*=\"flex\"]) #w118ck{display:none !important;}\nhtml body #waChatBtn{animation:none !important;background:#103F39 !important;color:#FFFAF2 !important;width:auto !important;height:54px !important;padding:0 20px 0 8px !important;gap:8px;border-radius:20px !important;box-shadow:0 14px 34px -12px rgba(16,63,57,.6),0 2px 6px rgba(16,63,57,.15) !important;display:flex !important;align-items:center;justify-content:center;transition:transform .2s cubic-bezier(.32,.72,0,1),box-shadow .2s ease !important;}\nhtml body #waChatBtn::before,html body #waChatBtn::after{display:none !important;animation:none !important;}\nhtml body #waChatBtn > *:not(.wfxfab):not(.wfxlab){display:none !important;}html body #waChatBtn .wfxlab{font:600 19px 'Barlow Condensed','Arial Narrow',Arial,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:#FFFAF2;line-height:1;}\nhtml body #waChatBtn .wfxfab{width:42px;height:42px;display:block;}\n@media (hover:hover) and (pointer:fine){html body #waChatBtn:hover{transform:translateY(-2px) rotate(-3deg) !important;}}\nhtml body #waChatBtn:active{transform:scale(.95) !important;}\n@media (max-width:700px){\n  html body #waChatPanel{top:max(10px,env(safe-area-inset-top)) !important;right:0 !important;left:0 !important;bottom:0 !important;width:100vw !important;max-width:100vw !important;border-radius:24px 24px 0 0 !important;animation:wfxup .34s cubic-bezier(.32,.72,0,1) both !important;}\n  html body #waChatPanel .wac-h{padding-top:20px !important;}\n  html body #waChatPanel .wac-h::before{content:\"\" !important;display:block !important;position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(16,63,57,.18);}\n  html body #waChatPanel .wac-in:has(#w38in){margin-bottom:max(14px,env(safe-area-inset-bottom)) !important;}\n  html body #waChatPanel #w38in{font-size:16px !important;}\n}\n@keyframes wfxup{from{transform:translateY(40px);opacity:0;}to{transform:none;opacity:1;}}\n@media (prefers-reduced-motion:reduce){html body #waChatPanel,html body #waChatPanel .wac-m{animation:none !important;}html body #waChatPanel .wac-m.wfxthink > div::before{animation:none;}}"; document.head.appendChild(st);
+  var HUB = "<svg class=\"wfxpl\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect x=\"47\" y=\"12\" width=\"6\" height=\"78\" rx=\"3\" fill=\"#FFFAF2\"/><path d=\"M20 22 H66 L76 30 L66 38 H20 Z\" fill=\"#DCA527\"/><path d=\"M80 44 H34 L24 52 L34 60 H80 Z\" fill=\"#FFFAF2\"/><path d=\"M24 40.5C8 29 5.5 14.5 14.5 11c5-1.5 8.5 2.5 9.5 7 2-5 6-9 11-7 8.5 4 4 18.5-11 29.5z\" fill=\"#6F64AB\" transform=\"translate(38.81 44.03) scale(0.3125)\"/></svg>";
+  function first() {
+    var n = '';
+    try { n = (typeof USER !== 'undefined' && USER && USER.name) || ''; } catch (e) {}
+    try { if (!n && window.W115 && W115.me) n = W115.me.name || ''; } catch (e) {}
+    n = String(n).trim().split(/\s+/)[0] || '';
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+  function dress() {
+    var p = document.getElementById('waChatPanel'); if (!p) return;
+    var h = p.querySelector('.wac-h');
+    if (h && !h.querySelector('.wfxtile')) h.insertAdjacentHTML('afterbegin', '<span class="wfxtile">' + HUB + '</span>');
+    var m = document.getElementById('wacMsgs');
+    if (m && !document.getElementById('wfxhero')) {
+      m.insertAdjacentHTML('beforebegin', '<div id="wfxhero"><div class="wfxbig">' + HUB + '</div><h3></h3><p>Ask about your work, our numbers, people or our story. I check with you before saving anything.</p></div>');
+    }
+    var hh = document.querySelector('#wfxhero h3'); if (hh) { var f = first(); var t = f ? 'Hi ' + f : 'Hi there'; if (hh.textContent !== t) hh.textContent = t; }
+    /* the composer sits at the bottom with room above it */
+    var inp = document.getElementById('w38in');
+    if (inp) {
+      if (inp.placeholder !== 'Ask anything') inp.placeholder = 'Ask anything';
+      var row = inp.closest('.wac-in');
+      if (row && (!row.previousElementSibling || !row.previousElementSibling.classList.contains('wfxsp'))) row.insertAdjacentHTML('beforebegin', '<div class="wfxsp"></div>');
+    }
+    if (m) {
+      var bots = m.querySelectorAll('.wac-m.bot');
+      for (var i = 0; i < bots.length; i++) {
+        var think = /^\s*Thinking(\.\.\.|\u2026)\s*$/.test(bots[i].textContent);
+        if (think !== bots[i].classList.contains('wfxthink')) bots[i].classList.toggle('wfxthink', think);
+      }
+    }
+    var b = document.getElementById('waChatBtn');
+    if (b && !b.querySelector('.wfxfab')) { b.insertAdjacentHTML('afterbegin', HUB.replace('wfxpl', 'wfxfab') + '<span class="wfxlab">Ask</span>'); b.classList.remove('w75pulse'); }
+  }
+  var raf = 0;
+  try { new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; dress(); }); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+  dress();
+})();
+</script>
+<script>
+/* Wayfinder, part two: the new name everywhere in the Hub, the app it was opened from (its own starter questions and the app's name in the header), the
+   Hub's calls sent to the wayfinder function with that app, and the small charts drawn under an answer. */
+(function(){
+  if (window.__wfx2) return; window.__wfx2 = true;
+  /* ---- the name: Ask the Hub is now Wayfinder, wherever the Hub says it ---- */
+  var RN = [[/Ask the Hub(?= (?:a|an|the|anything|about|for|to|how|what|where|who|why|when|if|any|questions?)\b)/g, 'Ask Wayfinder'], [/Open Ask the Hub/g, 'Open Wayfinder'], [/Ask the Hub/g, 'Wayfinder'], [/ask the Hub/g, 'ask Wayfinder']];
+  function fix(t) { for (var i = 0; i < RN.length; i++) t = t.replace(RN[i][0], RN[i][1]); return t; }
+  function renameIn(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { if (root.nodeValue.indexOf('Ask the Hub') >= 0 || root.nodeValue.indexOf('ask the Hub') >= 0) root.nodeValue = fix(root.nodeValue); return; }
+    if (root.nodeType !== 1 || /^(SCRIPT|STYLE|TEXTAREA|CODE|PRE)$/.test(root.tagName)) return;
+    ['title', 'aria-label', 'placeholder', 'data-tip'].forEach(function (a) { var v = root.getAttribute && root.getAttribute(a); if (v && /ask the Hub/i.test(v)) root.setAttribute(a, fix(v)); });
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: function (n) { return /sk the Hub/.test(n.nodeValue) && !(n.parentNode && /^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentNode.tagName)) ? 1 : 3; } });
+    var n, list = []; while ((n = w.nextNode())) list.push(n);
+    list.forEach(function (x) { x.nodeValue = fix(x.nodeValue); });
+    var els = root.querySelectorAll ? root.querySelectorAll('[title*="sk the Hub"],[aria-label*="sk the Hub"],[placeholder*="sk the Hub"],[data-tip*="sk the Hub"]') : [];
+    for (var i = 0; i < els.length; i++) ['title', 'aria-label', 'placeholder', 'data-tip'].forEach(function (a) { var v = els[i].getAttribute(a); if (v) els[i].setAttribute(a, fix(v)); });
+  }
+  /* ---- which app is open ---- */
+  var HASH_APP = { orggoals: 'strategy', goals: 'strategy', projects: 'strategy', project: 'strategy', goalmap: 'strategy', volunteering: 'volunteer', programs: 'programs', crm: 'crm',
+    fund: 'fund', fundevents: 'fund', fundraising: 'fund', studio: 'studio', hrcentre: 'hr', finances: 'finance', adminpanel: 'admin' };
+  var NAME = { strategy: 'Strategy', volunteer: 'Volunteer Manager', programs: 'Program Builder', crm: 'the CRM', fund: 'Fundraising', studio: 'Content Studio', hr: 'the HR centre', finance: 'Finance', admin: 'the Admin centre' };
+  function where() {
+    var h = (location.hash || '').replace(/^#/, ''), top = h.split('/')[0];
+    var k = HASH_APP[top] || null;
+    return { app: k, label: k ? NAME[k] : 'Home', hash: h.slice(0, 60) };
+  }
+  var STARTERS = {
+    home: ['What should I focus on this week?', 'What did I miss since last week?', 'How many meals have we served?'],
+    strategy: ['How are we tracking on our FY27 goals?', 'Which projects have no lead or no open tasks?', 'Which tasks keep getting pushed back?'],
+    volunteer: ['Who is confirmed for the next serving?', 'How many volunteers came this month vs last?', 'Which regulars have gone quiet?'],
+    programs: ['How many people did we serve per serving this fall?', 'How many men and women did we count in November?', 'What did volunteers ask us to fix?'],
+    crm: ['Which partners haven\'t heard from us in 3 months?', 'Who are our top donors this fiscal year?', 'Who gave $250 or more and still needs a thank you?'],
+    fund: ['Which grant deadlines are coming up?', 'How are our fundraising events doing against target?', 'Who still needs a thank you for a big gift?'],
+    studio: ['What\'s scheduled this week?', 'What\'s waiting for approval?', 'Which posts did best last month?'],
+    hr: ['Who is waiting in applications?', 'Who is behind on trainings?', 'How do I move an applicant to Interview?'],
+    finance: ['What did we spend by category last month?', 'What did food cost last month?', 'Which reimbursements are still open?'],
+    admin: ['Who hasn\'t opened the Hub in 30 days?', 'How do I give someone access to an app?', 'Which access requests are waiting?']
+  };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ask(q) {
+    var inp = document.getElementById('w38in'), b = document.getElementById('w38send');
+    if (!inp || !b) return;
+    inp.value = q; inp.dispatchEvent(new Event('input', { bubbles: true })); b.click();
+  }
+  function chips() {
+    var p = document.getElementById('waChatPanel'); if (!p) return;
+    var w = where(), key = w.app || 'home';
+    var box = document.getElementById('wfxchips');
+    if (!box) {
+      var anchor = p.querySelector('.w81chips') || p.querySelector('.wfxsp');
+      if (!anchor) return;
+      anchor.insertAdjacentHTML('beforebegin', '<div id="wfxchips"></div>');
+      box = document.getElementById('wfxchips');
+      box.addEventListener('click', function (e) { var c = e.target.closest('button[data-q]'); if (c) ask(c.getAttribute('data-q')); });
+    }
+    if (box.getAttribute('data-k') === key) return;
+    box.setAttribute('data-k', key);
+    box.innerHTML = '<div class="wfxh">' + (w.app ? 'In ' + esc(w.label) : 'Try asking') + '</div>' + STARTERS[key].map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('');
+    var ctx = p.querySelector('.wfxctx');
+    var h = p.querySelector('.wac-h');
+    if (h && !ctx) { h.insertAdjacentHTML('beforeend', '<span class="wfxctx"></span>'); ctx = p.querySelector('.wfxctx'); }
+    if (ctx) { ctx.textContent = w.app ? w.label.replace(/^the /, '').replace(/^./, function (c) { return c.toUpperCase(); }) : ''; ctx.style.display = w.app ? '' : 'none'; }
+  }
+  /* ---- the calls: to Wayfinder, with the app it was opened from; charts kept for the answer ---- */
+  var pending = [];
+  function wrap() {
+    try {
+      if (typeof db === 'undefined' || !db || !db.functions || db.functions.__wfx) return !!(typeof db !== 'undefined' && db && db.functions && db.functions.__wfx);
+      var orig = db.functions.invoke.bind(db.functions);
+      db.functions.invoke = function (name, opts) {
+        if (name === 'ask') {
+          name = 'wayfinder';
+          if (opts && opts.body && typeof opts.body.question === 'string') {
+            var w = where(); opts = Object.assign({}, opts, { body: Object.assign({}, opts.body, { page: w.label + (w.hash ? ' (#' + w.hash + ')' : '') }) });
+            return orig(name, opts).then(function (r) { try { pending.push((r && r.data && r.data.charts) || []); } catch (e) {} return r; });
+          }
+        }
+        return orig(name, opts);
+      };
+      db.functions.__wfx = true; return true;
+    } catch (e) { return false; }
+  }
+  function chartHtml(c) {
+    var max = Math.max.apply(null, c.bars.map(function (b) { return Math.abs(b.value); }).concat([1]));
+    var fmt = function (v) { return (Math.round(v * 10) / 10).toLocaleString('en-CA') + (c.unit && c.unit.length <= 3 ? c.unit : ''); };
+    return '<div class="wfxchart" role="img" aria-label="' + esc(c.title || 'Chart') + '">' + (c.title ? '<b>' + esc(c.title) + '</b>' : '') +
+      c.bars.map(function (b, i) { return '<div class="wfxrow"><span class="l">' + esc(b.label) + '</span><span class="t"><i style="--w:' + Math.max(3, Math.round(Math.abs(b.value) / max * 100)) + '%;--d:' + (i * 60) + 'ms"></i></span><span class="v">' + esc(fmt(b.value)) + '</span></div>'; }).join('') +
+      (c.source ? '<small>' + esc(c.source) + '</small>' : '') + '</div>';
+  }
+  function placeCharts() {
+    if (!pending.length) return;
+    var m = document.getElementById('wacMsgs'); if (!m) return;
+    var bots = m.querySelectorAll('.wac-m.bot:not(.w117think):not([data-wfxc])');
+    if (!bots.length) return;
+    var last = bots[bots.length - 1];
+    if (/^\s*Thinking/.test(last.textContent)) return;
+    var cs = pending.shift(); last.setAttribute('data-wfxc', '1');
+    if (!cs || !cs.length) return;
+    var host = last.lastElementChild || last;
+    setTimeout(function () { if (!host.querySelector('.wfxchart')) host.insertAdjacentHTML('beforeend', chartHtml(cs[0])); }, 250);
+  }
+  var st = document.createElement('style'); st.id = 'wfx2css';
+  st.textContent = [
+    'html body #waChatPanel .w81chips{display:none !important;}',
+    'html body #waChatPanel #wfxchips{padding:0 18px 14px;display:flex;flex-wrap:wrap;gap:8px;flex:none;}',
+    'html body #waChatPanel #wfxchips .wfxh{flex-basis:100%;margin:16px 0 0;font:600 11.5px "Space Grotesk","Helvetica Neue",Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:rgba(31,32,30,.55);}',
+    'html body #waChatPanel #wfxchips button{height:36px;padding:0 14px;border-radius:999px;border:none;background:rgba(111,100,171,.12);color:#103F39;font:500 13.5px "Space Grotesk","Helvetica Neue",Arial,sans-serif;cursor:pointer;text-align:left;transition:background .15s ease,transform .15s ease;}',
+    'html body #waChatPanel #wfxchips button:hover{background:rgba(111,100,171,.2);}',
+    'html body #waChatPanel #wfxchips button:active{transform:scale(.97);}',
+    'html body #waChatPanel:has(#wacMsgs > .wac-m.user) #wfxchips{flex-wrap:nowrap;overflow-x:auto;padding:4px 14px 6px;scrollbar-width:none;}',
+    'html body #waChatPanel:has(#wacMsgs > .wac-m.user) #wfxchips::-webkit-scrollbar{display:none;}',
+    'html body #waChatPanel:has(#wacMsgs > .wac-m.user) #wfxchips .wfxh{display:none;}',
+    'html body #waChatPanel:has(#wacMsgs > .wac-m.user) #wfxchips button{flex:none;height:32px;font-size:13px;}',
+    'html body #waChatPanel .wfxctx{margin-left:auto;margin-right:4px;font:600 11.5px "Space Grotesk","Helvetica Neue",Arial,sans-serif;color:#103F39;background:rgba(111,100,171,.14);border-radius:999px;padding:4px 10px;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis;text-transform:none !important;letter-spacing:0 !important;}',
+    'html body #waChatPanel .wfxchart{margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:rgba(16,63,57,.045);display:flex;flex-direction:column;gap:7px;}',
+    'html body #waChatPanel .wfxchart b{font:600 13px "Space Grotesk","Helvetica Neue",Arial,sans-serif;color:#103F39;margin-bottom:2px;}',
+    'html body #waChatPanel .wfxrow{display:grid;grid-template-columns:minmax(44px,auto) 1fr auto;align-items:center;gap:10px;font:12.5px "Space Grotesk","Helvetica Neue",Arial,sans-serif;color:rgba(31,32,30,.75);}',
+    'html body #waChatPanel .wfxrow .l{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+    'html body #waChatPanel .wfxrow .t{height:12px;border-radius:6px;background:rgba(16,63,57,.08);overflow:hidden;}',
+    'html body #waChatPanel .wfxrow .t i{display:block;height:100%;width:var(--w);border-radius:6px;background:#103F39;transform-origin:left center;animation:wfxbar .5s cubic-bezier(.23,1,.32,1) var(--d) both;}',
+    'html body #waChatPanel .wfxrow:last-of-type .t i{background:#DCA527;}',
+    'html body #waChatPanel .wfxrow .v{font-weight:600;color:#103F39;min-width:32px;text-align:right;}',
+    'html body #waChatPanel .wfxchart small{font-size:11.5px;color:rgba(31,32,30,.55);}',
+    '@keyframes wfxbar{from{transform:scaleX(0);}to{transform:scaleX(1);}}',
+    '@media (prefers-reduced-motion:reduce){html body #waChatPanel .wfxrow .t i{animation:none;}}'
+  ].join('\n');
+  document.head.appendChild(st);
+  var raf = 0;
+  function tick() { raf = 0; chips(); placeCharts(); }
+  try {
+    new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var mu = muts[i];
+        if (mu.type === 'characterData') renameIn(mu.target);
+        else for (var j = 0; j < mu.addedNodes.length; j++) renameIn(mu.addedNodes[j]);
+      }
+      if (!raf) raf = requestAnimationFrame(tick);
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  } catch (e) {}
+  window.addEventListener('hashchange', function () { var b = document.getElementById('wfxchips'); if (b) b.removeAttribute('data-k'); chips(); });
+  var n = 0, iv = setInterval(function () { n++; if (wrap() || n > 200) clearInterval(iv); }, 150);
+  renameIn(document.body); chips();
+  if (document.title && /Ask the Hub/.test(document.title)) document.title = fix(document.title);
+  window.wfx = { where: where, chart: chartHtml, pending: pending };
+})();
+
+</script>
+<script>
+/* Welfare Avenue: wave431, the Website link's logo (18/12/26). Steel: "the website logo needs to be rethought as well". Our front door, open,
+   the light on inside and a heart in the doorway, on a purple tile, in the apps drawer and the phone menu. */
+(function(){
+  if (window.__w431d) return; window.__w431d = true;
+  var MK = "<g transform=\"translate(7 7) scale(.86)\"><path d=\"M22 84 V44 A28 28 0 0 1 78 44 V84 Z\" fill=\"#FFFAF2\"/><path d=\"M30 84 V45 A20 20 0 0 1 70 45 V84 Z\" fill=\"#DCA527\"/><path d=\"M30 46 L45 39.5 V90 L30 84 Z\" fill=\"#103F39\"/><circle cx=\"41\" cy=\"65\" r=\"2.2\" fill=\"#DCA527\"/><path d=\"M24 40.5C8 29 5.5 14.5 14.5 11c5-1.5 8.5 2.5 9.5 7 2-5 6-9 11-7 8.5 4 4 18.5-11 29.5z\" fill=\"#6F64AB\" transform=\"translate(45.78 46.45) scale(0.5312)\"/><rect x=\"16\" y=\"83\" width=\"68\" height=\"7\" rx=\"3.5\" fill=\"#FFFAF2\"/></g>", BG = '#6F64AB';
+  function paint() {
+    var ts = document.querySelectorAll('[data-w153ext="website"] .w153ai,[data-w163ext="website"] .t');
+    for (var i = 0; i < ts.length; i++) {
+      var t = ts[i]; if (t.getAttribute('data-w431d')) continue;
+      var old = t.querySelectorAll('svg'); for (var j = 0; j < old.length; j++) old[j].parentNode.removeChild(old[j]);
+      t.insertAdjacentHTML('afterbegin', '<svg class="w413mk" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:100%;height:100%;display:block">' + MK + '</svg>');
+      t.setAttribute('data-w431d', '1'); t.classList.add('w413on'); t.style.background = BG; t.style.overflow = 'hidden';
+    }
+  }
+  try { if (window.WA_APP && WA_APP.links) WA_APP.links.forEach(function (l) { if (l.id === 'website') l.color = BG; }); } catch (e) {}
+  var raf = 0;
+  try { new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+  paint();
+})();
+</script>
