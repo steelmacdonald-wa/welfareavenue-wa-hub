@@ -32,6 +32,7 @@
 //   test address, or a test run's own team address, gets an automation's email; anything else is cancelled with the
 //   reason, and campaigns wait as before. Also fixed: a {{placeholder}} typed inside a message (headline, body, button)
 //   is now filled like the subject (wave155 inserted those words without filling them).
+// v12 (wave406): blocks in written messages; campaign_schedule, campaign_unschedule, campaign_due (cron); copies to teammates (cc_team); people added by hand.
 // v11 (wave401): a [photo: link | words] line in a written message becomes a photo (one, or two or three side by side).
 // v10 (wave400): campaign_test sends to several teammates at once (people or whole teams), never outside the team.
 // v2: campaigns (campaign_check, campaign_queue, campaign_pump, campaign_cancel, campaign_test), the volunteer kind,
@@ -282,13 +283,30 @@ function photoLines(html: string): string {
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 20px;"><tr>${cells}</tr></table>`;
   });
 }
+/* v12 (wave406, 17/12/26, Steel chose "build it from blocks"): in a written message, a paragraph that is
+   ## words                 a heading           > words      a quote          ---   a divider
+   [button: label | https://...]  a gold button     lines that all start with "- "  a list
+   becomes that block; the layout's own styles (styleInner) dress it. Anything else stays a paragraph. */
+function blockLines(html: string): string {
+  return String(html || '').replace(/<p>([\s\S]*?)<\/p>/g, (m, inner: string) => {
+    const t = String(inner).trim();
+    let x: RegExpMatchArray | null;
+    if ((x = t.match(/^##\s+(.+)$/))) return '<h2>' + x[1] + '</h2>';
+    if (/^-{3,}$/.test(t)) return '<hr>';
+    if ((x = t.match(/^\[button:\s*([^|\]]+?)\s*\|\s*(https:\/\/[^\s\]<>"]+)\s*\]$/i))) return '<a class="btn" href="' + x[2].replace(/"/g, '') + '">' + x[1] + '</a>';
+    if ((x = t.match(/^&gt;\s?([\s\S]+)$/))) return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;"><tr><td style="border-left:3px solid ${GOLD};padding:4px 0 4px 16px;font-family:${HEAD};font-weight:500;font-size:22px;line-height:28px;color:${GREEN};">` + x[1].replace(/<br>&gt;\s?/g, '<br>') + '</td></tr></table>';
+    const lines = t.split(/<br\s*\/?>/);
+    if (lines.length && lines.every(l => /^\s*[-\u2022]\s+\S/.test(l))) return '<ul>' + lines.map(l => '<li>' + l.replace(/^\s*[-\u2022]\s+/, '') + '</li>').join('') + '</ul>';
+    return m;
+  });
+}
 async function render(tpl: any, c: any, extra: Record<string, string>, cfg: Record<string, string>, unsub: string, basis?: string | null) {
   const base = { ...contactVars(c, cfg), ...extra };
   const reason = reasonLine(tpl.kind, basis, c ? c.language : null);   /* v7 (wave282): the footer's reason follows the basis */
   /* v3: a placeholder typed inside the message itself ({{first_name|there}} in a campaign's or an automation's words) */
   const vars: Record<string, string> = { ...base };
   for (const k of ['headline', 'body_text', 'cta_label', 'cta_url']) if (vars[k]) vars[k] = fill(vars[k], base, false);
-  if (vars.body_html) vars.body_html = photoLines(fill(vars.body_html, base, true));   /* v11: [photo: link | words] lines become photos */
+  if (vars.body_html) vars.body_html = blockLines(photoLines(fill(vars.body_html, base, true)));   /* v11: photo lines; v12: heading, button, quote, list and divider lines */
   const subject = fill(tpl.subject, vars, false).replace(/\s+/g, ' ').trim();
   const preheader = fill(tpl.preheader || '', vars, false).trim();
   const inner = styleInner(fill(tpl.html_body, vars, true));
@@ -788,10 +806,31 @@ Deno.serve(async (req: Request) => {
       const out = await deliver({ c, to, tpl, vars: cleanVars(body.vars), cfg, kind, isTest: false, basis: p.basis, who, content: { route: body.route ? String(body.route) : null, reply: body.reply_to ? String(body.reply_to) : null } });
       return json({ ...out, basis: p.basis }, out.error && !out.send_id ? 400 : 200);
     }
-    if (action === 'campaign_check' || action === 'campaign_queue' || action === 'campaign_test' || action === 'campaign_cancel') {
+    /* v12: scheduled Sends whose time has come (the cron, x-wa-secret) */
+    if (action === 'campaign_due') {
+      if (who.who !== 'automation') return json({ error: 'forbidden' }, 403);
+      const { data: due } = await svc.from('crm_campaigns').select('id').eq('status', 'scheduled').lte('scheduled_at', new Date().toISOString()).order('scheduled_at').limit(5);
+      const done: unknown[] = [];
+      for (const d of (due || []) as { id: number }[]) {
+        const r = await fetch(SUPABASE_URL + '/functions/v1/mail-send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-wa-secret': req.headers.get('x-wa-secret') || '', Authorization: 'Bearer ' + ANON_KEY }, body: JSON.stringify({ action: 'campaign_queue', campaign_id: d.id }) });
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) await svc.from('crm_campaigns').update({ status: 'draft', updated_at: new Date().toISOString() }).eq('id', d.id).eq('status', 'scheduled');
+        done.push({ id: d.id, ok: r.ok, error: b.error || null });
+      }
+      return json({ ok: true, done });
+    }
+    if (action === 'campaign_unschedule') {
+      const id = Number(body.campaign_id);
+      const { data: k0 } = await svc.from('crm_campaigns').select('id,status').eq('id', id).maybeSingle();
+      if (!k0 || k0.status !== 'scheduled') return json({ error: 'This Send is not scheduled.' }, 400);
+      await svc.from('crm_campaigns').update({ status: 'draft', scheduled_at: null, updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', id);
+      await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(id), field: 'status', old_value: 'scheduled', new_value: 'draft (unscheduled)', changed_by: who.email });
+      return json({ ok: true });
+    }
+    if (action === 'campaign_check' || action === 'campaign_queue' || action === 'campaign_test' || action === 'campaign_cancel' || action === 'campaign_schedule') {
       const k = await campaignById(Number(body.campaign_id)); if (!k) return json({ error: 'no such campaign' }, 404);
       if (action === 'campaign_cancel') {
-        if (!['queued', 'sending', 'draft'].includes(k.status)) return json({ error: 'this campaign is ' + k.status }, 400);
+        if (!['queued', 'sending', 'draft', 'scheduled'].includes(k.status)) return json({ error: 'this campaign is ' + k.status }, 400);
         const up = await svc.from('crm_email_sends').update({ status: 'cancelled', claimed_at: null }).eq('campaign_id', k.id).eq('status', 'queued').select('id');
         await svc.from('crm_campaigns').update({ status: 'cancelled', cancelled_at: new Date().toISOString(), updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', k.id);
         await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: k.status, new_value: 'cancelled (' + ((up.data || []).length) + ' waiting sends cancelled)', changed_by: who.email });
@@ -822,8 +861,8 @@ Deno.serve(async (req: Request) => {
         if (want.length === 1) return json(last, failed.length ? 400 : 200);
         return json({ ok: sent.length > 0, sent: sent.length, to: sent.join(', '), failed, error: !sent.length && failed.length ? failed[0].error : undefined }, sent.length ? 200 : 400);
       }
-      /* v9 (wave391, 16/12/26): a Send goes to its lists and its tags (crm_campaign_audience); any one of them is enough */
-      if (!k.list_id && !(k.audience_lists || []).length && !(k.audience_tags || []).length) return json({ error: 'pick a list or a tag first' }, 400);
+      /* v9 (wave391, 16/12/26): a Send goes to its lists and its tags (crm_campaign_audience); any one of them is enough. v12: or people added by hand */
+      if (!k.list_id && !(k.audience_lists || []).length && !(k.audience_tags || []).length && !(k.include_contacts || []).length) return json({ error: 'pick a list, a tag or people first' }, 400);
       if (!String(k.subject || '').trim()) return json({ error: 'a subject is needed' }, 400);
       const a = await audience(k);
       const u = await usage(cfg);
@@ -832,8 +871,21 @@ Deno.serve(async (req: Request) => {
       const summary = { audience: a.rows.length, eligible: a.ok.length, held: a.held.length, duplicates: a.dupes, why: a.why, mode: live ? 'live' : 'test', usage: u,
         per_day: Number(cfg.mail_campaign_daily_cap || cfg.mail_daily_cap || 0) || null, days: Math.max(1, Math.ceil(a.ok.length / perDay)) };
       if (action === 'campaign_check') return json({ ...summary, first_contacts: await firstContacts(who, a.rows) });   /* v7 (wave282) */
-      /* campaign_queue */
-      if (k.status !== 'draft') return json({ error: 'this campaign is ' + k.status }, 400);
+      /* v12: schedule for later (live mode only; the cron's campaign_due queues it when the time comes) */
+      if (action === 'campaign_schedule') {
+        if (k.status !== 'draft') return json({ error: 'this Send is ' + k.status }, 400);
+        if (!live) return json({ ...summary, error: 'The Hub is in test mode: nothing can be scheduled until an admin switches the mode to live.' }, 403);
+        if (!a.ok.length) return json({ ...summary, error: 'nobody on this Send can receive it' }, 400);
+        const at = new Date(String(body.at || ''));
+        if (isNaN(at.getTime()) || at.getTime() < Date.now() + 60000) return json({ error: 'Pick a time at least a minute from now.' }, 400);
+        if (at.getTime() > Date.now() + 90 * 86400000) return json({ error: 'A Send can be scheduled up to 90 days ahead.' }, 400);
+        await svc.from('crm_campaigns').update({ status: 'scheduled', scheduled_at: at.toISOString(), audience: a.rows.length, eligible: a.ok.length, held: a.held.length, updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', k.id);
+        await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: 'draft', new_value: 'scheduled for ' + at.toISOString() + ' (' + a.ok.length + ' people now)', changed_by: who.email });
+        return json({ ...summary, ok: true, scheduled_at: at.toISOString() });
+      }
+      /* campaign_queue (now, or a scheduled one when its time comes: caller automation) */
+      if (k.status === 'scheduled' && who.who !== 'automation') return json({ error: 'This Send is scheduled. Unschedule it first to send it now.' }, 400);
+      if (k.status !== 'draft' && k.status !== 'scheduled') return json({ error: 'this campaign is ' + k.status }, 400);
       if (!live) return json({ ...summary, error: 'The Hub is in test mode: a campaign goes out once an admin switches the mode to live in the Email tab. Send yourself a test meanwhile.', status: 'blocked' }, 403);
       if (!a.ok.length) return json({ ...summary, error: 'nobody on this list can receive it' }, 400);
       const base = { template_key: k.template_key || 'newsletter', kind: campaignContent(k, tpl).kind, is_test: false, campaign_id: k.id, created_by: who.email, meta: { campaign: k.name, caller: who.email } };
@@ -842,9 +894,20 @@ Deno.serve(async (req: Request) => {
       for (let i = 0; i < queued.length; i += 500) { const ins = await svc.from('crm_email_sends').insert(queued.slice(i, i + 500)); if (ins.error) return json({ error: 'queue: ' + ins.error.message }, 500); }
       for (let i = 0; i < heldRows.length; i += 500) await svc.from('crm_email_sends').insert(heldRows.slice(i, i + 500));
       await svc.from('crm_campaigns').update({ status: 'sending', queued_at: new Date().toISOString(), audience: a.rows.length, eligible: a.ok.length, held: a.held.length, updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', k.id);
-      await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: 'draft', new_value: 'sending: ' + a.ok.length + ' queued, ' + a.held.length + ' held back', changed_by: who.email });
+      await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: k.status, new_value: 'sending: ' + a.ok.length + ' queued, ' + a.held.length + ' held back', changed_by: who.who === 'automation' ? 'schedule (' + (k.updated_by || k.created_by || '') + ')' : who.email });
+      /* v12: a copy to the teammates picked on the Send (team addresses only), marked as a test */
+      const copies: string[] = [];
+      if ((k.cc_team || []).length) {
+        const tm = await svc.from('team_members').select('email').eq('active', true);
+        const team = new Set(((tm.data || []) as { email: string | null }[]).map(r => String(r.email || '').toLowerCase()));
+        for (const to of [...new Set(((k.cc_team || []) as string[]).map(e => String(e).toLowerCase()))].slice(0, 10)) {
+          if (!team.has(to)) continue;
+          const out = await deliver({ c: await contactByEmail(to), to, tpl, vars: campaignContent(k, tpl).vars, cfg, kind: campaignContent(k, tpl).kind, isTest: true, basis: 'team copy of campaign ' + k.id, who, content: campaignContent(k, tpl), campaignId: k.id });
+          if (!out.error || out.send_id) copies.push(to);
+        }
+      }
       const first = await pump(cfg, who, 5);
-      return json({ ...summary, queued: queued.length, first });
+      return json({ ...summary, queued: queued.length, first, copies });
     }
     if (action === 'receipt') {
       /* v5 (wave185): the thank-you with the official receipt attached. v7 (wave282): anyone who passes wa_can('gifts_edit') (Email it), or the automation. */
