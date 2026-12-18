@@ -32,6 +32,7 @@
 //   test address, or a test run's own team address, gets an automation's email; anything else is cancelled with the
 //   reason, and campaigns wait as before. Also fixed: a {{placeholder}} typed inside a message (headline, body, button)
 //   is now filled like the subject (wave155 inserted those words without filling them).
+// v11 (wave401): a [photo: link | words] line in a written message becomes a photo (one, or two or three side by side).
 // v10 (wave400): campaign_test sends to several teammates at once (people or whole teams), never outside the team.
 // v2: campaigns (campaign_check, campaign_queue, campaign_pump, campaign_cancel, campaign_test), the volunteer kind,
 //   a sender per campaign (any @domain address), a daily cap for Resend's free plan (mail_daily_cap, mail_campaign_daily_cap),
@@ -264,13 +265,30 @@ function cleanVars(v: unknown): Record<string, string> {
   if (v && typeof v === 'object') for (const [k, val] of Object.entries(v as Record<string, unknown>)) if (/^[a-zA-Z0-9_]{1,40}$/.test(k) && val != null) out[k] = String(val).slice(0, 8000);
   return out;
 }
+/* v11 (wave401, 17/12/26, Steel: "allow photos to be added to emails we create anywhere in the CRM"): a line of the message that reads
+   [photo: https://... | what it shows] becomes the photo, full width; two or three such lines together (no blank line between) sit side
+   by side. Only https links. The words after | are the photo's alt text. Written by the Hub's Add a photo button in a Send's or an
+   automation's message; the plain-text copy simply leaves the photo out. */
+const PHOTO_RE = /\[photo:\s*(https:\/\/[^\s|\]<>"]+)\s*(?:\|\s*([^\]<>]*))?\]/gi;
+function photoLines(html: string): string {
+  return String(html || '').replace(/<p>((?:\s*\[photo:[^\]]*\]\s*(?:<br>)?)+)<\/p>/gi, (_m, inner: string) => {
+    const items: { src: string; alt: string }[] = [];
+    String(inner).replace(PHOTO_RE, (_x, src: string, alt?: string) => { items.push({ src: src.replace(/&amp;/g, '&'), alt: String(alt || '').trim() }); return ''; });
+    if (!items.length) return _m;
+    const one = items.slice(0, 3);
+    const w = one.length === 1 ? 528 : Math.floor((528 - (one.length - 1) * 10) / one.length);
+    const cells = one.map((it, i) => `<td valign="top" width="${w}" style="padding:0 ${i < one.length - 1 ? 10 : 0}px 0 0;line-height:0;">` +
+      `<img src="${esc(it.src)}" width="${w}" alt="${esc(it.alt)}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;border-radius:8px;"></td>`).join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 20px;"><tr>${cells}</tr></table>`;
+  });
+}
 async function render(tpl: any, c: any, extra: Record<string, string>, cfg: Record<string, string>, unsub: string, basis?: string | null) {
   const base = { ...contactVars(c, cfg), ...extra };
   const reason = reasonLine(tpl.kind, basis, c ? c.language : null);   /* v7 (wave282): the footer's reason follows the basis */
   /* v3: a placeholder typed inside the message itself ({{first_name|there}} in a campaign's or an automation's words) */
   const vars: Record<string, string> = { ...base };
   for (const k of ['headline', 'body_text', 'cta_label', 'cta_url']) if (vars[k]) vars[k] = fill(vars[k], base, false);
-  if (vars.body_html) vars.body_html = fill(vars.body_html, base, true);
+  if (vars.body_html) vars.body_html = photoLines(fill(vars.body_html, base, true));   /* v11: [photo: link | words] lines become photos */
   const subject = fill(tpl.subject, vars, false).replace(/\s+/g, ' ').trim();
   const preheader = fill(tpl.preheader || '', vars, false).trim();
   const inner = styleInner(fill(tpl.html_body, vars, true));
