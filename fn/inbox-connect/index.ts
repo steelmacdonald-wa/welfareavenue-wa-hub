@@ -25,6 +25,7 @@
 //   brief {contact_id | partner_id}   (any CRM staff) a short summary of the touchpoints on record, from those records only
 //   send {to[], cc[], subject, text, contact_id?, partner_id?, reply_to?}   (v5, wave393) send from the owner's own Gmail (needs the
 //                             gmail.send permission); reply_to is a touchpoint id to answer in its thread; the send is logged as a touchpoint
+// v7 (wave404): a listed mailbox (info@) can be read through the Hub's service account, like mail-pull reads hub@ (action delegate, admins).
 // v6 (wave403, 17/12/26): shared mailboxes (info@) run by an admin: action shared, and {mailbox} on start, status, sync, pause, resume, disconnect, skip.
 // v5 (16/12/26, Steel): "look back as early as 2020" (crm_inboxes.since), "It should read all my emails I've received and sent": the
 //   people an inbox meets who are not in the CRM are added as contacts (wa393_inbox_contact: no automation, no list, same address
@@ -117,7 +118,31 @@ async function sharedStatus(email: string) {
 }
 
 /* ---- Google ---- */
-async function accessToken(inboxId: number): Promise<string> {
+/* v7 (wave404, 17/12/26, Steel: "connect info@ similar to how hub@ is ... info@ is a user that receives all our external emails"):
+   a mailbox marked delegated (crm_inboxes.scopes = 'delegated', only for the app_config crm_inbox_shared list) is read through the
+   Hub's Google service account with domain-wide delegation, as mail-pull reads hub@: no person signs in or consents. Read only. */
+const DTOK: Record<string, { v: string; exp: number }> = {};
+function b64u(bytes: Uint8Array): string { let x = ''; for (const b of bytes) x += String.fromCharCode(b); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+async function delegatedToken(subject: string): Promise<string> {
+  const hit = DTOK[subject]; if (hit && Date.now() < hit.exp - 60000) return hit.v;
+  const { data: key } = await svc.rpc('get_secret', { secret_name: 'GOOGLE_SA_KEY' });
+  if (!key) throw new Error('the Hub\'s Google service account is not set up');
+  const sa = JSON.parse(String(key)), now = Math.floor(Date.now() / 1000), enc = new TextEncoder();
+  const input = b64u(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))) + '.' + b64u(enc.encode(JSON.stringify({ iss: sa.client_email, sub: subject, scope: 'https://www.googleapis.com/auth/gmail.readonly', aud: sa.token_uri, iat: now, exp: now + 3600 })));
+  const der = Uint8Array.from(atob(String(sa.private_key).replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
+  const k = await crypto.subtle.importKey('pkcs8', der.buffer as ArrayBuffer, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', k, enc.encode(input)));
+  const res = await fetch(sa.token_uri, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: input + '.' + b64u(sig) }) });
+  const b = await res.json().catch(() => null);
+  if (!b?.access_token) throw new Error('delegation for ' + subject + ' failed: ' + clip(JSON.stringify(b), 160));
+  DTOK[subject] = { v: b.access_token, exp: Date.now() + (b.expires_in || 3600) * 1000 };
+  return b.access_token;
+}
+async function accessToken(inboxId: number, inbox?: { email: string; scopes?: string | null }): Promise<string> {
+  if (inbox && inbox.scopes === 'delegated') {
+    if (!(await sharedList()).includes(inbox.email)) throw new Error('not a delegated mailbox');
+    return await delegatedToken(inbox.email);
+  }
   const { data } = await svc.from('crm_inbox_secrets').select('refresh_token').eq('inbox_id', inboxId).maybeSingle();
   if (!data) throw new Error('not connected');
   const res = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -200,7 +225,7 @@ async function syncInbox(inbox: Inbox, max: number, dry = false): Promise<Record
   /* dry (a trial read, the owner only): nothing is written and no model reads anything; the owner sees, thread by thread, what would be kept and why the rest is left out */
   const preview: Array<{ subject: string; keep: boolean; why: string }> = [];
   const out = (subject: string, why: string) => { if (dry) preview.push({ subject, keep: false, why }); };
-  const token = await accessToken(inbox.id);
+  const token = await accessToken(inbox.id, inbox);
   const [{ data: skips }, { data: board }, { data: cands }, { data: mates }] = await Promise.all([
     svc.from('crm_inbox_skips').select('kind, value').eq('inbox_id', inbox.id),
     svc.from('board_viewers').select('email'),
@@ -344,7 +369,7 @@ async function sendMail(ib: Inbox, b: any): Promise<Record<string, unknown>> {
   const blocked = ((known || []) as Array<{ full_name: string; do_not_contact: boolean; email_status: string; merged_into: number | null }>)
     .filter(c => !c.merged_into && (c.do_not_contact || c.email_status === 'bounced' || c.email_status === 'complained'));
   if (blocked.length) return { error: blocked.map(c => c.full_name).join(', ') + (blocked.length === 1 ? ' is' : ' are') + ' marked do not contact or their address does not work, so the Hub will not send this.' };
-  const token = await accessToken(ib.id);
+  const token = await accessToken(ib.id, ib);
   // a reply goes in the same Gmail thread when the thread is in this inbox
   let threadId = '', inReply = '', refs = '', subj = subject;
   if (b.reply_to) {
@@ -461,6 +486,15 @@ Deno.serve(async (req) => {
     if (action === 'shared') {
       if (!(await isAdmin(who.auth))) return json({ mailboxes: [] });
       return json({ mailboxes: await Promise.all(shared.map(sharedStatus)) });
+    }
+    if (action === 'delegate') {
+      const m = String(body.mailbox || '').trim().toLowerCase();
+      if (!shared.includes(m) || !(await isAdmin(who.auth))) return json({ error: 'Only an admin can switch on a listed mailbox.' }, 403);
+      await delegatedToken(m);   /* fails here, before anything is written, if Google does not allow it */
+      const { data: row, error } = await svc.from('crm_inboxes').upsert({ email: m, member_id: null, status: 'connected', connected_at: new Date().toISOString(), last_error: null, scopes: 'delegated', since: '2000-01-01', history_id: null }, { onConflict: 'email' }).select('id').single();
+      if (error || !row) return json({ error: 'Could not switch it on: ' + clip(error?.message, 120) }, 500);
+      await log(String(row.id), 'connected', 'read through the Hub service account', who.email);
+      return json({ ok: true, id: row.id });
     }
     const mbox = String(body.mailbox || '').trim().toLowerCase();
     if (mbox && mbox !== who.email) {
