@@ -2,6 +2,9 @@
    WA v205 (04/10/26): the Strategy app rebuilt; the organizational goals edited live, Google-Doc style.
    WA v353 (18/11/26, edited in place): live measures, year bubbles with this year's quarters, Key events, contributors,
    projects moving many milestones, a milestone reached celebrated (see wave353's block before goalBodyHtml).
+   WA v414 (18/12/26, edited in place): the page redesigned around how the pieces fit. Overview, This year and The plan;
+   a goal on its own page; any live number in the Hub on any goal (wa414_numbers, strategy_measure_*); milestones and
+   board checkpoints ticked the same way (see wave414's block before repaintGoal).
    Steel (04/10/26): a rebuilt, interactive Strategy app where the organizational goals can be edited live. His decisions:
    - "organizational goals, and departments own projects": the five FY27 to FY31 goals with their yearly milestones;
      department goals are retired as a tier (kept, archived, out of every default view, wins and comments kept; one-time
@@ -68,6 +71,8 @@
   }
   function I(n) {
     var P = {
+      back: '<path d="M19 12H5M11 6l-6 6 6 6"/>', dots: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+      edit: '<path d="M4.5 19.5h3.6L19 8.6a2 2 0 0 0 0-2.9l-.7-.7a2 2 0 0 0-2.9 0L4.5 15.9z"/><path d="M13.8 6.6l3.6 3.6"/>',
       plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', chat: '<path d="M4 5.5h16v10H9l-5 4z"/>',
       clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.1 1.1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.1-1.1"/>',
       star: '<path d="M12 3.5 14.6 9l6 .6-4.5 4 1.3 5.9L12 16.6l-5.4 2.9 1.3-5.9-4.5-4 6-.6z"/>', pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
@@ -450,7 +455,7 @@
       q(db.from('fund_events').select('id,title,season,start_date,end_date,status,lead,partners,project_id,target_min,target_max,raised,goal_id,milestone_id')),
       q(db.from('goal_measures').select('*').order('sort')),
       q(db.from('goal_contributors').select('*').order('sort')),
-      q(db.rpc('wa353_measures'))
+      numbersCall()   /* wave414: the catalogue and every number */
     ]).then(function (r) {
       var all = (r[0].data || []);
       S.err = r[0].error ? (r[0].error.message || String(r[0].error)) : null;
@@ -601,7 +606,8 @@
     try {
       var g = goalOf(P.e, P.id); if (!g) return;
       if (P.e === 'goal' && ['title', 'measure', 'baseline', 'target_fy29', 'target_fy31'].indexOf(P.f) >= 0) paintGlance();
-      if (P.e === 'milestone' && P.f === 'status') { paintProgress(g.id); var ms = byId(S.milestones, P.id), box = document.querySelector('#w205 [data-w205ms="' + P.id + '"]'); if (box && ms) box.classList.toggle('done', ms.status === 'done'); paintGlance(); paintRings(g.id); if (ms && ms.status === 'done') msDone(ms); }
+      if (P.e === 'milestone' && P.f === 'status') { paintProgress(g.id); var ms = byId(S.milestones, P.id), box = document.querySelector('#w205 [data-w205ms="' + P.id + '"]'); if (box && ms) box.classList.toggle('done', ms.status === 'done'); var ss = fieldEl(key('milestone', P.id, 'status')); if (ss && ms) ss.className = ss.className.replace(/\bs-\w+/, 's-' + stKey(ms.status)); paintGlance(); paintRings(g.id); paintChain(g.id); if (ms && ms.status === 'done') msDone(ms); }
+      if (P.e === 'checkpoint' && P.f === 'status') { var cp0 = byId(S.checkpoints, P.id); if (cp0 && cp0.status === 'done') cpDone(cp0); }
       if (P.e === 'goal' && P.f === 'status') { var sel = fieldEl(key('goal', g.id, 'status')); if (sel) sel.className = 'w205stsel s-' + stKey(g.status); }
       if (P.e === 'milestone' && P.f === 'fy') repaintGoal(g.id, true);
       if (P.e === 'checkpoint' || P.e === 'target') { afterYearSave(P); paintYear(); }
@@ -648,6 +654,14 @@
   function onRemote(table, payload) {
     var row = payload.new || {}, ev = payload.eventType;
     if (!row || !row.id) return;
+    if (table === 'goal_measures') {   /* wave414: a number someone else put on a goal, renamed or took off */
+      var gm = byId(S.measures, row.id);
+      if (row.archived_at) { if (gm) S.measures.splice(S.measures.indexOf(gm), 1); }
+      else if (gm) Object.assign(gm, row); else S.measures.push(row);
+      if (S.goalId && String(S.goalId) === String(row.goal_id)) paintNums(row.goal_id); else if (!S.goalId) paintSoon();
+      if (S.drawer && (S.drawer.kind === 'num' || S.drawer.kind === 'numadd')) paintDrawer();
+      return;
+    }
     if (table === 'goals') onRemoteRow('goal', row, ev);
     else if (table === 'goal_milestones') onRemoteRow('milestone', row, ev);
     else if (table === 'goal_paths') onRemoteRow('path', row, ev);
@@ -704,7 +718,7 @@
     if (S.channel || typeof db === 'undefined' || !db || typeof db.channel !== 'function') return;
     try {
       var ch = db.channel('wa205-strategy', { config: { presence: { key: myKey() } } });
-      ['goals', 'goal_milestones', 'goal_paths', 'goal_owners', 'goal_comments', 'projects', 'goal_activities', 'goal_year_targets', 'goal_checkpoints'].forEach(function (t) {
+      ['goals', 'goal_milestones', 'goal_paths', 'goal_owners', 'goal_comments', 'projects', 'goal_activities', 'goal_year_targets', 'goal_checkpoints', 'goal_measures'].forEach(function (t) {
         var opt = { event: '*', schema: 'public', table: t };
         if (t === 'goals') opt.filter = 'department=eq.org';
         ch.on('postgres_changes', opt, function (payload) { try { onRemote(t, payload); } catch (e) { console.warn('wave205 live', e); } });
@@ -802,7 +816,7 @@
       var m = memberById(o.member_id) || { name: 'Someone' };
       var inner = av(m, 24) + '<span data-w198skip>' + E(m.name) + '</span>' + (o.is_lead ? '<span class="lead">Lead</span>' : '') + (o.focus ? '<span class="focus" data-w198skip>' + E(o.focus) + '</span>' : '');
       return can ? '<button type="button" class="w205chip" data-w205owner="' + g.id + ':' + o.member_id + '" aria-label="' + E(m.name) + ': owner options">' + inner + '</button>' : '<span class="w205chip">' + inner + '</span>';
-    }).join('') + (can ? '<button type="button" class="w205chip add" data-w205addowner="' + g.id + '">' + I('plus') + ' Owner</button>' : '') +
+    }).join('') + (can ? '<button type="button" class="w205chip add w414eo" data-w205addowner="' + g.id + '">' + I('plus') + ' Owner</button>' : '') +
       (ownersOf(g.id).length ? '' : '<span style="font-size:12.5px;color:' + MUTED + '">No owner yet.</span>');
   }
   function paintOwners(gid) { var el = document.querySelector('#w205 [data-w205owners="' + gid + '"]'); var g = byId(S.goals, gid); if (el && g) el.innerHTML = ownersHtml(g); paintGlance(); }
@@ -820,27 +834,11 @@
     if (mid == null) n = commentsOf(gid).length;
     return '<button type="button" class="w205cnt' + (n ? ' has' : '') + '" data-w205cmts="' + gid + (mid != null ? ':' + mid : '') + '" aria-label="' + (mid != null ? 'Comments on this milestone' : 'Comments on this goal') + ' (' + n + ')">' + I('chat') + (n ? n : '') + '</button>';
   }
-  function msHtml(m, g) {   /* wave353: projects through project_milestones; the live number; the quarter */
-    var can = canEdit(g);
-    return '<div class="w205ms' + (m.status === 'done' ? ' done' : '') + '" data-w205ms="' + m.id + '"><div class="row">' + stSel('milestone', m, 'status', MS_ST) +
-      ed('milestone', m, 'body', { label: m.fy + ' milestone', ph: 'Write the milestone' }) +
-      (can ? '<button type="button" class="w205rm" data-w205rm="milestone:' + m.id + '" aria-label="Remove this milestone">' + I('x') + '</button>' : '') + '</div>' +
-      msLive(m) + (msReached(m) && m.status !== 'done' && can ? '<button type="button" class="w353reach" data-w353done="' + m.id + '">' + I('check') + ' The number is there: mark it done</button>' : '') +
-      '<div class="w205msft">' + msFootHtml(m, g) + '</div></div>';
-  }
   function pathsHtml(g) {
     var can = canEdit(g), ps = pathsOf(g.id);
     return '<ol class="w205paths">' + ps.map(function (p) {
-      return '<li data-w205path="' + p.id + '">' + ed('path', p, 'body', { label: 'Path', ph: 'Write the path' }) + (can ? '<button type="button" class="w205rm" data-w205rm="path:' + p.id + '" aria-label="Remove this path">' + I('x') + '</button>' : '') + '</li>';
+      return '<li data-w205path="' + p.id + '">' + ed('path', p, 'body', { label: 'Path', ph: 'Write the path' }) + (can ? '<button type="button" class="w205rm w414eo" data-w205rm="path:' + p.id + '" aria-label="Remove this path">' + I('x') + '</button>' : '') + '</li>';
     }).join('') + '</ol>' + (ps.length ? '' : '<p style="font-size:13px;color:' + MUTED + ';margin:0">' + (can ? 'No path yet: add how we get there.' : 'No path written yet.') + '</p>');
-  }
-  function projectsHtml(g) {
-    var ms = {}; msOf(g.id).forEach(function (m) { ms[m.id] = 1; });
-    var ps = projOf(g.id).filter(function (p) { return !(p.milestone_id && ms[p.milestone_id]) && !projMs(p.id).some(function (x) { return ms[x]; }); });   /* wave353 */
-    var all = projOf(g.id);
-    return '<div class="w205projs">' + (ps.length ? ps.map(projChip).join('') : '') +
-      (canComment() ? '<button type="button" class="w205btn sm" data-w205link="' + g.id + '">' + I('link') + ' Link a project</button>' : '') +
-      (all.length ? '' : '<span style="font-size:12.5px;color:' + MUTED + '">' + (canComment() ? 'No project serves this goal yet.' : 'No project linked yet.') + '</span>') + '</div>';
   }
   function paintProjects(gid) {
     var g = byId(S.goals, gid); if (!g) return;
@@ -850,7 +848,7 @@
       box.innerHTML = msFootHtml(m, g);   /* wave353 */
     });
     var c = document.querySelector('#w205 [data-w205pcount="' + gid + '"]'); if (c) c.textContent = projOf(gid).length ? '(' + projOf(gid).length + ')' : '';
-    paintCpFoot(gid);
+    paintCpFoot(gid); paintChain(gid); paintSetup(gid);
   }
   function paintCounts(gid) {
     var b = document.querySelector('#w205 [data-w205cmtsft="' + gid + '"]'); var n = commentsOf(gid).length;
@@ -990,26 +988,10 @@
     var d = Number(x.v) - Number(x.prev); if (!d) return '<span class="w353tr" title="Against the period before">steady</span>';
     return '<span class="w353tr ' + (d > 0 ? 'up' : 'dn') + '" title="Against the period before">' + (d > 0 ? '↑ ' : '↓ ') + fmtN(Math.abs(d), unit) + '</span>';
   }
-  function measuresHtml(g) {
-    var list = measuresOf(g.id); if (!list.length) return '';
-    var asOf = S.mv && S.mv._as_of;
-    return '<div class="w353meas" data-w353meas="' + g.id + '" aria-label="Live measures for goal ' + E(g.number) + '">' + list.map(function (m) {
-      var x = mv(m.key) || {}, tracked = !!S.mv && !S.mvErr && x.tracked !== false && x.v != null, p = tracked && m.target_fy27 != null ? pctOf(x.v, m.target_fy27) : null;
-      return '<div class="w353m' + (m.is_headline ? ' head' : '') + (tracked ? '' : ' off') + '" title="' + E(x.note || m.source || '') + '">' +
-        '<div class="lab">' + E(m.label) + '</div>' +
-        '<div class="num"><b' + (tracked && m.is_headline ? ' data-w353n="' + E(Number(x.v)) + '" data-w353u="' + E(m.unit || '') + '" data-w353k="' + E(m.key) + '"' : '') + '>' + (tracked ? fmtN(x.v, m.unit) : (x.tracked === false ? 'Not tracked yet' : '–')) + '</b>' +
-        (tracked && m.unit && m.unit !== '$' && m.unit !== '%' ? '<small>' + E(m.unit) + '</small>' : '') + (tracked ? trendHtml(x, m.unit) : '') + '</div>' +
-        (p != null ? '<div class="w353bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="' + E(m.label) + ' against the FY27 target"><i style="--p:' + (p / 100) + '"></i></div>' +
-          '<div class="tg">' + (p >= 100 ? 'FY27 target reached: ' : p + '% of ') + fmtN(m.target_fy27, m.unit) + (p >= 100 ? '' : ' for FY27') + '</div>' : '') +
-        '<div class="src"><i class="dot' + (tracked ? ' on' : '') + '"></i>' + (tracked ? 'Live' : 'Waiting') + ' · ' + E(m.source || '') + '</div></div>';
-    }).join('') + '</div>' +
-      (asOf ? '<p class="w353asof">Counted by the Hub ' + E(fmtWhen(asOf)) + '. Hover a number for how it is counted. <button type="button" class="w205link" data-w353refresh="1">Count again</button></p>'
-            : (S.mvErr ? '<p class="w353asof">The live numbers did not load (' + E(clip(S.mvErr, 90)) + ').</p>' : ''));
-  }
   /* the first time the headline numbers show in a visit, they count up to their value (rare: delight is fine) */
   function countUp() {
     if (RM) return;
-    document.querySelectorAll('#w205 .w353m.head b[data-w353n]').forEach(function (b) {
+    document.querySelectorAll('#w205 b[data-w353n]').forEach(function (b) {
       var k = b.getAttribute('data-w353k'), to = Number(b.getAttribute('data-w353n')), u = b.getAttribute('data-w353u');
       if (W353.counted[k] || !(to > 0)) return; W353.counted[k] = 1;
       var t0 = null, D = 900;
@@ -1035,12 +1017,9 @@
     var unit = (measureByKey(m.measure_key) || {}).unit, p = pctOf(x.v, m.target_value) || 0;
     return '<div class="w353ml" title="' + E(x.note || 'Counted live by the Hub') + '"><div class="w353bar sm"><i style="--p:' + (p / 100) + '"></i></div><span>' + fmtN(x.v, unit) + ' of ' + fmtN(m.target_value, unit) + (p >= 100 && m.status !== 'done' ? ' · <b>reached</b>' : ' · live') + '</span></div>';
   }
-  function msFootHtml(m, g) {
-    var can = canEdit(g), cur = m.fy === thisFy();
-    var qSel = cur && can ? '<select class="w353qsel" data-w353q="' + m.id + '" aria-label="The quarter this milestone is due">' + [['', 'This year'], ['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4']].map(function (o) {
-      return '<option value="' + o[0] + '"' + (String(m.quarter || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' : '';
+  function msFootHtml(m, g) {   /* wave414: the quarter moved into the milestone's menu */
     return msProjects(m.id).map(projChip).join('') + cntBtn(g.id, m.id) +
-      (canComment() ? '<button type="button" class="w205cnt" data-w205link="' + g.id + ':' + m.id + '" aria-label="Link a project to this milestone">' + I('link') + '</button>' : '') + qSel;
+      (canComment() ? '<button type="button" class="w205cnt" data-w205link="' + g.id + ':' + m.id + '" aria-label="Link a project to this milestone" title="Link a project to this milestone">' + I('link') + '</button>' : '');
   }
 
   /* the years as bubbles: FY27 to FY29 on view (FY31 when asked for); this year opens into its quarters */
@@ -1064,27 +1043,6 @@
       (has31 ? '<button type="button" class="w353y31" data-w353fy31="1">' + (W353.show31 ? 'Hide FY31' : 'Show FY31 (gated)') + '</button>' : '') + '</div>' +
       '<div class="w353ypanel" data-w353yp="' + g.id + '">' + yearPanelHtml(g, sel) + '</div>';
   }
-  function yearPanelHtml(g, fy) {
-    var ms = msOf(g.id).filter(function (m) { return m.fy === fy; }), can = canEdit(g), now = thisFy();
-    var head = '<div class="w353yh"><b>' + E(fy) + '</b><span>' + E(FY_LABEL[fy] || '') + '</span>' + (fy === 'FY31' ? '<em>Only if the FY29 gate is met</em>' : '') + '</div>';
-    var add = function (q) { return can ? '<button type="button" class="w205addms" data-w205addms="' + g.id + ':' + fy + (q ? ':' + q : '') + '">' + I('plus') + (q ? ' Milestone in Q' + q : ' Add a milestone') + '</button>' : ''; };
-    if (fy !== now) {
-      return head + '<div class="w353list">' + ms.map(function (m) { return msHtml(m, g); }).join('') + '</div>' +
-        (ms.length ? '' : '<p class="w353none">' + (can ? 'No milestone yet.' : 'No milestone for this year.') + '</p>') + add(null);
-    }
-    var Y = yearState(), t = targetOf(g.id, fy), cps = t ? cpsOfTarget(t.id) : [];
-    var top = t ? '<div class="w207yb" data-w207yb="' + g.id + '"><div class="top"><div><div class="w205lab">' + E(fy) + ' target <span class="who" data-w205who="' + E(key('target', t.id, 'body')) + '" hidden></span></div>' + ed('target', t, 'body', { label: fy + ' target', ph: 'Write the target' }) + '</div>' +
-      '<div><div class="w205lab">Owners who report on it <span class="who" data-w205who="' + E(key('target', t.id, 'owners')) + '" hidden></span></div>' + ed('target', t, 'owners', { label: fy + ' owners', ph: 'Who reports on it' }) + '</div></div></div>' : '';
-    var cols = [1, 2, 3, 4].map(function (q) {
-      var c = cps.filter(function (x) { return x.quarter === q; })[0], list = ms.filter(function (m) { return Number(m.quarter) === q; }), isNow = Y.fy === fy && Y.quarter === q;
-      return '<div class="w353q' + (isNow ? ' now' : '') + '" data-w353qcol="' + q + '"><div class="qh"><b>Q' + q + '</b><span>' + E(Q_SPAN[q]) + '</span>' + (isNow ? '<em>Now</em>' : '') + '</div>' +
-        (c ? cpHtml(c, g, Y) : '') + list.map(function (m) { return msHtml(m, g); }).join('') + add(q) + '</div>';
-    }).join('');
-    var any = ms.filter(function (m) { return !m.quarter; });
-    return head + top + '<div class="w353qs">' + cols + '</div>' +
-      '<div class="w353any"><div class="w205lab">Any time in ' + E(fy) + '</div><div class="w353list">' + any.map(function (m) { return msHtml(m, g); }).join('') + '</div>' +
-      (any.length ? '' : '<p class="w353none">Every ' + E(fy) + ' milestone sits in a quarter.</p>') + add(null) + '</div>';
-  }
   function paintYears(gid) {
     var g = byId(S.goals, gid), box = document.querySelector('#w205 [data-w205years="' + gid + '"]'); if (!g || !box) return;
     var keep = {}; box.querySelectorAll('[data-w205k]').forEach(function (el) { var k = el.getAttribute('data-w205k'); if (S.dirty[k] || S.conflict[k]) keep[k] = el.value; });
@@ -1103,32 +1061,6 @@
       var sm = b.querySelector('.t small'), sm2 = n.querySelector('.t small'); if (sm && sm2) sm.textContent = sm2.textContent;
     });
   }
-  function celebrate(el) {
-    try {
-      if (!el) return;
-      el.classList.remove('w353pop'); void el.offsetWidth; el.classList.add('w353pop');
-      setTimeout(function () { el.classList.remove('w353pop'); }, 700);
-      if (RM) return;
-      var r = el.getBoundingClientRect(), box = document.createElement('div'); box.className = 'w353burst'; box.setAttribute('aria-hidden', 'true');
-      box.style.left = (r.left + 20) + 'px'; box.style.top = (r.top + Math.min(r.height, 44) / 2) + 'px';
-      var cols = [GOLD, TEAL, GREEN, '#F0CF73', PURPLE];
-      for (var i = 0; i < 14; i++) {
-        var s = document.createElement('i'), a = (Math.PI * 2 * i) / 14 + Math.random() * 0.35, d = 22 + Math.random() * 30;
-        s.style.setProperty('--x', (Math.cos(a) * d).toFixed(1) + 'px'); s.style.setProperty('--y', (Math.sin(a) * d - 6).toFixed(1) + 'px');
-        s.style.background = cols[i % cols.length]; s.style.animationDelay = Math.round(Math.random() * 50) + 'ms';
-        box.appendChild(s);
-      }
-      document.body.appendChild(box); setTimeout(function () { box.remove(); }, 1000);
-    } catch (e) { /* cosmetic */ }
-  }
-  function msDone(m) {
-    var g = byId(S.goals, m.goal_id); if (!g) return;
-    var list = msOf(g.id).filter(function (x) { return x.fy === m.fy; }), done = list.filter(function (x) { return x.status === 'done'; }).length;
-    celebrate(document.querySelector('#w205 [data-w205ms="' + m.id + '"]'));
-    paintRings(g.id);
-    toastS(done === list.length ? 'Every ' + m.fy + ' milestone on goal ' + g.number + ' is done. That is the year.' : 'Milestone reached. ' + m.fy + ' on goal ' + g.number + ': ' + done + ' of ' + list.length + ' done.');
-  }
-
   /* Key events: the fundraising events and drives that feed a goal */
   function evFy(e) {
     var d = e.start_date || e.end_date; if (d) return quarterOf(String(d)).fy;
@@ -1152,19 +1084,6 @@
       '<div class="ef">' + (pj ? projChip(pj) : '') + (ms ? '<span class="w353msref" title="The milestone it serves" data-w198skip>' + I('flag') + E(clip(ms.body, 54)) + '</span>' : '') + '<span class="sp"></span>' +
       (canComment() ? '<button type="button" class="w205cnt" data-w353evlink="' + e.id + '" aria-label="Change what this event serves">' + I('link') + '</button>' : '') +
       '<a class="w205cnt" href="#fund/calendar" aria-label="Open it in the Fundraising app">' + I('ext') + '</a></div></div>';
-  }
-  function eventsHtml(g) {
-    var list = eventsOf(g.id), now = thisFy();
-    if (!list.length && !canComment()) return '';
-    var sortE = function (a, b) { return String(a.start_date || evFy(a) || 'z').localeCompare(String(b.start_date || evFy(b) || 'z')); };
-    var cur = list.filter(function (e) { var f = evFy(e); return !f || f >= now; }).sort(sortE), past = list.filter(function (e) { var f = evFy(e); return f && f < now; }).sort(sortE);
-    var tg = cur.reduce(function (n, e) { return n + Number(e.target_max || e.target_min || 0); }, 0), rz = cur.reduce(function (n, e) { return n + Number(e.raised || 0); }, 0);
-    return '<div class="w205h4"><h4>Key events <span style="font-family:' + BODY + ';font-size:13px;color:' + MUTED + ';text-transform:none">' + (list.length ? '(' + list.length + ')' : '') + '</span></h4>' +
-      '<span style="font-size:12px;color:' + MUTED + '">Fundraising events and drives that feed this goal</span><span class="sp"></span>' +
-      (canComment() ? '<button type="button" class="w205btn sm ghost" data-w353evadd="' + g.id + '">' + I('plus') + ' Link an event</button>' : '') + '</div>' +
-      (cur.length ? '<p class="w353evsum">' + plural(cur.length, 'event') + ' this year and ahead' + (tg ? ' · ' + fmtN(rz, '$') + ' raised of ' + fmtN(tg, '$') + ' in targets so far' : ' · targets still to set') + '</p>' : '') +
-      (cur.length ? '<div class="w353evs">' + cur.map(evCard).join('') + '</div>' : '<p class="w353none">No event feeds this goal yet.</p>') +
-      (past.length ? '<details class="w353past"><summary>Earlier events (' + past.length + ')</summary><div class="w353evs">' + past.map(evCard).join('') + '</div></details>' : '');
   }
   function paintEvents() { S.goals.forEach(function (g) { var el = document.querySelector('#w205 [data-w353evbox="' + g.id + '"]'); if (el) el.innerHTML = eventsHtml(g); }); }
   function eventDrawer(st) {
@@ -1208,10 +1127,10 @@
   function contribHtml(g) {
     var list = contribsOf(g.id), can = canEdit(g);
     if (!list.length && !can) return '';
-    return '<span class="w353cl">Contributors</span>' + list.map(function (c) {
+    return '<span class="w353cl' + (list.length ? '' : ' w414eo') + '">Contributors</span>' + list.map(function (c) {
       var m = memberById(c.member_id) || { name: 'Someone' };
       return '<span class="w205chip">' + av(m, 22) + '<span data-w198skip>' + E(m.name) + '</span>' + (c.focus ? '<span class="focus" data-w198skip>' + E(c.focus) + '</span>' : '') + '</span>';
-    }).join('') + (can ? '<button type="button" class="w205chip add" data-w353contrib="' + g.id + '">' + I(list.length ? 'people' : 'plus') + (list.length ? ' Contributors' : ' Contributor') + '</button>' : '');
+    }).join('') + (can ? '<button type="button" class="w205chip add w414eo" data-w353contrib="' + g.id + '">' + I(list.length ? 'people' : 'plus') + (list.length ? ' Contributors' : ' Contributor') + '</button>' : '');
   }
   function paintContribs(gid) { var el = document.querySelector('#w205 [data-w353contribs="' + gid + '"]'), g = byId(S.goals, gid); if (el && g) el.innerHTML = contribHtml(g); }
   function contribDrawer(st) {
@@ -1267,9 +1186,15 @@
     }
     if ((el = t.closest('[data-w353fy31]'))) { flushAll(); W353.show31 = !W353.show31; lsSet('w353show31', W353.show31 ? '1' : null); S.goals.forEach(function (g) { paintYears(g.id); }); return true; }
     if ((el = t.closest('[data-w353refresh]'))) {
-      el.disabled = true; el.textContent = 'Counting…';
-      Promise.resolve(db.rpc('wa353_measures')).then(function (r) { if (r && r.error) throw r.error; S.mv = (r && r.data) || {}; S.mvErr = null; paint(); toastS('Counted again.'); })
-        .catch(function (x) { el.disabled = false; el.textContent = 'Count again'; toastS('Not counted: ' + errText(x)); });
+      el.disabled = true; el.textContent = 'Counting\u2026';
+      document.querySelectorAll('#w205 .w353meas,#w205 .w414band').forEach(function (x) { x.classList.add('counting'); });   /* the numbers stay readable while the Hub counts */
+      numbersCall().then(function (r) {
+        if (!r || r.error || !r.data) throw (r && r.error) || new Error('The Hub did not answer');
+        S.mv = r.data; S.mvErr = null;
+        if (S.goalId && byId(S.goals, S.goalId)) paintNums(S.goalId); else paint();
+        if (S.drawer && (S.drawer.kind === 'num' || S.drawer.kind === 'numadd')) paintDrawer();
+        toastS('Counted again.');
+      }).catch(function (x) { document.querySelectorAll('#w205 .w353meas,#w205 .w414band').forEach(function (y) { y.classList.remove('counting'); }); el.disabled = false; el.textContent = 'Count again'; toastS('Not counted: ' + errText(x)); });
       return true;
     }
     if ((el = t.closest('[data-w353done]'))) {
@@ -1320,36 +1245,594 @@
   }
   /* ---------- end of wave353's block ---------- */
 
-  function goalBodyHtml(g) {
-    return '<div class="w205prog" data-w205prog="' + g.id + '">' + progHtml(g) + '</div>' + measuresHtml(g) +
-      '<div class="w205two"><div class="w205smart"><div class="w205lab">SMART <span class="who" data-w205who="' + E(key('goal', g.id, 'detail')) + '" hidden></span></div>' + ed('goal', g, 'detail', { label: 'SMART statement', ph: 'Write the goal as the board will read it' }) + '</div>' +
-      '<div><div class="w205lab">Why <span class="who" data-w205who="' + E(key('goal', g.id, 'why')) + '" hidden></span></div>' + ed('goal', g, 'why', { label: 'Why', ph: 'Why this goal matters' }) + '</div></div>' +
+  var W414CSS = "#w205{font-variant-numeric:tabular-nums}#w205 .w414top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:2px 0 16px}#w205 .w414top .crumb{font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:$PURPLE;margin-bottom:4px}#w205 .w414top h1{font-size:40px;line-height:1;text-transform:uppercase}#w205 .w414scope{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0;font-size:14px;color:$MUTED}#w205 .w414scope b{color:$GREEN;font-weight:700}#w205 .w414scope i{width:3px;height:3px;border-radius:50%;background:rgba(16,63,57,.35)}#w205 .w414draft{font-size:12px;font-weight:700;color:#6b4d05;background:rgba(220,165,39,.18);border-radius:999px;padding:2px 9px}#w205 .w414seg{position:relative;display:inline-flex;padding:3px;border-radius:999px;background:rgba(16,63,57,.07);margin:0 0 18px;isolation:isolate}#w205 .w414seg button{position:relative;border:0;background:transparent;font:500 13.5px/1 $BODY;color:$GREEN;padding:9px 16px;border-radius:999px;cursor:pointer;white-space:nowrap}#w205 .w414seg button:focus-visible{outline:2px solid $PURPLE;outline-offset:2px}#w205 .w414seg .on{position:absolute;inset:3px;display:flex;border-radius:999px;background:$GREEN;pointer-events:none;clip-path:inset(0 100% 0 0 round 999px);transition:clip-path 240ms $EIO}#w205 .w414seg .on span{font:500 13.5px/1 $BODY;color:$CREAM;padding:9px 16px;white-space:nowrap}#w205 .w414seg.still .on{transition:none}#w205 .w414rows{display:flex;flex-direction:column;gap:10px}#w205 .w414row{display:grid;grid-template-columns:minmax(230px,1.3fr) minmax(210px,1.05fr) 138px minmax(180px,1fr) 18px;align-items:center;gap:26px;width:100%;background:$CREAM;border:1px solid rgba(16,63,57,.1);border-radius:18px;padding:18px 20px 18px 18px;cursor:pointer;text-align:left;color:inherit;font:inherit;transition:background-color 160ms ease,border-color 160ms ease,transform 160ms $E}#w205 .w414row:focus-visible{outline:2px solid $PURPLE;outline-offset:2px}#w205 .w414row:active{transform:scale(.995)}#w205 .w414row .id{display:flex;align-items:center;gap:14px;min-width:0}#w205 .w414row .id .w205num{width:38px;height:38px;font-size:21px}#w205 .w414row h3{font-size:23px;line-height:1.08;text-transform:uppercase;letter-spacing:.2px}#w205 .w414who{display:flex;align-items:center;gap:7px;margin-top:6px;font-size:12.5px;color:$MUTED;min-width:0}#w205 .w414who .avs{display:inline-flex;flex:none}#w205 .w414who .avs > span{margin-left:-6px;border:2px solid $CREAM;border-radius:50%;display:inline-flex}#w205 .w414who .avs > span:first-child{margin-left:0}#w205 .w414who .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#w205 .w414row .kpi{min-width:0}#w205 .w414row .lab{font-size:12.5px;color:$MUTED;line-height:1.3}#w205 .w414row .val{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin:2px 0 7px}#w205 .w414row .val b{font-family:$HEAD;font-size:36px;font-weight:700;line-height:1;color:$GREEN}#w205 .w414row .val small{font-size:12.5px;color:$MUTED}#w205 .w414row .val.off b{font-family:$BODY;font-size:14px;font-weight:500;color:$MUTED}#w205 .w414row .w353bar{height:6px}#w205 .w414row .yr{display:flex;align-items:center;gap:11px}#w205 .w414ring{width:42px;height:42px;transform:rotate(-90deg);flex:none}#w205 .w414ring circle{fill:none;stroke-width:3.6}#w205 .w414ring .bg{stroke:rgba(16,63,57,.11)}#w205 .w414ring .fg{stroke:$TEAL;stroke-linecap:round;stroke-dasharray:97.4;stroke-dashoffset:var(--o,97.4);transition:stroke-dashoffset 800ms $E}#w205 .w414ring.full .fg{stroke:$GOLD}#w205 .w414row .yr b{display:block;font-family:$HEAD;font-size:21px;font-weight:600;line-height:1;color:$GREEN}#w205 .w414row .yr small{font-size:12px;color:$MUTED}#w205 .w414row .nx{min-width:0;font-size:13.5px;line-height:1.35;color:$GROUND}#w205 .w414row .nx small{display:flex;align-items:center;gap:6px;font-size:12px;color:$MUTED;margin-bottom:2px}#w205 .w414row .nx small em{font-style:normal;font-weight:700;color:$FLAG}#w205 .w414row .nx span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#w205 .w414row .go{color:rgba(16,63,57,.4);display:inline-flex;transition:transform 160ms $E,color 160ms ease}#w205 .w414row .go .w205i{transform:rotate(-90deg)}#w205 .w414st{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px;white-space:nowrap;background:rgba(16,63,57,.07);color:$GREEN}#w205 .w414st.s-onTrack,#w205 .w414st.s-done{background:rgba(42,140,122,.14);color:#1d6b5d}#w205 .w414st.s-atRisk,#w205 .w414st.s-delayed{background:rgba(179,64,47,.1);color:$FLAG}#w205 .w414st.s-inProgress{background:rgba(220,165,39,.18);color:#6b4d05}#w205 .w414nextwrap{margin-top:28px}#w205 .w414nextwrap .w207alerts{margin:0}#w205 .w414foot{margin:22px 0 0;font-size:12.5px;color:$MUTED;display:flex;gap:10px;align-items:center;flex-wrap:wrap}#w205 .w414back{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}#w205 .w414back .sp{flex:1}#w205 .w414sw{display:inline-flex;gap:6px}#w205 .w414sw button{border:0;cursor:pointer;background:rgba(16,63,57,.08);color:$GREEN;width:30px;height:30px;font-size:16px;transition:background-color 160ms ease,transform 160ms $E}#w205 .w414sw button.on{background:$GOLD;color:$GROUND;cursor:default}#w205 .w414sw button:active{transform:scale(.94)}#w205 .w414sw button:focus-visible{outline:2px solid $PURPLE;outline-offset:2px}#w205 .w414g{border-radius:24px;margin:0;box-shadow:0 1px 2px rgba(16,63,57,.04),0 18px 40px -28px rgba(16,63,57,.3);transition:box-shadow 200ms ease}#w205 .w414g.editing{box-shadow:0 0 0 2px rgba(220,165,39,.7),0 18px 40px -28px rgba(16,63,57,.3)}#w205 .w414g .w205ghd{padding:26px 30px 0;align-items:center}#w205 .w414g .w205ghd .w205num{width:46px;height:46px;font-size:26px;margin-top:0}#w205 .w414g .w205ed.title{font-size:36px;line-height:1.05}#w205 .w414lede{padding:4px 30px 0 90px;max-width:960px}#w205 .w414lede .w205ed{font-size:16.5px;line-height:1.5}#w205 .w414g .w205owners{padding:10px 30px 0 90px}#w205 .w414g .w205owners.w353contribs{padding-top:6px;margin-top:0}#w205 .w414g .w205gbody{padding:6px 30px 28px}#w205 .w414g .w205gft{padding:14px 30px 16px}#w205 .w414g:not(.editing) .w414eo{display:none !important}#w205 .w414sec{margin-top:32px;scroll-margin-top:84px}#w205 .w414sh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 12px}#w205 .w414sh h4{font-size:21px;text-transform:uppercase}#w205 .w414sh .hint{font-size:13px;color:$MUTED}#w205 .w414sh .sp{flex:1}#w205 .w414sub{display:flex;align-items:baseline;gap:10px;margin:20px 0 8px}#w205 .w414sub h5{margin:0;font:700 13.5px/1.2 $BODY;color:$GREEN}#w205 .w414sub span{font-size:12.5px;color:$MUTED}#w205 .w414sub .sp{flex:1}#w205 .w414setup{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:20px 0 0;padding:11px 14px;border-radius:14px;background:#FFF7E3;border:1px solid rgba(220,165,39,.5)}#w205 .w414setup > b{font-size:13px;color:#6b4d05;margin-right:4px}#w205 .w414setup button{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(16,63,57,.14);background:$CREAM;border-radius:999px;padding:4px 11px 4px 8px;font:500 12.5px/1.2 $BODY;color:$GREEN;cursor:pointer;transition:background-color 160ms ease,transform 160ms $E}#w205 .w414setup button:active{transform:scale(.97)}#w205 .w414setup button .w205i{width:14px;height:14px;color:$TEAL}#w205 .w414setup button.todo{border-color:rgba(220,165,39,.7);background:#fff;font-weight:700}#w205 .w414setup button.todo i{width:9px;height:9px;border-radius:50%;border:2px solid $GOLD;flex:none}#w205 .w414numsec{margin-top:18px}#w205 .w414band{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:0 0 10px;border-radius:20px;background:$GREEN;color:$CREAM;overflow:hidden}#w205 .w414hn{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;padding:20px 26px 18px;cursor:pointer;transition:background-color 160ms ease}#w205 .w414hn.none{cursor:default;align-items:flex-start}#w205 .w414hn.none .w205btn{margin-top:6px;background:$GOLD;border-color:$GOLD;color:$GREEN}#w205 .w414hn:focus-visible{outline:2px solid $GOLD;outline-offset:-4px}#w205 .w414hn .lab{font-size:13px;font-weight:500;color:rgba(255,250,242,.8)}#w205 .w414hn .num{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;transition:opacity 200ms ease}#w205 .w414hn .num b{font-family:$HEAD;font-weight:600;font-size:68px;line-height:.92;font-variant-numeric:tabular-nums;color:$CREAM}#w205 .w414hn .num small{font-size:14px;color:rgba(255,250,242,.75)}#w205 .w414hn.off .num b,#w205 .w414hn.none .num b{font-size:30px;font-weight:500;line-height:1.2}#w205 .w414hn .w353tr{color:$CREAM;background:rgba(255,250,242,.14)}#w205 .w414hn .w353bar{display:block;height:8px;border-radius:99px;background:rgba(255,250,242,.16);margin-top:6px;max-width:620px;overflow:hidden}#w205 .w414hn .w353bar i{background:$GOLD}#w205 .w414hn .tg{font-size:13px;line-height:1.45;color:rgba(255,250,242,.82)}#w205 .w414hn .tg b{font-weight:700;color:$CREAM}#w205 .w414hn .src{display:flex;align-items:center;gap:7px;font-size:12px;color:rgba(255,250,242,.6)}#w205 .w414hn .src .dot{flex:none;width:7px;height:7px;border-radius:50%;background:rgba(255,250,242,.35)}#w205 .w414hn .src .dot.on{background:#49C7A8}#w205 .w414hn.new{animation:w414pop 260ms $E both}#w205 .w414hs{display:flex;align-items:stretch}#w205 .w414hs button{display:flex;flex-direction:column;justify-content:flex-end;gap:5px;min-width:128px;border:0;border-left:1px solid rgba(255,250,242,.12);background:transparent;color:inherit;font:inherit;text-align:left;padding:20px 22px 18px;cursor:pointer;transition:background-color 160ms ease}#w205 .w414hs button:focus-visible{outline:2px solid $GOLD;outline-offset:-4px}#w205 .w414hs b{font-family:$HEAD;font-weight:600;font-size:34px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}#w205 .w414hs small{font-size:12.5px;line-height:1.35;color:rgba(255,250,242,.72);white-space:nowrap}#w205 .w414numft{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}#w205 .w414numft .w353asof{margin:0;flex:1 1 240px}#w205 .w353meas{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0}#w205 .w353meas > :only-child{max-width:360px}#w205 .w353m{font:inherit;text-align:left;cursor:pointer;color:$GROUND;padding:13px 15px 12px;border-radius:16px;gap:6px;transition:background-color 160ms ease,border-color 160ms ease,transform 160ms $E,opacity 200ms ease}#w205 .w353m > span{display:block}#w205 .w353m .num{display:flex}#w205 .w353m .src{display:flex}#w205 .w353m:active{transform:scale(.985)}#w205 .w353m:focus-visible{outline:2px solid $PURPLE;outline-offset:2px}#w205 .w353m .lab{font-size:12.5px;letter-spacing:0;text-transform:none;font-weight:500;line-height:1.3}#w205 .w353m .num b{font-size:30px}#w205 .w353m .tg b{font-weight:700}#w205 .w353m.off .num b{font-weight:500}#w205 .w353m.new{animation:w414pop 260ms $E both}#w205 .w353meas.counting .w353m,#w205 .w414band.counting .w414hn .num{opacity:.55}@keyframes w414pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}#w205 .w414g .w205ms{border-radius:14px;padding:9px 8px 8px 10px;margin:0 0 8px;background:$CREAM;transition:background-color 200ms ease,border-color 200ms ease}#w205 .w414g .w205ms.done{background:rgba(42,140,122,.06);border-color:rgba(42,140,122,.22)}#w205 .w414g .w205ms .row{align-items:flex-start;gap:8px}#w205 .w414g .w205ms .w205ed{font-size:14px;line-height:1.4;padding:2px 4px}#w205 .w414g .w205ms.done .w205ed{color:$MUTED}#w205 select.w414hid{position:absolute !important;width:1px !important;min-width:0 !important;max-width:1px !important;height:1px !important;margin:0 !important;padding:0 !important;border:0 !important;opacity:0 !important;pointer-events:none !important;clip-path:inset(50%)}#w205 .w414ck{flex:none;width:24px;height:24px;margin:1px 0 0;padding:0;border:0;border-radius:50%;background:transparent;color:rgba(16,63,57,.34);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform 140ms $E,color 160ms ease}#w205 .w414ck svg{width:22px;height:22px;overflow:visible}#w205 .w414ck .r{fill:transparent;stroke:currentColor;stroke-width:2;transition:fill 200ms ease,stroke 200ms ease}#w205 .w414ck .c{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:16;stroke-dashoffset:16;transition:stroke-dashoffset 220ms $E}#w205 .w414ck .d{fill:currentColor;opacity:0;transition:opacity 160ms ease}#w205 .w414ck:not([disabled]):active{transform:scale(.88)}#w205 .w414ck[disabled]{cursor:default}#w205 .w414ck:focus-visible{outline:2px solid $PURPLE;outline-offset:2px}#w205 select.s-done + .w414ck{color:$TEAL}#w205 select.s-done + .w414ck .r{fill:$TEAL;stroke:$TEAL}#w205 select.s-done + .w414ck .c{stroke-dashoffset:0}#w205 select.s-inProgress + .w414ck,#w205 select.s-onTrack + .w414ck{color:$GOLD}#w205 select.s-onTrack + .w414ck{color:$TEAL}#w205 select.s-atRisk + .w414ck{color:$FLAG}#w205 select.s-carriedForward + .w414ck{color:$PURPLE}#w205 select.s-carriedForward + .w414ck .r{stroke-dasharray:3 3}#w205 select.s-inProgress + .w414ck .d,#w205 select.s-onTrack + .w414ck .d,#w205 select.s-atRisk + .w414ck .d{opacity:1}#w205 .w414dots{flex:none;border:0;background:transparent;color:#aaa49b;cursor:pointer;border-radius:8px;padding:4px;margin-top:0;display:inline-flex;transition:background-color 160ms ease,color 160ms ease}#w205 .w414dots:focus-visible{outline:2px solid $PURPLE;outline-offset:1px}#w205 .w414meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:3px 0 0 32px;font-size:12px;color:$MUTED}#w205 .w414tag{font-weight:700;color:$PURPLE}#w205 .w414meta .late{font-weight:700;color:$FLAG}#w205 .w414meta .w414stt{font-weight:700}#w205 .w414meta .w207due{font:inherit;font-size:12px;border:1px solid rgba(16,63,57,.18);border-radius:8px;padding:2px 6px;background:#fff;color:$GREEN}#w205 .w414g .w205msft{margin:4px 0 0 30px}#w205 .w414g .w205ms .w205cnt{opacity:.62;transition:opacity 160ms ease}#w205 .w414g .w205ms:hover .w205cnt,#w205 .w414g .w205ms:focus-within .w205cnt{opacity:1}#w205 .w414g .w353ml,#w205 .w414g .w353reach{margin-left:32px}#w205 .w414g .w207cp{border:1px solid rgba(16,63,57,.08)}#w205 .w414g .w353q{border-radius:18px;padding:12px 10px 10px;gap:0}@media (max-width:1320px) and (min-width:621px){#w205 .w414g .w353qs{grid-template-columns:repeat(2,minmax(0,1fr))}}#w205 .w414g .w353q .qh{margin:0 4px 10px}#w205 .w414g .w353q .qh b{font-size:19px}#w205 .w414g .w353q .qh .n{margin-left:auto;font-size:12px;color:$MUTED;flex:none}#w205 .w414g .w353q.past{opacity:.82}#w205 .w414g .w353any{border-radius:18px}#w205 .w414g .w207yb{background:transparent;border:0;padding:0;margin:0 0 12px}#w205 .w414g .w207yb .top{display:grid;grid-template-columns:1.7fr 1fr;gap:18px}#w205 .w414g .w207yb .w205ed{font-size:15px;font-weight:500;color:$GREEN}#w205 .w414g .w205addms{margin-top:2px;border-radius:12px;padding:8px;transition:border-color 160ms ease,color 160ms ease}#w205 .w414g .w205ms.w414lit{animation:w414lit 900ms ease}@keyframes w414lit{0%{box-shadow:0 0 0 0 rgba(220,165,39,.0)}25%{box-shadow:0 0 0 4px rgba(220,165,39,.35)}100%{box-shadow:0 0 0 0 rgba(220,165,39,0)}}#w205 .w414projs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}#w205 .w414pj{display:flex;flex-direction:column;gap:5px;min-width:0;border:1px solid rgba(16,63,57,.1);background:#fff;border-radius:14px;padding:10px 12px;text-align:left;cursor:pointer;font:inherit;color:inherit;transition:background-color 160ms ease,border-color 160ms ease,transform 160ms $E}#w205 .w414pj:active{transform:scale(.985)}#w205 .w414pj:focus-visible{outline:2px solid $PURPLE;outline-offset:2px}#w205 .w414pj .t{display:flex;align-items:center;gap:7px;min-width:0}#w205 .w414pj .t i{width:8px;height:8px;border-radius:50%;flex:none}#w205 .w414pj .t b{font-size:13.5px;color:$GREEN;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#w205 .w414pj small{font-size:12px;color:$MUTED;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#w205 .w414pj .w353bar{height:4px}#w205 .w414pj.w414lit{animation:w414lit 900ms ease}#w205 .w414g .w353evs{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}#w205 .w414g .w353ev{border-radius:14px;padding:10px 12px}#w205 .w414more summary{cursor:pointer;font-size:12.5px;font-weight:700;color:$GREEN;margin:8px 2px;list-style:none;display:inline-flex;align-items:center;gap:6px}#w205 .w414more summary::-webkit-details-marker{display:none}#w205 .w414more summary .w205i{width:14px;height:14px;transition:transform 180ms $E}#w205 .w414more[open] summary .w205i{transform:rotate(180deg)}#w205 .w414paper{border-top:1px solid rgba(16,63,57,.08);padding-top:6px}#w205 .w414paper > summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;padding:14px 0 4px}#w205 .w414paper > summary::-webkit-details-marker{display:none}#w205 .w414paper > summary h4{font-size:21px;text-transform:uppercase}#w205 .w414paper > summary .hint{font-size:13px;color:$MUTED;flex:1}#w205 .w414paper > summary .w205i{transition:transform 180ms $E;color:$MUTED}#w205 .w414paper[open] > summary .w205i{transform:rotate(180deg)}#w205 .w414paper .w207acts{padding:0;margin:14px 0 0}#w205 .w414paper .w205two{margin-top:8px}#w205 .w414arch{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:0 0 8px;border:1px solid rgba(16,63,57,.1);border-radius:18px;overflow:hidden;background:$CREAM}#w205 .w414arch div{padding:16px 16px 15px;border-left:1px solid rgba(16,63,57,.08);position:relative}#w205 .w414arch div:first-child{border-left:0;background:$GREEN;color:$CREAM}#w205 .w414arch b{display:block;font-family:$HEAD;font-size:20px;font-weight:600;text-transform:uppercase;color:$GREEN;line-height:1.1}#w205 .w414arch div:first-child b{color:$CREAM}#w205 .w414arch em{display:block;font-style:normal;font-size:12px;font-weight:700;color:$PURPLE;margin:3px 0 6px}#w205 .w414arch div:first-child em{color:$GOLD}#w205 .w414arch span{display:block;font-size:13px;line-height:1.45;color:$GROUND}#w205 .w414arch div:first-child span{color:rgba(255,250,242,.86)}#w414pop{position:fixed;z-index:900;min-width:236px;max-width:280px;background:$CREAM;border:1px solid rgba(16,63,57,.14);border-radius:14px;padding:6px;box-shadow:0 18px 44px -18px rgba(16,63,57,.45),0 2px 6px rgba(16,63,57,.08);font-family:$BODY;color:$GROUND;transform-origin:var(--ox,100%) var(--oy,0);opacity:0;transform:scale(.96);transition:opacity 150ms $E,transform 150ms $E}#w414pop.open{opacity:1;transform:none}#w414pop.kb{transition:none}#w414pop .g{font-size:11.5px;font-weight:700;color:$MUTED;padding:7px 10px 3px}#w414pop button{display:flex;align-items:center;gap:9px;width:100%;border:0;background:transparent;border-radius:9px;padding:7px 10px;font:500 13.5px/1.25 $BODY;color:$GREEN;text-align:left;cursor:pointer}#w414pop button:focus-visible{outline:2px solid $PURPLE;outline-offset:-2px}#w414pop button[aria-checked=\"true\"]{font-weight:700}#w414pop button .k{width:16px;flex:none;display:inline-flex;color:$TEAL}#w414pop button.danger{color:$FLAG}#w414pop hr{border:0;border-top:1px solid rgba(16,63,57,.1);margin:5px 4px}#w414pop .qs{display:flex;gap:4px;padding:2px 8px 6px}#w414pop .qs button{width:auto;flex:1 0 auto;justify-content:center;padding:6px 8px;border:1px solid rgba(16,63,57,.14);font-size:12.5px;white-space:nowrap}#w414pop .qs button[aria-checked=\"true\"]{background:$GREEN;color:$CREAM;border-color:$GREEN}#w205drawer{transition:transform 200ms $E}#w205drawer.open{transition:transform 340ms $EDR}#w205drawer .w205i{width:16px;height:16px;flex:none;vertical-align:-3px}#w205drawer .w205search input{outline:none;box-shadow:none}#w205drawer .w205search:focus-within{border-color:$PURPLE;box-shadow:0 0 0 3px rgba(111,100,171,.15)}#w205drawer .w414big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:2px 0 6px}#w205drawer .w414big b{font-family:$HEAD;font-size:54px;font-weight:700;line-height:1;color:$GREEN;font-variant-numeric:tabular-nums}#w205drawer .w414big small{font-size:14px;color:$MUTED}#w205drawer .w414facts{margin:10px 0 16px;padding:0;list-style:none;font-size:13.5px;line-height:1.5}#w205drawer .w414facts li{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:6px 0;border-top:1px solid rgba(16,63,57,.08)}#w205drawer .w414facts li span{color:$MUTED}#w205drawer .w414f{display:block;margin:12px 0 0;font-size:12.5px;font-weight:700;color:$GREEN}#w205drawer .w414f input,#w205drawer .w414f select{display:block;width:100%;margin-top:5px;border:1px solid rgba(16,63,57,.2);border-radius:12px;padding:9px 11px;font:500 14.5px/1.2 $BODY;color:$GROUND;background:$CREAM;font-variant-numeric:tabular-nums}#w205drawer .w414f input:focus,#w205drawer .w414f select:focus{outline:none;border-color:$PURPLE;box-shadow:0 0 0 3px rgba(111,100,171,.15)}#w205drawer .w414f small{display:block;font-weight:400;color:$MUTED;margin-top:4px}#w205drawer .w414acts{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}#w205drawer .w414cat{display:flex;flex-direction:column;gap:6px;margin:0 0 6px}#w205drawer .w414n{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;width:100%;border:1px solid rgba(16,63,57,.1);background:$CREAM;border-radius:14px;padding:10px 12px;text-align:left;font:inherit;color:inherit;cursor:pointer;transition:background-color 160ms ease,border-color 160ms ease,transform 160ms $E}#w205drawer .w414n:active{transform:scale(.985)}#w205drawer .w414n:focus-visible{outline:2px solid $PURPLE;outline-offset:2px}#w205drawer .w414n b{font-size:14px;color:$GREEN}#w205drawer .w414n small{grid-column:1;font-size:12px;color:$MUTED;line-height:1.35}#w205drawer .w414n .v{grid-row:1 / span 2;grid-column:2;text-align:right;font-family:$HEAD;font-size:24px;font-weight:600;color:$GREEN;line-height:1;font-variant-numeric:tabular-nums}#w205drawer .w414n .v em{display:block;font:500 11.5px/1.3 $BODY;font-style:normal;color:$MUTED;margin-top:3px}#w205drawer .w414n.on{background:rgba(42,140,122,.08);border-color:rgba(42,140,122,.3);cursor:default}#w205drawer .w414n.on .v em{color:#1d6b5d;font-weight:700}#w205drawer .w414n[disabled]{opacity:.6;cursor:default}@media (hover:hover) and (pointer:fine){#w205 .w414row:hover{background:#fff;border-color:rgba(16,63,57,.22)}#w205 .w414row:hover .go{transform:translateX(3px);color:$GREEN}#w205 .w414seg button:hover{color:#0b2f2a}#w205 .w414sw button:not(.on):hover{background:rgba(16,63,57,.16)}#w205 .w353m:hover{border-color:rgba(16,63,57,.28)}#w205 .w414hn:not(.none):hover,#w205 .w414hs button:hover{background:rgba(255,250,242,.06)}#w205 .w414ck:not([disabled]):hover{color:$GREEN}#w205 select:not(.s-done) + .w414ck:not([disabled]):hover .r{fill:rgba(42,140,122,.14)}#w205 .w414dots:hover{background:rgba(16,63,57,.08);color:$GREEN}#w205 .w414pj:hover{border-color:rgba(16,63,57,.28)}#w205 .w414setup button:hover{background:#fff}#w414pop button:hover{background:rgba(16,63,57,.07)}#w414pop button.danger:hover{background:rgba(179,64,47,.08)}#w414pop .qs button[aria-checked=\"true\"]:hover{background:#0b2f2a}#w205drawer .w414n:not(.on):not([disabled]):hover{background:#fff;border-color:rgba(16,63,57,.28)}}#w205.w414fresh .w414row,#w205.w414fresh .w414nextwrap,#w205.w414fresh .w414g,#w205.w414fresh .w414tabv{animation:w414in 380ms $E both;animation-delay:calc(var(--i,0) * 40ms)}@keyframes w414in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}@media (max-width:1180px){#w205 .w414row{grid-template-columns:minmax(200px,1.2fr) minmax(190px,1fr) 124px 18px}#w205 .w414row .nx{grid-column:1 / -1;grid-row:2;padding-left:52px}#w205 .w414row .go{grid-row:1;grid-column:4}#w205 .w414arch{grid-template-columns:1fr 1fr}#w205 .w414arch div{border-left:0;border-top:1px solid rgba(16,63,57,.08)}#w205 .w414arch div:first-child{grid-column:1 / -1;border-top:0}}@media (max-width:760px){#w205 .w414top h1{font-size:32px}#w205 .w414seg{display:flex}#w205 .w414seg button,#w205 .w414seg .on span{flex:1;padding:10px 6px;text-align:center}#w205 .w414row{grid-template-columns:1fr auto;gap:14px 12px;padding:16px 14px;border-radius:16px}#w205 .w414row .id{grid-column:1 / -1}#w205 .w414row .kpi{grid-column:1}#w205 .w414row .yr{grid-column:2;grid-row:2}#w205 .w414row .nx{grid-column:1 / -1;grid-row:3;padding-left:0}#w205 .w414row .go{display:none}#w205 .w414row h3{font-size:21px}#w205 .w414g{border-radius:18px}#w205 .w414band{grid-template-columns:1fr;border-radius:16px}#w205 .w414hn{padding:16px 16px 14px}#w205 .w414hn .num b{font-size:54px}#w205 .w414hs{border-top:1px solid rgba(255,250,242,.12)}#w205 .w414hs button{flex:1 1 0;min-width:0;padding:12px 12px 12px 16px}#w205 .w414hs button:first-child{border-left:0}#w205 .w414hs b{font-size:26px}#w205 .w414hs small{white-space:normal;font-size:12px}#w205 .w414g .w205ghd{padding:18px 16px 0;align-items:flex-start}#w205 .w414g .w205ghd .w205num{width:36px;height:36px;font-size:20px}#w205 .w414g .w205ed.title{font-size:26px}#w205 .w414lede,#w205 .w414g .w205owners{padding-left:16px;padding-right:16px}#w205 .w414g .w205gbody{padding:4px 16px 22px}#w205 .w414g .w205gft{padding:12px 16px 14px}#w205 .w414g .w207yb .top{grid-template-columns:1fr;gap:6px}#w205 .w414ck{width:32px;height:32px;margin-top:-3px}#w205 .w414dots{padding:8px;margin:-4px -4px 0 0}#w205 .w414arch{grid-template-columns:1fr}#w205 .w414arch div:first-child{grid-column:auto}}@media (prefers-reduced-motion:reduce){#w205 .w414seg .on,#w205 .w414ring .fg,#w205 .w414ck,#w205 .w414ck .c,#w205 .w414row,#w205 .w414go{transition:none}#w205.w414fresh .w414row,#w205.w414fresh .w414nextwrap,#w205.w414fresh .w414g,#w205.w414fresh .w414tabv{animation:w353fade 160ms ease both;animation-delay:0ms}#w205 .w353m.new{animation:w353fade 160ms ease both}#w205 .w414g .w205ms.w414lit,#w205 .w414pj.w414lit{animation:none;background:rgba(220,165,39,.14)}#w414pop{transform:none;transition:opacity 120ms ease}#w205drawer,#w205drawer.open{transition:opacity 160ms ease}}@media (prefers-reduced-transparency:reduce){#w205scrim{background:rgba(31,32,30,.6)}}@media print{#w205 .w414seg,#w205 .w414back,#w205 .w414dots,#w205 .w414numft .w205btn,#w205 .w414setup{display:none !important}}#w205 .w414g.editing .w205rm{opacity:1}#w205 .w414g .w205rm{margin-top:0}";
+  /* ---------- WA v414 (18/12/26): the Goals page redesigned ----------
+     Steel (18/12/26): "the goals page honestly needs to be way better done ... it is a lot of information and a little bit
+     difficult to set up ... I just want to be able to add any live number in the hub to any of these goals", then "think
+     about the architecture between projects, goals, milestones, KPIs, and other pieces of the puzzle".
+     How the pieces fit, and how the page now says it:
+     - A goal is measured by live numbers (goal_measures, any row of the catalogue hub_live_numbers; wa414_numbers counts
+       them), reached through milestones (what has to be true, by when; a quarter's board checkpoint is one of them), and
+       moved by the work: the teams' projects (with their tasks) and the fundraising events. A milestone can follow a live
+       number (measure_key, target_value), so the number ticks it; a project says which milestones it moves.
+     - Goals opens on Overview: one row a goal (owners, the headline number, this year's milestones, what is due next) and
+       Next up. This year and The plan are the two other views (#orggoals/year, #orggoals/plan); nothing was taken away.
+     - A goal opens on its own page (#orggoals/goal/<id>, as before): its numbers, its milestones by quarter, the work, and
+       the goal on paper. Owners and admins see Edit, which shows the add and remove controls and a set-up check.
+     - Motion: transform, opacity and clip-path only; the two curves below; nothing over 300ms but the drawer and the rare
+       moments (a milestone reached, the first count); a keyboard press opens menus at once; reduced motion keeps the fades. */
+  var W414 = { edit: {}, tab: 'overview', paper: lsGet('w414paper') === '1', fresh: false, seg: null, segKb: false, pop: null, back: null, newNum: null, litProj: null, litMs: null };
+  var EIO = 'cubic-bezier(.77,0,.175,1)', EDR = 'cubic-bezier(.32,.72,0,1)';
+  (function () {
+    if (document.getElementById('wa414css')) return;
+    var MAP = { GREEN: GREEN, CREAM: CREAM, GROUND: GROUND, PURPLE: PURPLE, GOLD: GOLD, MUTED: MUTED, FLAG: FLAG, TEAL: TEAL, HEAD: HEAD, BODY: BODY, EIO: EIO, EDR: EDR, E: EASE };
+    var c = document.createElement('style'); c.id = 'wa414css';
+    c.textContent = W414CSS.replace(/\$(GREEN|CREAM|GROUND|PURPLE|GOLD|MUTED|FLAG|TEAL|HEAD|BODY|EIO|EDR|E)\b/g, function (m, k) { return MAP[k]; });
+    document.head.appendChild(c);
+  })();
+
+  /* the numbers: the catalogue and every value; the older count if the new function is not there yet */
+  function numbersCall() {
+    return q(db.rpc('wa414_numbers')).then(function (r) {
+      if (r && r.data && r.data.numbers) { var all = r.data.numbers; all._as_of = r.data.as_of; S.cat = r.data.catalog || []; return { data: all }; }
+      return q(db.rpc('wa353_measures'));
+    });
+  }
+  function catOf(k) { return (S.cat || []).filter(function (c) { return c.key === k; })[0] || null; }
+  function periodText(p) { return { fy: 'Since Oct 1', now: 'Right now', '6m': 'Last 6 months', '90d': 'Last 90 days', '30d': 'Last 30 days', '4w': 'Last 4 weeks' }[p] || 'Live'; }
+  function numState(m) {
+    var c = catOf(m.key) || {}, x = mv(m.key) || {}, loaded = !!S.mv && !S.mvErr;
+    var ok = loaded && x.tracked !== false && x.v != null, unit = m.unit != null ? m.unit : c.unit;
+    var text = ok ? fmtN(x.v, unit) : !loaded ? (S.mvErr ? 'Not loaded' : '\u2013') : x.tracked === false ? 'Not tracked yet' : 'Nothing to count yet';
+    return { m: m, x: x, ok: ok, unit: unit, text: text, p: ok && m.target_fy27 != null ? pctOf(x.v, m.target_fy27) : null, label: m.label || c.label || m.key,
+      source: c.source || m.source || '', how: x.note || c.how || '', period: c.period || '', word: unit && unit !== '$' && unit !== '%' ? unit : '' };
+  }
+  function headOf(gid) { var list = measuresOf(gid); return list.filter(function (m) { return m.is_headline; })[0] || list[0] || null; }
+  function nextTargets(g, k) {
+    var fy = thisFy(), u = (measureByKey(k) || catOf(k) || {}).unit;
+    var l = msOf(g.id).filter(function (m) { return m.measure_key === k && m.target_value != null && m.fy > fy && m.fy !== 'FY30' && m.fy !== 'FY31'; });
+    return l.length ? 'Then ' + l.map(function (m) { return fmtN(m.target_value, u) + ' in ' + m.fy; }).join(', ') : '';
+  }
+  function measuresHtml(g) {   /* the numbers under the band: every live number but the headline, then when they were counted */
+    var list = measuresOf(g.id), head = headOf(g.id), rest = list.filter(function (m) { return m !== head; }), can = canEdit(g), asOf = S.mv && S.mv._as_of, fy = thisFy();
+    var stale = asOf && (Date.now() - new Date(asOf).getTime()) > 30 * 60000;
+    return (rest.length ? '<div class="w353meas" data-w353meas="' + g.id + '" aria-label="More live numbers for goal ' + E(g.number) + '">' + rest.map(function (m) {
+      var n = numState(m);
+      return '<button type="button" class="w353m' + (n.ok ? '' : ' off') + (String(W414.newNum) === String(m.id) ? ' new' : '') + '" data-w414num="' + m.id + '" aria-label="' + E(n.label + ': ' + n.text + (n.ok && n.word ? ' ' + n.word : '') + '. Open for how it is counted') + '">' +
+        '<span class="lab" data-w198skip>' + E(n.label) + '</span>' +
+        '<span class="num"><b>' + E(n.text) + '</b>' + (n.ok && n.word ? '<small>' + E(n.word) + '</small>' : '') + (n.ok ? trendHtml(n.x, n.unit) : '') + '</span>' +
+        (n.p != null ? '<span class="w353bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + n.p + '" aria-label="' + E(n.label) + ' against the ' + E(fy) + ' target"><i style="--p:' + (n.p / 100) + '"></i></span>' +
+          '<span class="tg">' + (n.p >= 100 ? E(fy) + ' target reached: <b>' + fmtN(m.target_fy27, n.unit) + '</b>' : '<b>' + n.p + '%</b> of ' + fmtN(m.target_fy27, n.unit) + ' for ' + E(fy)) + '</span>' : '') +
+        '<span class="src"><i class="dot' + (n.ok ? ' on' : '') + '"></i>' + E(periodText(n.period)) + (n.source ? ' \u00b7 ' + E(n.source) : '') + '</span></button>';
+    }).join('') + '</div>' : '') +
+      '<div class="w414numft">' +
+      (asOf ? '<p class="w353asof">Counted by the Hub ' + E(fmtWhen(asOf)) + (stale ? '. They may have moved since' : '') + '. <button type="button" class="w205link" data-w353refresh="1">Count again</button></p>'
+            : (S.mvErr ? '<p class="w353asof">The live numbers did not load (' + E(clip(S.mvErr, 90)) + '). <button type="button" class="w205link" data-w353refresh="1">Try again</button></p>' : '<p class="w353asof"></p>')) +
+      (can && head ? '<button type="button" class="w205btn sm" data-w414numadd="' + g.id + '">' + I('plus') + ' Add a live number</button>' : '') + '</div>';
+  }
+  function paintNums(gid) {
+    var g = byId(S.goals, gid), el = document.querySelector('#w205 [data-w414nums="' + gid + '"]');
+    if (g && el) { el.innerHTML = measuresHtml(g); w353After(); }
+    paintChain(gid); paintSetup(gid);
+  }
+  function numDrawer(st) {
+    var m = byId(S.measures, st.id), g = m ? byId(S.goals, m.goal_id) : null;
+    if (!m || !g) return drawerShell('Live number', '', '<div class="w205empty"><b>That number is no longer on the goal</b>Close this and pick another.</div>');
+    var n = numState(m), can = canEdit(g), fy = thisFy(), asOf = S.mv && S.mv._as_of, list = measuresOf(g.id), at = list.indexOf(m);
+    var follow = msOf(g.id).filter(function (x) { return x.measure_key === m.key && x.target_value != null; });
+    var body = '<div class="w414big"><b>' + E(n.text) + '</b>' + (n.ok && n.word ? '<small>' + E(n.word) + '</small>' : '') + (n.ok ? trendHtml(n.x, n.unit) : '') + '</div>' +
+      (n.p != null ? '<div class="w353bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + n.p + '"><i style="--p:' + (n.p / 100) + '"></i></div><p style="font-size:13px;color:' + MUTED + ';margin:6px 0 0">' + (n.p >= 100 ? E(fy) + ' target reached: ' : n.p + '% of ') + fmtN(m.target_fy27, n.unit) + (n.p >= 100 ? '' : ' for ' + E(fy)) + '</p>' : '') +
+      '<ul class="w414facts"><li><span>Covers</span><b>' + E(periodText(n.period)) + '</b></li>' +
+      (n.source ? '<li><span>Counted from</span><b>' + E(n.source) + '</b></li>' : '') +
+      (n.how ? '<li><span>How</span><em style="font-style:normal">' + E(n.how) + '</em></li>' : '') +
+      (asOf ? '<li><span>Counted</span><em style="font-style:normal">' + E(fmtWhen(asOf)) + '</em></li>' : '') +
+      (follow.length ? '<li><span>Milestones</span><em style="font-style:normal" data-w198skip>' + follow.map(function (x) { return E(x.fy + ': ' + clip(x.body, 60)); }).join('<br>') + '</em></li>' : '') + '</ul>' +
+      (can ? '<label class="w414f">Name on this goal<input type="text" maxlength="80" data-w414nlabel="' + m.id + '" value="' + E(m.label || '') + '" data-w198skip /></label>' +
+        '<label class="w414f">' + E(fy) + ' target<input type="text" inputmode="decimal" data-w414ntarget="' + m.id + '" value="' + (m.target_fy27 == null ? '' : E(Number(m.target_fy27))) + '" placeholder="No target" />' +
+        '<small>The bar on the tile fills toward it. Leave it empty for no target.</small></label>' +
+        '<div class="w414acts">' + (m.is_headline ? '<span class="w205badge ok">' + I('star') + ' The headline number</span>' : '<button type="button" class="w205btn sm" data-w414nhead="' + m.id + '">' + I('star') + ' Make it the headline</button>') +
+        '<button type="button" class="w205btn sm" data-w414nmove="' + m.id + ':-1"' + (at <= 0 ? ' disabled' : '') + '>Move earlier</button>' +
+        '<button type="button" class="w205btn sm" data-w414nmove="' + m.id + ':1"' + (at >= list.length - 1 ? ' disabled' : '') + '>Move later</button></div>' : '');
+    var foot = can ? '<div class="acts" style="margin:0"><button type="button" class="w205btn sm ghost" style="color:' + FLAG + '" data-w414nrm="' + m.id + '">Take it off this goal</button><span class="sp"></span><button type="button" class="w205btn pri sm" data-w205close="1">Done</button></div>'
+      : '<small style="color:' + MUTED + '">The goal\u2019s owners choose its numbers and their targets.</small>';
+    return drawerShell('<span data-w198skip>' + E(n.label) + '</span>', 'Goal ' + E(g.number) + ' \u00b7 a live number', body, foot);
+  }
+  function numAddDrawer(st) {
+    var g = byId(S.goals, st.goal); if (!g) return drawerShell('Add a live number', '', '');
+    var cat = S.cat || [], qv = lower(st.q || ''), on = {}; measuresOf(g.id).forEach(function (m) { on[m.key] = 1; });
+    var body;
+    if (!cat.length) body = '<div class="w205empty"><b>The list of numbers did not load</b>Reload the page and try again.</div>';
+    else {
+      var list = cat.filter(function (c) { return !qv || lower(c.label + ' ' + c.grp + ' ' + c.source + ' ' + c.how).indexOf(qv) >= 0; }), groups = [];
+      list.forEach(function (c) { var gr = groups.filter(function (x) { return x.k === c.grp; })[0]; if (!gr) groups.push(gr = { k: c.grp, rows: [] }); gr.rows.push(c); });
+      body = '<label class="w205search" style="max-width:none;margin:0 0 10px">' + I('search') + '<input type="search" data-w414nq value="' + E(st.q || '') + '" placeholder="Find a number: meals, donors, followers" aria-label="Find a number" data-w205autofocus /></label>' +
+        (list.length ? groups.map(function (gr) {
+          return '<div class="w205grp">' + E(gr.k) + '</div><div class="w414cat">' + gr.rows.map(function (c) {
+            var x = mv(c.key) || {}, ok = x.tracked !== false && x.v != null;
+            return '<button type="button" class="w414n' + (on[c.key] ? ' on' : '') + '" data-w414nadd="' + E(c.key) + '"' + (on[c.key] ? ' aria-disabled="true"' : '') + ' title="' + E(c.how) + '"><b>' + E(c.label) + '</b>' +
+              '<small>' + E(periodText(c.period) + ' \u00b7 ' + c.source) + '</small>' +
+              '<span class="v">' + E(ok ? fmtN(x.v, c.unit) : x.tracked === false ? 'Not tracked' : '\u2013') + '<em>' + (on[c.key] ? 'On this goal' : 'Add') + '</em></span></button>';
+          }).join('') + '</div>';
+        }).join('') : '<div class="w205empty"><b>No number matches</b>Try another word. If the Hub should count something new, ask in Something missing in the Hub.</div>');
+    }
+    return drawerShell('Add a live number', '<span data-w198skip>Goal ' + E(g.number) + ': ' + E(g.title) + '</span>', body, '<small style="color:' + MUTED + '">Every number here is counted by the Hub itself. Pick one and it shows on the goal right away.</small>');
+  }
+  function msNumDrawer(st) {
+    var m = byId(S.milestones, st.ms), g = m ? byId(S.goals, m.goal_id) : null; if (!m || !g) return drawerShell('Follow a live number', '', '');
+    var cat = (S.cat && S.cat.length) ? S.cat : measuresOf(g.id).map(function (x) { return { key: x.key, label: x.label, unit: x.unit, grp: 'On this goal' }; });
+    var sel = st.key != null ? st.key : (m.measure_key || ''), groups = [];
+    cat.forEach(function (c) { var gr = groups.filter(function (x) { return x.k === c.grp; })[0]; if (!gr) groups.push(gr = { k: c.grp, rows: [] }); gr.rows.push(c); });
+    var c0 = sel ? (catOf(sel) || measureByKey(sel) || {}) : {}, x = sel ? (mv(sel) || {}) : {}, ok = x.tracked !== false && x.v != null;
+    var body = '<p style="font-size:13.5px;line-height:1.5;margin:0 0 4px" data-w198skip>' + E(m.body || 'This milestone') + '</p>' +
+      '<label class="w414f">The number it follows<select data-w414mskey><option value="">None: someone ticks it</option>' + groups.map(function (gr) {
+        return '<optgroup label="' + E(gr.k) + '">' + gr.rows.map(function (c) { return '<option value="' + E(c.key) + '"' + (c.key === sel ? ' selected' : '') + '>' + E(c.label) + '</option>'; }).join('') + '</optgroup>';
+      }).join('') + '</select>' + (sel ? '<small>' + (ok ? 'Today it stands at ' + fmtN(x.v, c0.unit) + (c0.unit && c0.unit !== '$' && c0.unit !== '%' ? ' ' + E(c0.unit) : '') + '.' : 'The Hub has nothing to count for it yet.') + '</small>' : '') + '</label>' +
+      (sel ? '<label class="w414f">Reached at<input type="text" inputmode="decimal" data-w414mstarget value="' + (st.target != null ? E(st.target) : (m.target_value == null ? '' : E(Number(m.target_value)))) + '" placeholder="A number, like 3000" data-w205autofocus />' +
+        '<small>When the number gets there, the milestone says so and one tap marks it done.</small></label>' : '');
+    return drawerShell('Follow a live number', E(m.fy) + ' milestone \u00b7 goal ' + E(g.number), body,
+      '<div class="acts" style="margin:0"><span class="sp"></span><button type="button" class="w205btn sm ghost" data-w205close="1">Cancel</button><button type="button" class="w205btn pri" data-w414mssave="' + m.id + '">Save</button></div>');
+  }
+  function numClean(v) { v = String(v == null ? '' : v).replace(/[$,\s%]/g, ''); return v; }
+  function numAdd(gid, k, el) {
+    if (el) { el.disabled = true; var em = el.querySelector('.v em'); if (em) em.textContent = 'Adding\u2026'; }
+    rpc('strategy_measure_add', { p_goal: Number(gid), p_key: k }).then(function (row) {
+      if (!row || !row.id) throw new Error('The Hub did not answer');
+      var cur = byId(S.measures, row.id); if (cur) Object.assign(cur, row); else S.measures.push(row);
+      W414.newNum = row.id; paintNums(gid); setTimeout(function () { W414.newNum = null; }, 700);
+      if (S.drawer && S.drawer.kind === 'numadd') paintDrawer();
+      toastS('On goal ' + goalNum(gid) + ' now. Open its tile to give it a target.');
+    }).catch(function (x) { if (S.drawer && S.drawer.kind === 'numadd') paintDrawer(); toastS('Not added: ' + errText(x)); });
+  }
+  function numSet(id, patch, okText) {
+    var m = byId(S.measures, id); if (!m) return Promise.resolve();
+    return rpc('strategy_measure_set', { p_id: Number(id), p_patch: patch }).then(function (row) {
+      if (!row || !row.id) throw new Error('The Hub did not answer');
+      if (row.is_headline) S.measures.forEach(function (x) { if (String(x.goal_id) === String(row.goal_id)) x.is_headline = false; });
+      Object.assign(m, row); paintNums(m.goal_id); if (S.drawer && S.drawer.kind === 'num') paintDrawer();
+      if (okText) toastS(okText);
+    }).catch(function (x) { if (S.drawer && S.drawer.kind === 'num') paintDrawer(); toastS('Not saved: ' + errText(x)); });
+  }
+  function numRemove(id) {
+    var m = byId(S.measures, id); if (!m) return;
+    rpc('strategy_measure_remove', { p_id: Number(id) }).then(function (res) {
+      var i = S.measures.indexOf(m); if (i >= 0) S.measures.splice(i, 1);
+      if (res && res.headline) { var h = byId(S.measures, res.headline); if (h) h.is_headline = true; }
+      closeDrawer(); paintNums(m.goal_id);
+      toastS('Taken off goal ' + goalNum(m.goal_id) + '. Add a live number brings it back.');
+    }).catch(function (x) { toastS('Not taken off: ' + errText(x)); });
+  }
+  function numMove(id, dir) {
+    var m = byId(S.measures, id); if (!m) return;
+    var list = measuresOf(m.goal_id), i = list.indexOf(m), j = i + dir; if (j < 0 || j >= list.length) return;
+    var ids = list.map(function (x) { return x.id; }); ids.splice(i, 1); ids.splice(j, 0, m.id);
+    rpc('strategy_measure_order', { p_goal: Number(m.goal_id), p_ids: ids.map(Number) }).then(function () {
+      ids.forEach(function (x, n) { var r = byId(S.measures, x); if (r) r.sort = n + 1; });
+      paintNums(m.goal_id); if (S.drawer && S.drawer.kind === 'num') paintDrawer();
+    }).catch(function (x) { toastS('Not moved: ' + errText(x)); });
+  }
+
+  /* one row for a milestone and for a quarter's board checkpoint: a circle to tick, the words, three dots for the rest */
+  function ckBtn(e, row, can) {
+    var done = row.status === 'done';
+    return '<button type="button" class="w414ck" data-w414ck="' + e + ':' + row.id + '" aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="' + (can ? (done ? 'Done. Press to reopen' : 'Mark done') : (ST_LABEL[row.status] || 'Not started')) + '"' + (can ? '' : ' disabled') +
+      ' title="' + E(ST_LABEL[row.status] || 'Not started') + (can && !done ? '. Click to mark it done' : '') + '">' +
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="r" cx="12" cy="12" r="10"/><circle class="d" cx="12" cy="12" r="4"/><path class="c" d="m7.2 12.4 3.3 3.3 6.4-7"/></svg></button>';
+  }
+  function hidSel(e, row, cls, list) {
+    var g = byId(S.goals, row.goal_id), can = canEdit(g), v = row.status || list[0];
+    return '<select class="' + cls + ' w414hid s-' + stKey(v) + '" data-w205k="' + E(key(e, row.id, 'status')) + '" tabindex="-1" aria-hidden="true"' + (can ? '' : ' disabled') + '>' +
+      list.map(function (s) { return '<option value="' + E(s) + '"' + (s === v ? ' selected' : '') + '>' + E(ST_LABEL[s] || s) + '</option>'; }).join('') + '</select>';
+  }
+  function msHtml(m, g) {
+    var can = canEdit(g);
+    return '<div class="w205ms' + (m.status === 'done' ? ' done' : '') + (String(W414.litMs) === String(m.id) ? ' w414lit' : '') + '" data-w205ms="' + m.id + '"><div class="row">' + hidSel('milestone', m, 'w205dot', MS_ST) + ckBtn('milestone', m, can) +
+      ed('milestone', m, 'body', { label: m.fy + ' milestone', ph: 'Write the milestone' }) +
+      (can ? '<button type="button" class="w414dots" data-w414msmenu="' + m.id + '" aria-haspopup="menu" aria-label="Milestone options">' + I('dots') + '</button>' +
+             '<button type="button" class="w205rm w414eo" data-w205rm="milestone:' + m.id + '" aria-label="Remove this milestone">' + I('x') + '</button>' : '') + '</div>' +
+      msLive(m) + (msReached(m) && m.status !== 'done' && can ? '<button type="button" class="w353reach" data-w353done="' + m.id + '">' + I('check') + ' The number is there: mark it done</button>' : '') +
+      '<div class="w205msft">' + msFootHtml(m, g) + '</div></div>';
+  }
+  function cpHtml(c, g, Y) {
+    var can = canEdit(g), late = isLate(c), kd = key('checkpoint', c.id, 'due_date');
+    void Y;
+    return '<div class="w207cp w205ms' + (late ? ' late' : '') + (c.status === 'done' ? ' done' : '') + '" data-w207cp="' + c.id + '"><div class="row">' + hidSel('checkpoint', c, 'w207st', CP_ST) + ckBtn('checkpoint', c, can) +
+      ed('checkpoint', c, 'body', { label: 'Q' + c.quarter + ' checkpoint', ph: 'Write the checkpoint' }) +
+      (can ? '<button type="button" class="w414dots" data-w414cpmenu="' + c.id + '" aria-haspopup="menu" aria-label="Checkpoint options">' + I('dots') + '</button>' : '') + '</div>' +
+      '<div class="w414meta ft"><span class="w414tag" title="The owners report on it at the board meeting">Board checkpoint</span>' +
+      (c.due_date ? '<span>Due ' + E(fmtDay(c.due_date).replace(/, \d{4}$/, '')) + '</span>' : '') +
+      (c.status === 'on track' || c.status === 'at risk' ? '<span class="w414stt" style="color:' + (c.status === 'at risk' ? FLAG : '#1d6b5d') + '">' + E(ST_LABEL[c.status]) + '</span>' : '') +
+      '<input type="date" class="w207due w414eo" data-w205k="' + E(kd) + '" value="' + E(String(c.due_date || '').slice(0, 10)) + '" aria-label="Q' + c.quarter + ' due date"' + (can ? '' : ' readonly tabindex="-1"') + ' />' +
+      (late ? '<span class="w207late late">Overdue</span>' : '') + '</div>' +
+      '<div class="w205msft" data-w207cpft="' + c.id + '">' + cpFootHtml(c) + '</div></div>';
+  }
+  function yearPanelHtml(g, fy) {
+    var ms = msOf(g.id).filter(function (m) { return m.fy === fy; }), can = canEdit(g), now = thisFy();
+    var head = '<div class="w353yh"><b>' + E(fy) + '</b><span>' + E(FY_LABEL[fy] || '') + '</span>' + (fy === 'FY31' ? '<em>Only if the FY29 gate is met</em>' : '') + '</div>';
+    var add = function (qn) { return can ? '<button type="button" class="w205addms w414eo" data-w205addms="' + g.id + ':' + fy + (qn ? ':' + qn : '') + '">' + I('plus') + (qn ? ' Milestone in Q' + qn : ' Add a milestone') + '</button>' : ''; };
+    if (fy !== now) {
+      return head + '<div class="w353list">' + ms.map(function (m) { return msHtml(m, g); }).join('') + '</div>' +
+        (ms.length ? '' : '<p class="w353none">' + (can ? 'No milestone yet. Press Edit to add one.' : 'No milestone for this year.') + '</p>') + add(null);
+    }
+    var Y = yearState(), t = targetOf(g.id, fy), cps = t ? cpsOfTarget(t.id) : [];
+    var top = t ? '<div class="w207yb" data-w207yb="' + g.id + '"><div class="top"><div><div class="w205lab">' + E(fy) + ' target <span class="who" data-w205who="' + E(key('target', t.id, 'body')) + '" hidden></span></div>' + ed('target', t, 'body', { label: fy + ' target', ph: 'Write the target' }) + '</div>' +
+      '<div><div class="w205lab">Who reports on it <span class="who" data-w205who="' + E(key('target', t.id, 'owners')) + '" hidden></span></div>' + ed('target', t, 'owners', { label: fy + ' owners', ph: 'Who reports on it' }) + '</div></div></div>' : '';
+    var cols = [1, 2, 3, 4].map(function (qn) {
+      var c = cps.filter(function (x) { return x.quarter === qn; })[0], list = ms.filter(function (m) { return Number(m.quarter) === qn; }), isNow = Y.fy === fy && Y.quarter === qn, past = Y.fy === fy && Y.quarter != null && qn < Y.quarter;
+      var n = list.length + (c ? 1 : 0), d = list.filter(function (m) { return m.status === 'done'; }).length + (c && c.status === 'done' ? 1 : 0);
+      return '<div class="w353q' + (isNow ? ' now' : '') + (past ? ' past' : '') + '" data-w353qcol="' + qn + '"><div class="qh"><b>Q' + qn + '</b><span>' + E(Q_SPAN[qn]) + '</span>' + (isNow ? '<em>Now</em>' : '') + (n ? '<span class="n">' + d + ' of ' + n + '</span>' : '') + '</div>' +
+        (c ? cpHtml(c, g, Y) : '') + list.map(function (m) { return msHtml(m, g); }).join('') + (n ? '' : '<p class="w353none" style="margin:0 4px 8px">Nothing due.</p>') + add(qn) + '</div>';
+    }).join('');
+    var any = ms.filter(function (m) { return !m.quarter; });
+    return head + top + '<div class="w353qs">' + cols + '</div>' +
+      (any.length || can ? '<div class="w353any' + (any.length ? '' : ' w414eo') + '"><div class="w205lab">Any time in ' + E(fy) + '</div><div class="w353list">' + any.map(function (m) { return msHtml(m, g); }).join('') + '</div>' + add(null) + '</div>' : '');
+  }
+  function msQuarter(id, qn) {
+    var m = byId(S.milestones, id); if (!m) return;
+    rpc('strategy_milestone_meta', { p_id: Number(m.id), p_quarter: qn, p_measure_key: m.measure_key || null, p_target: m.target_value == null ? null : Number(m.target_value) }).then(function () {
+      m.quarter = qn; W414.litMs = m.id; paintYears(m.goal_id); setTimeout(function () { W414.litMs = null; }, 1000);
+      toastS(qn ? 'Moved to Q' + qn + '.' : 'Any time this year.');
+    }).catch(function (x) { toastS('Not moved: ' + errText(x)); });
+  }
+  function setStatus(e, id, v) {
+    var sel = fieldEl(key(e, id, 'status')); if (!sel || sel.disabled || sel.value === v) return;
+    if (v === 'done') sel.setAttribute('data-w414was', sel.value);
+    sel.value = v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
+    var b = sel.nextElementSibling; if (b && b.classList.contains('w414ck')) { b.setAttribute('aria-pressed', v === 'done' ? 'true' : 'false'); b.title = ST_LABEL[v] || v; }
+  }
+
+  /* a milestone or a checkpoint reached: the row settles, the Hub's hearts rise from it (WA v413), the year's ring fills */
+  function celebrate(el) {
+    try {
+      if (!el) return;
+      el.classList.remove('w353pop'); void el.offsetWidth; el.classList.add('w353pop');
+      setTimeout(function () { el.classList.remove('w353pop'); }, 700);
+      if (RM || hearts(el)) return;   /* the small burst below is only for a Hub without the hearts */
+      var ck = el.querySelector('.w414ck'), r = (ck || el).getBoundingClientRect(), box = document.createElement('div'); box.className = 'w353burst'; box.setAttribute('aria-hidden', 'true');
+      box.style.left = (r.left + (ck ? r.width / 2 : 20)) + 'px'; box.style.top = (r.top + Math.min(r.height, 44) / 2) + 'px';
+      var cols = [GOLD, TEAL, GREEN, '#F0CF73', PURPLE];
+      for (var i = 0; i < 14; i++) {
+        var s = document.createElement('i'), a = (Math.PI * 2 * i) / 14 + Math.random() * 0.35, d = 22 + Math.random() * 30;
+        s.style.setProperty('--x', (Math.cos(a) * d).toFixed(1) + 'px'); s.style.setProperty('--y', (Math.sin(a) * d - 6).toFixed(1) + 'px');
+        s.style.background = cols[i % cols.length]; s.style.animationDelay = Math.round(Math.random() * 50) + 'ms';
+        box.appendChild(s);
+      }
+      document.body.appendChild(box); setTimeout(function () { box.remove(); }, 1000);
+    } catch (e) { /* cosmetic */ }
+  }
+  function hearts(el) { try { if (window.w409 && typeof window.w409.hearts === 'function') { window.w409.hearts(true, el); return true; } } catch (e) { /* only a flourish */ } return false; }   /* WA v413: the Hub's own flourish, from the row */
+  function msDone(m) {
+    var g = byId(S.goals, m.goal_id); if (!g) return;
+    var list = msOf(g.id).filter(function (x) { return x.fy === m.fy; }), done = list.filter(function (x) { return x.status === 'done'; }).length;
+    celebrate(document.querySelector('#w205 [data-w205ms="' + m.id + '"]'));
+    paintRings(g.id); paintChain(g.id);
+    toastS(done === list.length ? 'Every ' + m.fy + ' milestone on goal ' + g.number + ' is done. That is the year.' : 'Milestone reached. ' + m.fy + ' on goal ' + g.number + ': ' + done + ' of ' + list.length + ' done.');
+  }
+  function cpDone(c) {
+    var g = byId(S.goals, c.goal_id); if (!g) return;
+    celebrate(document.querySelector('#w205 [data-w207cp="' + c.id + '"]'));
+    toastS('Q' + c.quarter + ' checkpoint done on goal ' + g.number + '.');
+  }
+
+  /* ---------- the Overview ---------- */
+  function qEnd(fy, qn) { var y = 2000 + Number(String(fy).slice(2)); return qn === 1 ? (y - 1) + '-12-31' : qn === 2 ? y + '-03-31' : qn === 3 ? y + '-06-30' : y + '-09-30'; }
+  function scopeHtml() {
+    var Y = yearState(), left = Y.quarter != null ? daysTo(qEnd(Y.fy, Y.quarter)) : null;
+    return '<p class="w414scope"><b>' + E(Y.fy) + '</b>' + (Y.quarter != null ? '<i></i><span>Q' + Y.quarter + ', ' + E(Q_SPAN[Y.quarter]) + '</span><i></i><span>' + (left === 0 ? 'The quarter ends today' : plural(left, 'day') + ' left in the quarter') + '</span>' : '') +
+      (approved() ? '' : '<span class="w414draft" title="' + E(approvalLabel()) + '">Draft</span>') + '</p>';
+  }
+  function topHtml(title) {
+    return '<header class="w414top"><div><div class="crumb">' + (boardMode() ? 'Board' : 'Strategy') + '</div><h1>' + E(title) + '</h1>' + scopeHtml() + '</div><span class="sp" style="flex:1"></span><div class="w205pres" data-w205pres></div></header>';
+  }
+  var TABS = [['overview', 'Overview', '#orggoals'], ['year', 'This year', '#orggoals/year'], ['plan', 'The plan', '#orggoals/plan']];
+  function segHtml() {
+    return '<div class="w414seg still" role="tablist" aria-label="Views of the goals" data-w414seg>' + TABS.map(function (t) {
+      return '<button type="button" role="tab" aria-selected="' + (W414.tab === t[0] ? 'true' : 'false') + '" data-w414tab="' + t[0] + '" data-w205go="' + t[2] + '">' + t[1] + '</button>';
+    }).join('') + '<div class="on" aria-hidden="true">' + TABS.map(function (t) { return '<span>' + t[1] + '</span>'; }).join('') + '</div></div>';
+  }
+  function segMove() {
+    var seg = document.querySelector('#w205 [data-w414seg]'); if (!seg) { return; }
+    var b = seg.querySelector('button[aria-selected="true"]'), on = seg.querySelector('.on'); if (!b || !on) return;
+    var w = seg.clientWidth - 6, l = b.offsetLeft - 3, r = w - l - b.offsetWidth;
+    var to = 'inset(0 ' + Math.max(0, Math.round(r)) + 'px 0 ' + Math.max(0, Math.round(l)) + 'px round 999px)';
+    if (W414.seg && W414.seg !== to && !RM && !W414.segKb) { on.style.clipPath = W414.seg; void on.offsetWidth; seg.classList.remove('still'); }
+    on.style.clipPath = to; W414.seg = to; W414.segKb = false;
+  }
+  function thisFyMs(g) { var fy = thisFy(); return msOf(g.id).filter(function (m) { return m.fy === fy; }); }
+  function nextOf(g) {
+    var fy = thisFy(), today = todayStr(), list = [];
+    cpsOfGoal(g.id).forEach(function (c) { if (cpFy(c) === fy && c.status !== 'done' && c.due_date) list.push({ due: String(c.due_date).slice(0, 10), body: c.body }); });
+    thisFyMs(g).forEach(function (m) { if (m.status !== 'done' && m.quarter) list.push({ due: qEnd(fy, Number(m.quarter)), body: m.body }); });
+    list.sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : 0; });
+    var ahead = list.filter(function (x) { return x.due >= today; });
+    return ahead[0] || list[0] || null;
+  }
+  function ringHtml(done, total) {
+    return '<svg class="w414ring' + (total && done === total ? ' full' : '') + '" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.5" class="bg"/><circle cx="18" cy="18" r="15.5" class="fg" style="--o:' + (97.4 * (1 - (total ? done / total : 0))).toFixed(1) + '"/></svg>';
+  }
+  function rowHtml(g, i) {
+    var m = headOf(g.id), n = m ? numState(m) : null, fy = thisFy();
+    var ms = thisFyMs(g), done = ms.filter(function (x) { return x.status === 'done'; }).length;
+    var nx = nextOf(g), late = cpsOfGoal(g.id).filter(isLate).length;
+    var own = ownersOf(g.id).map(function (o) { return memberById(o.member_id); }).filter(Boolean);
+    var kpi = !n ? '<div class="lab">Headline number</div><div class="val off"><b>' + (canEdit(g) ? 'None yet. Open the goal to add one' : 'None yet') + '</b></div>'
+      : '<div class="lab" data-w198skip>' + E(n.label) + '</div><div class="val' + (n.ok ? '' : ' off') + '"><b' + (n.ok ? ' data-w353n="' + E(Number(n.x.v)) + '" data-w353u="' + E(n.unit || '') + '" data-w353k="row:' + E(m.key) + '"' : '') + '>' + E(n.text) + '</b>' +
+        (n.ok ? '<small>' + (m.target_fy27 != null ? 'of ' + fmtN(m.target_fy27, n.unit) + (n.word ? ' ' + E(n.word) : '') : E(n.word)) + '</small>' : '') + '</div>' +
+        (n.p != null ? '<div class="w353bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + n.p + '" aria-label="' + E(n.label) + ' against the ' + E(fy) + ' target"><i style="--p:' + (n.p / 100) + '"></i></div>' : '');
+    return '<div class="w414row" style="--i:' + i + '" data-w205jump="' + g.id + '" tabindex="0" role="link" aria-label="Goal ' + E(g.number) + ': ' + E(g.title) + '. Open">' +
+      '<div class="id"><span class="w205num" aria-hidden="true">' + E(g.number) + '</span><div style="min-width:0"><h3 data-w198skip>' + E(g.title) + '</h3>' +
+      '<div class="w414who">' + (own.length ? '<span class="avs">' + own.slice(0, 3).map(function (p) { return '<span>' + av(p, 22) + '</span>'; }).join('') + '</span><span class="nm" data-w198skip>' + E(own.map(function (p) { return p.name; }).join(', ')) + '</span>' : '<span>No owner yet</span>') +
+      (g.status && g.status !== 'not started' ? '<span class="w414st s-' + stKey(g.status) + '">' + E(ST_LABEL[g.status] || g.status) + '</span>' : '') + '</div></div></div>' +
+      '<div class="kpi">' + kpi + '</div>' +
+      '<div class="yr">' + ringHtml(done, ms.length) + '<div><b>' + done + ' of ' + ms.length + '</b><small>milestones</small></div></div>' +
+      '<div class="nx"><small>Next' + (nx ? ' \u00b7 due ' + E(fmtDay(nx.due).replace(/, \d{4}$/, '')) : '') + (late ? ' <em>' + late + ' overdue</em>' : '') + '</small><span data-w198skip>' + E(nx ? nx.body : 'Nothing left to come due this year.') + '</span></div>' +
+      '<span class="go" aria-hidden="true">' + I('chev') + '</span></div>';
+  }
+  function overviewHtml() {
+    return '<div class="w414tabv"><section class="w414rows" aria-label="The five goals">' + S.goals.map(rowHtml).join('') + '</section>' +
+      '<section class="w414nextwrap" style="--i:' + (S.goals.length + 1) + '" aria-label="Next up"><div class="w414sh"><h4>Next up</h4><span class="hint">What comes due first, across the goals</span></div>' + yearViewHtml(true) + '</section>' +
+      (canComment() && S.goals.some(function (g) { return canEdit(g); }) ? '' : '<p class="w414foot">' + E(readOnlyWhy()) + '</p>') + '</div>';
+  }
+  function archHtml() {
+    var A = [['Goal', 'Where we want to be', 'Five of them, set with the board. Each has one to three owners and a headline number.'],
+      ['Live numbers', 'How we know', 'Counted by the Hub from the work itself. Owners pick any number the Hub counts and give it this year\u2019s target.'],
+      ['Milestones', 'What, by when', 'What has to be true each year and each quarter. A quarter\u2019s board checkpoint is one of them. A milestone can follow a live number.'],
+      ['Projects and events', 'The work', 'The teams\u2019 projects and the fundraising events. Each one says which goal it serves and which milestones it moves.'],
+      ['Tasks', 'Day to day', 'Tasks sit inside projects. Closing them is what moves a project, a milestone, and in the end the number.']];
+    return '<div class="w205sec"><h2>How the pieces fit</h2><span class="hint">Read left to right: each one is measured or moved by the next.</span></div><div class="w414arch" data-w414arch>' +
+      A.map(function (a) { return '<div><b>' + a[0] + '</b><em>' + a[1] + '</em><span>' + a[2] + '</span></div>'; }).join('') + '</div>';
+  }
+  function planTabHtml() {
+    var p = S.plan;
+    return '<div class="w414tabv">' + heroHtml() + statusHtml() + whyHtml() + archHtml() + glanceHtml() + coverageHtml() + roadHtml() + libPreviewHtml() + unlinkedHtml() +
+      '<div class="w205more"><button type="button" class="w205tile" data-w205go="#goalmap"><b>Goal alignment</b><span>Every project and the goal it serves, on one map.</span></button>' +
+      '<button type="button" class="w205tile" data-w205go="#projects"><b>Projects</b><span>Every team\u2019s projects, their leads and their goals.</span></button>' +
+      '<button type="button" class="w205tile" data-w205go="#orggoals/retired"><b>Retired goals (' + S.retired.length + ')</b><span>The department goals and the three earlier org goals, kept with their wins and comments.</span></button></div>' +
+      (p.source && p.source.title ? '<p style="font-size:12px;color:' + MUTED + ';margin:18px 0 0">From the draft "' + E(p.source.title) + '".</p>' : '') + '</div>';
+  }
+
+  /* ---------- a goal on its own page ---------- */
+  function taskStats(pid) {
+    var list; try { list = (typeof DB_TASKS !== 'undefined' && DB_TASKS) || []; } catch (e) { list = []; }
+    var t = list.filter(function (x) { return String(x.project_id) === String(pid) && !x.confidential && !x.board_only && (!x.visibility || x.visibility === 'department') && !x.banked_at; });
+    return { open: t.filter(function (x) { return !x.done; }).length, done: t.filter(function (x) { return !!x.done; }).length };
+  }
+  function goalTasks(gid) { return projOf(gid).reduce(function (n, p) { return n + taskStats(p.id).open; }, 0); }
+  function projectsHtml(g) {
+    var all = projOf(g.id), byMs = {}; msOf(g.id).forEach(function (m) { byMs[m.id] = m; });
+    if (!all.length) return '<p class="w353none">' + (canComment() ? 'No project serves this goal yet. Link the first one.' : 'No project linked yet.') + '</p>';
+    return '<div class="w414projs">' + all.map(function (p) {
+      var ids = projMs(p.id).concat(p.milestone_id ? [String(p.milestone_id)] : []).filter(function (x, i, a) { return byMs[x] && a.indexOf(x) === i; });
+      var t = boardMode() ? { open: 0, done: 0 } : taskStats(p.id), tot = t.open + t.done;
+      return '<button type="button" class="w414pj' + (String(W414.litProj) === String(p.id) ? ' w414lit' : '') + '" data-w205proj="' + p.id + '" title="' + E(deptLabel(p.department) + ': ' + p.name) + '">' +
+        '<span class="t"><i style="background:' + E(deptColor(p.department)) + '"></i><b data-w198skip>' + E(p.name) + '</b></span>' +
+        '<small>' + E(deptLabel(p.department)) + ' \u00b7 ' + (ids.length === 1 ? 'moves <span data-w198skip>' + E(clip(byMs[ids[0]].body, 34)) + '</span>' : ids.length ? 'moves ' + ids.length + ' milestones' : 'serves the goal as a whole') + '</small>' +
+        (tot ? '<span class="w353bar" aria-hidden="true"><i style="--p:' + (t.done / tot).toFixed(3) + '"></i></span><small>' + (t.open ? plural(t.open, 'open task') : 'No open task') + (t.done ? ' \u00b7 ' + t.done + ' done' : '') + '</small>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function eventsHtml(g) {
+    var list = eventsOf(g.id), now = thisFy();
+    if (!list.length && !canComment()) return '';
+    var sortE = function (a, b) { return String(a.start_date || evFy(a) || 'z').localeCompare(String(b.start_date || evFy(b) || 'z')); };
+    var cur = list.filter(function (e) { var f = evFy(e); return !f || f >= now; }).sort(sortE), past = list.filter(function (e) { var f = evFy(e); return f && f < now; }).sort(sortE);
+    var tg = cur.reduce(function (n, e) { return n + Number(e.target_max || e.target_min || 0); }, 0), rz = cur.reduce(function (n, e) { return n + Number(e.raised || 0); }, 0);
+    var first = cur.slice(0, 3), rest = cur.slice(3);
+    return '<div class="w414sub"><h5>Key events' + (list.length ? ' (' + list.length + ')' : '') + '</h5><span>' + (cur.length ? (tg ? fmtN(rz, '$') + ' raised of ' + fmtN(tg, '$') + ' in targets' : (rz ? fmtN(rz, '$') + ' raised so far' : 'Targets still to set')) : 'Fundraising events and drives that feed this goal') + '</span><span class="sp"></span>' +
+      (canComment() ? '<button type="button" class="w205btn sm" data-w353evadd="' + g.id + '">' + I('plus') + ' Link an event</button>' : '') + '</div>' +
+      (cur.length ? '<div class="w353evs">' + first.map(evCard).join('') + '</div>' : '<p class="w353none">No event feeds this goal yet.</p>') +
+      (rest.length ? '<details class="w414more"><summary>' + I('chev') + ' ' + rest.length + ' more this year and ahead</summary><div class="w353evs">' + rest.map(evCard).join('') + '</div></details>' : '') +
+      (past.length ? '<details class="w414more"><summary>' + I('chev') + ' Earlier events (' + past.length + ')</summary><div class="w353evs">' + past.map(evCard).join('') + '</div></details>' : '');
+  }
+  function chainHtml(g) {   /* the band: the headline number, counted live, and what stands behind it */
+    var m = headOf(g.id), n = m ? numState(m) : null, can = canEdit(g), fy = thisFy(), ms = thisFyMs(g), done = ms.filter(function (x) { return x.status === 'done'; }).length, pj = projOf(g.id).length, ev = eventsOf(g.id).length, tk = boardMode() ? 0 : goalTasks(g.id);
+    var nx = m ? nextTargets(g, m.key) : '';
+    var st = function (jump, big, small) { return '<button type="button" data-w414jump="' + jump + '"><b>' + E(big) + '</b><small>' + E(small) + '</small></button>'; };
+    return (n ? '<button type="button" class="w414hn' + (n.ok ? '' : ' off') + (String(W414.newNum) === String(m.id) ? ' new' : '') + '" data-w414num="' + m.id + '" aria-label="' + E(n.label + ': ' + n.text + (n.ok && n.word ? ' ' + n.word : '') + '. Open for how it is counted') + '">' +
+        '<span class="lab" data-w198skip>' + E(n.label) + '</span>' +
+        '<span class="num"><b' + (n.ok ? ' data-w353n="' + E(Number(n.x.v)) + '" data-w353u="' + E(n.unit || '') + '" data-w353k="' + E(m.key) + '"' : '') + '>' + E(n.text) + '</b>' + (n.ok && n.word ? '<small>' + E(n.word) + '</small>' : '') + (n.ok ? trendHtml(n.x, n.unit) : '') + '</span>' +
+        (n.p != null ? '<span class="w353bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + n.p + '" aria-label="' + E(n.label) + ' against the ' + E(fy) + ' target"><i style="--p:' + (n.p / 100) + '"></i></span>' : '') +
+        (n.p != null || nx ? '<span class="tg">' + (n.p == null ? '' : n.p >= 100 ? E(fy) + ' target reached: <b>' + fmtN(m.target_fy27, n.unit) + '</b>' : '<b>' + n.p + '%</b> of ' + fmtN(m.target_fy27, n.unit) + ' for ' + E(fy)) + (n.p != null && nx ? ' \u00b7 ' : '') + E(nx) + '</span>' : '') +
+        '<span class="src"><i class="dot' + (n.ok ? ' on' : '') + '"></i>' + E(periodText(n.period)) + (n.source ? ' \u00b7 ' + E(n.source) : '') + '</span></button>'
+      : '<div class="w414hn none"><span class="lab">Live number</span><span class="num"><b>None yet</b></span><span class="tg">' + (can ? 'Pick the number that says how this goal is doing. The Hub counts it.' : 'Its owners add one.') + '</span>' +
+        (can ? '<button type="button" class="w205btn sm" data-w414numadd="' + g.id + '">' + I('plus') + ' Add a live number</button>' : '') + '</div>') +
+      '<div class="w414hs">' + st('milestones', done + ' of ' + ms.length, fy + (ms.length === 1 ? ' milestone' : ' milestones')) +
+      st('work', String(pj), (pj === 1 ? 'project' : 'projects') + (tk ? ', ' + plural(tk, 'open task') : '')) + st('work', String(ev), ev === 1 ? 'key event' : 'key events') + '</div>';
+  }
+  function paintChain(gid) { var el = document.querySelector('#w205 [data-w414chain="' + gid + '"]'), g = byId(S.goals, gid); if (el && g) el.innerHTML = chainHtml(g); }
+  function setupItems(g) {
+    var own = ownersOf(g.id), ms = thisFyMs(g), head = measuresOf(g.id).filter(function (m) { return m.is_headline; })[0], fy = thisFy(), pj = projOf(g.id).length;
+    var loose = ms.filter(function (m) { return !msProjects(m.id).length && !m.measure_key; }).length;
+    return [
+      { ok: own.some(function (o) { return o.is_lead; }), t: own.length ? (own.some(function (o) { return o.is_lead; }) ? 'Owners and a lead' : 'Pick the lead owner') : 'Add an owner', j: 'top' },
+      { ok: !!head, t: head ? 'A headline number' : 'Add a headline number', j: 'numbers' },
+      { ok: !!head && head.target_fy27 != null, t: head && head.target_fy27 != null ? 'Its ' + fy + ' target' : 'Give the headline a ' + fy + ' target', j: 'numbers' },
+      { ok: ms.length > 0, t: ms.length ? plural(ms.length, 'milestone') + ' this year' : 'Add this year\u2019s milestones', j: 'milestones' },
+      { ok: ms.length > 0 && !loose, t: loose ? plural(loose, 'milestone') + ' with no project or number behind ' + (loose === 1 ? 'it' : 'them') : 'Work behind every milestone', j: 'milestones' },
+      { ok: pj > 0, t: pj ? 'Projects linked' : 'Link a project', j: 'work' },
+      { ok: gactsOf(g.id).length > 0, t: gactsOf(g.id).length ? 'A charitable activity' : 'Anchor it on a charitable activity', j: 'paper' }
+    ];
+  }
+  function setupHtml(g) {
+    var it = setupItems(g), ok = it.filter(function (x) { return x.ok; }).length;
+    return '<div class="w414setup" role="group" aria-label="Set-up check"><b>Set-up check: ' + ok + ' of ' + it.length + '</b>' + it.map(function (x) {
+      return '<button type="button" class="' + (x.ok ? '' : 'todo') + '" data-w414jump="' + x.j + '">' + (x.ok ? I('check') : '<i></i>') + E(x.t) + '</button>';
+    }).join('') + '</div>';
+  }
+  function paintSetup(gid) { var el = document.querySelector('#w205 [data-w414setup="' + gid + '"]'), g = byId(S.goals, gid); if (el && g) el.innerHTML = setupHtml(g); }
+  function paperHtml(g) {
+    var can = canEdit(g);
+    return '<details class="w414sec w414paper" data-w414sec="paper" data-w414paper' + (W414.paper || W414.edit[g.id] ? ' open' : '') + '><summary><h4>The goal on paper</h4><span class="hint">Why it matters, how we get there, the targets and the charitable activities</span>' + I('chev') + '</summary>' +
+      '<div class="w205two"><div><div class="w205lab">Why <span class="who" data-w205who="' + E(key('goal', g.id, 'why')) + '" hidden></span></div>' + ed('goal', g, 'why', { label: 'Why', ph: 'Why this goal matters' }) + '</div>' +
+      '<div><div class="w205lab">Paths: how we get there<span class="sp" style="flex:1"></span>' + (can ? '<button type="button" class="w205btn sm ghost w414eo" data-w205addpath="' + g.id + '">' + I('plus') + ' Add a path</button>' : '') + '</div><div data-w205paths="' + g.id + '">' + pathsHtml(g) + '</div></div></div>' +
       '<div class="w205meas">' + [['measure', 'Headline measure'], ['baseline', 'Baseline'], ['target_fy29', 'FY29 target'], ['target_fy31', 'FY31 target, gated']].map(function (x) {
         return '<div' + (x[0] === 'target_fy29' ? ' class="t29"' : '') + '><div class="w205lab">' + E(x[1]) + ' <span class="who" data-w205who="' + E(key('goal', g.id, x[0])) + '" hidden></span></div>' + ed('goal', g, x[0], { label: x[1], ph: 'Add it' }) + '</div>';
       }).join('') + '</div>' +
-      '<div class="w205h4"><h4>Paths</h4><span style="font-size:12px;color:' + MUTED + '">How we get there</span><span class="sp"></span>' + (canEdit(g) ? '<button type="button" class="w205btn sm ghost" data-w205addpath="' + g.id + '">' + I('plus') + ' Add a path</button>' : '') + '</div>' +
-      '<div data-w205paths="' + g.id + '">' + pathsHtml(g) + '</div>' +
-      '<div class="w205h4"><h4>Milestones</h4><span style="font-size:12px;color:' + MUTED + '">By fiscal year (Oct 1 to Sep 30). This year opens into its quarters.</span></div>' +
-      '<div class="w205years" data-w205years="' + g.id + '">' + yearsHtml(g) + '</div>' +
-      '<div data-w353evbox="' + g.id + '">' + eventsHtml(g) + '</div>' +
-      '<div class="w205h4"><h4>Projects serving this goal <span data-w205pcount="' + g.id + '" style="font-family:' + BODY + ';font-size:13px;color:' + MUTED + ';text-transform:none">' + (projOf(g.id).length ? '(' + projOf(g.id).length + ')' : '') + '</span></h4></div>' +
-      '<div data-w205projs="' + g.id + '">' + projectsHtml(g) + '</div>';
+      '<div class="w207acts" data-w207acts="' + g.id + '">' + actsHtml(g) + '</div></details>';
+  }
+  function goalBodyHtml(g) {
+    var can = canEdit(g), n = projOf(g.id).length;
+    return (can ? '<div class="w414eo" data-w414setup="' + g.id + '">' + setupHtml(g) + '</div>' : '') +
+      '<section class="w414sec w414numsec" data-w414sec="numbers" aria-label="Live numbers"><div class="w414band" data-w414chain="' + g.id + '">' + chainHtml(g) + '</div><div data-w414nums="' + g.id + '">' + measuresHtml(g) + '</div></section>' +
+      '<section class="w414sec" data-w414sec="milestones"><div class="w414sh"><h4>Milestones</h4><span class="hint">What has to be true, and by when</span><span class="sp"></span><div class="w205prog" style="margin:0" data-w205prog="' + g.id + '">' + progHtml(g) + '</div></div>' +
+      '<div class="w205years" data-w205years="' + g.id + '">' + yearsHtml(g) + '</div></section>' +
+      '<section class="w414sec" data-w414sec="work"><div class="w414sh"><h4>The work</h4><span class="hint">The projects and events that move this goal</span></div>' +
+      '<div class="w414sub" style="margin-top:0"><h5>Projects <span data-w205pcount="' + g.id + '">' + (n ? '(' + n + ')' : '') + '</span></h5><span>Each one says which milestones it moves</span><span class="sp"></span>' +
+      (canComment() ? '<button type="button" class="w205btn sm" data-w205link="' + g.id + '">' + I('link') + ' Link a project</button>' : '') + '</div>' +
+      '<div data-w205projs="' + g.id + '">' + projectsHtml(g) + '</div>' +
+      '<div data-w353evbox="' + g.id + '">' + eventsHtml(g) + '</div></section>' + paperHtml(g);
   }
   function goalHtml(g) {
-    var folded = !!S.folded[g.id] && String(S.goalId) !== String(g.id);
-    var n = commentsOf(g.id).length;
-    return '<article class="w205goal' + (folded ? ' folded' : '') + (String(S.goalId) === String(g.id) ? ' target' : '') + '" id="w205g-' + g.id + '" data-w205goal="' + g.id + '" aria-labelledby="w205gt-' + g.id + '">' +
-      '<div class="w205ghd"><span class="w205num" aria-hidden="true">' + E(g.number) + '</span><div class="tw" id="w205gt-' + g.id + '">' + ed('goal', g, 'title', { cls: 'title', label: 'Goal ' + g.number + ' title', ph: 'Name the goal' }) + '</div>' +
+    var can = canEdit(g), edit = can && !!W414.edit[g.id], n = commentsOf(g.id).length;
+    return '<nav class="w414back" aria-label="Goals"><button type="button" class="w205btn sm ghost" data-w205go="#orggoals">' + I('back') + ' All goals</button>' +
+      '<span class="w414sw" role="group" aria-label="Switch goal">' + S.goals.map(function (x) {
+        var cur = String(x.id) === String(g.id);
+        return '<button type="button" class="w205num' + (cur ? ' on' : '') + '"' + (cur ? ' aria-current="true" disabled' : ' data-w205jump="' + x.id + '"') + ' title="' + E(x.title) + '" aria-label="Goal ' + E(x.number) + ': ' + E(x.title) + '">' + E(x.number) + '</button>';
+      }).join('') + '</span><span class="sp"></span><div class="w205pres" style="margin:0" data-w205pres></div></nav>' +
+      '<article class="w205goal w414g' + (edit ? ' editing' : '') + '" id="w205g-' + g.id + '" data-w205goal="' + g.id + '" aria-labelledby="w205gt-' + g.id + '">' +
+      '<div class="w205ghd" data-w414sec="top"><span class="w205num" aria-hidden="true">' + E(g.number) + '</span><div class="tw" id="w205gt-' + g.id + '">' + ed('goal', g, 'title', { cls: 'title', label: 'Goal ' + g.number + ' title', ph: 'Name the goal' }) + '</div>' +
       '<div class="side"><span class="w205pres" style="margin:0" data-w205gpres="' + g.id + '"></span>' + stSel('goal', g, 'status', GOAL_ST) + '<span class="w205saved" data-w205saved="' + g.id + '" aria-live="polite"></span>' +
-      '<button type="button" class="w205fold" data-w205fold="' + g.id + '" aria-expanded="' + (folded ? 'false' : 'true') + '" aria-label="Fold or open this goal">' + I('chev') + '</button></div></div>' +
+      (can ? '<button type="button" class="w205btn sm' + (edit ? ' pri' : '') + '" data-w414edit="' + g.id + '" aria-pressed="' + (edit ? 'true' : 'false') + '" title="' + (edit ? 'Hide the add and remove controls' : 'Show the add and remove controls and the set-up check') + '">' + (edit ? 'Done' : I('edit') + ' Edit') + '</button>' : '') + '</div></div>' +
+      '<div class="w414lede"><div class="w205lab" style="margin:0"><span class="who" data-w205who="' + E(key('goal', g.id, 'detail')) + '" hidden></span></div>' + ed('goal', g, 'detail', { label: 'The goal as the board reads it', ph: 'Write the goal as the board will read it' }) + '</div>' +
       '<div class="w205owners" data-w205owners="' + g.id + '">' + ownersHtml(g) + '</div>' +
       '<div class="w205owners w353contribs" data-w353contribs="' + g.id + '">' + contribHtml(g) + '</div>' +
-      '<div class="w207acts" data-w207acts="' + g.id + '">' + actsHtml(g) + '</div>' +
       '<div class="w205gbody" data-w205gbody="' + g.id + '">' + goalBodyHtml(g) + '</div>' +
       '<div class="w205gft"><button type="button" class="w205btn sm" data-w205cmtsft="' + g.id + '" data-w205cmts="' + g.id + '">' + I('chat') + ' Comments' + (n ? ' (' + n + ')' : '') + '</button>' +
       '<button type="button" class="w205btn sm" data-w205hist="' + g.id + '">' + I('clock') + ' History</button>' +
-      '<span class="sp"></span><span>Due ' + E(fmtDay(g.due_date)) + (canEdit(g) ? '' : ' \u00b7 read only') + '</span></div></article>';
+      '<span class="sp"></span><span>Due ' + E(fmtDay(g.due_date)) + (can ? '' : ' \u00b7 read only') + '</span></div></article>' +
+      (can ? '' : '<p class="w414foot">' + E(readOnlyWhy()) + '</p>');
   }
+  function goalsViewHtml() {
+    var p = S.plan;
+    if (!S.goals.length) {
+      return mastHtml('Goals', p.window || '') + heroHtml() + '<div class="w205empty"><b>No organizational goals yet</b>' + (S.err ? 'The goals could not be read (' + E(clip(S.err, 120)) + ').' : 'When the goals are written, they show here.') + '</div>';
+    }
+    var g = S.goalId ? byId(S.goals, S.goalId) : null;
+    if (g) return goalHtml(g);
+    return topHtml('Goals') + segHtml() + (W414.tab === 'year' ? '<div class="w414tabv">' + yearViewHtml() + '</div>' : W414.tab === 'plan' ? planTabHtml() : overviewHtml());
+  }
+  function afterPaint414(h) {
+    segMove();
+    if (W414.fresh) { h.classList.add('w414fresh'); W414.fresh = false; clearTimeout(W414.fT); W414.fT = setTimeout(function () { h.classList.remove('w414fresh'); }, 900); }
+    if (!S.goalId && W414.back) {
+      var row = h.querySelector('.w414row[data-w205jump="' + W414.back + '"]'); W414.back = null;
+      if (row && !S.drawer) row.focus({ preventScroll: true });
+    }
+  }
+
+  /* ---------- the options menu: it opens from its button, and at once when the keyboard asked for it ---------- */
+  function closePop(refocus) {
+    var p = document.getElementById('w414pop'), st = W414.pop; W414.pop = null;
+    if (p) { p.classList.remove('open'); p.setAttribute('hidden', ''); p.innerHTML = ''; }
+    if (st && st.trigger) { st.trigger.setAttribute('aria-expanded', 'false'); if (refocus && document.body.contains(st.trigger)) st.trigger.focus(); }
+  }
+  function openPop(trigger, html, kb) {
+    closePop(false);
+    var p = document.getElementById('w414pop');
+    if (!p) {
+      p = document.createElement('div'); p.id = 'w414pop'; p.setAttribute('role', 'menu'); document.body.appendChild(p);
+      p.addEventListener('click', function (e) { popClick(e.target); });
+    }
+    p.removeAttribute('hidden'); p.className = kb ? 'kb' : ''; p.innerHTML = html;
+    var r = trigger.getBoundingClientRect(), w = p.offsetWidth, hgt = p.offsetHeight, up = r.bottom + 8 + hgt > window.innerHeight && r.top - 8 - hgt > 0;
+    var left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)), top = up ? r.top - 6 - hgt : r.bottom + 6;
+    p.style.left = left + 'px'; p.style.top = top + 'px';
+    p.style.setProperty('--ox', Math.round(r.left + r.width / 2 - left) + 'px'); p.style.setProperty('--oy', up ? '100%' : '0px');
+    void p.offsetWidth; p.classList.add('open');
+    trigger.setAttribute('aria-expanded', 'true'); W414.pop = { trigger: trigger };
+    if (kb) { var f = p.querySelector('button[aria-checked="true"]') || p.querySelector('button'); if (f) f.focus(); }
+  }
+  function popItem(attr, label, on, cls) { return '<button type="button" role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '"' + (cls ? ' class="' + cls + '"' : '') + ' ' + attr + '><span class="k">' + (on ? I('check') : '') + '</span>' + E(label) + '</button>'; }
+  function msMenu(m) {
+    var cur = m.fy === thisFy();
+    return '<div class="g">Status</div>' + MS_ST.map(function (s) { return popItem('data-w414set="milestone:' + m.id + ':' + E(s) + '"', ST_LABEL[s] || s, m.status === s); }).join('') +
+      (cur ? '<hr><div class="g">Due in</div><div class="qs">' + [['', 'Any time'], ['1', 'Q1'], ['2', 'Q2'], ['3', 'Q3'], ['4', 'Q4']].map(function (o) {
+        return '<button type="button" role="menuitemradio" aria-checked="' + (String(m.quarter || '') === o[0] ? 'true' : 'false') + '" data-w414q="' + m.id + ':' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
+      '<hr><button type="button" role="menuitem" data-w414follow="' + m.id + '"><span class="k"></span>' + (m.measure_key ? 'Change the number it follows' : 'Follow a live number') + '</button>' +
+      '<button type="button" role="menuitem" class="danger" data-w414rmms="' + m.id + '"><span class="k"></span>Remove the milestone</button>';
+  }
+  function cpMenu(c) {
+    return '<div class="g">Status</div>' + CP_ST.map(function (s) { return popItem('data-w414set="checkpoint:' + c.id + ':' + E(s) + '"', ST_LABEL[s] || s, c.status === s); }).join('');
+  }
+  function popClick(t) {
+    var el;
+    if ((el = t.closest('[data-w414set]'))) { var a = el.getAttribute('data-w414set').split(':'); closePop(true); setStatus(a[0], a[1], a.slice(2).join(':')); return; }
+    if ((el = t.closest('[data-w414q]'))) { var b = el.getAttribute('data-w414q').split(':'); closePop(true); msQuarter(b[0], b[1] ? Number(b[1]) : null); return; }
+    if ((el = t.closest('[data-w414follow]'))) { var id = el.getAttribute('data-w414follow'); closePop(false); openDrawer({ kind: 'msnum', ms: id }); return; }
+    if ((el = t.closest('[data-w414rmms]'))) { var rid = el.getAttribute('data-w414rmms'); closePop(true); var rb = document.querySelector('#w205 [data-w205rm="milestone:' + rid + '"]'); if (rb) rb.click(); return; }
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (!W414.pop) return; var t = e.target;
+    if (t && t.closest && (t.closest('#w414pop') || t.closest('[data-w414msmenu],[data-w414cpmenu]'))) return;
+    closePop(false);
+  }, true);
+  window.addEventListener('scroll', function () { if (W414.pop) closePop(false); }, true);
+  window.addEventListener('resize', function () { if (W414.pop) closePop(false); if (onPage()) segMove(); });
+  document.addEventListener('toggle', function (e) {
+    var t = e.target; if (!t || !t.matches || !t.closest || !t.closest('#w205')) return;
+    if (t.matches('[data-w414paper]')) { W414.paper = t.open; lsSet('w414paper', t.open ? '1' : null); }
+    if (t.open) t.querySelectorAll('textarea.w205ed').forEach(grow);
+  }, true);
+
+  /* the events the page hands to wave414 */
+  function w414Click(t, e) {
+    var el, kb = !!e && e.detail === 0;
+    if ((el = t.closest('[data-w414tab]'))) { W414.segKb = kb; return false; }   /* the tab itself goes through data-w205go */
+    if ((el = t.closest('[data-w414ck]'))) {
+      var a = el.getAttribute('data-w414ck').split(':'), sel = fieldEl(key(a[0], a[1], 'status')); if (!sel || sel.disabled) return true;
+      var to = sel.value === 'done' ? (sel.getAttribute('data-w414was') || (a[0] === 'checkpoint' ? 'on track' : 'in progress')) : 'done';
+      setStatus(a[0], a[1], to); return true;
+    }
+    if ((el = t.closest('[data-w414msmenu]'))) { var m = byId(S.milestones, el.getAttribute('data-w414msmenu')); if (m) { if (W414.pop && W414.pop.trigger === el) closePop(false); else openPop(el, msMenu(m), kb); } return true; }
+    if ((el = t.closest('[data-w414cpmenu]'))) { var c = byId(S.checkpoints, el.getAttribute('data-w414cpmenu')); if (c) { if (W414.pop && W414.pop.trigger === el) closePop(false); else openPop(el, cpMenu(c), kb); } return true; }
+    if ((el = t.closest('[data-w414edit]'))) {
+      var gid = el.getAttribute('data-w414edit'), on = !W414.edit[gid], card = document.getElementById('w205g-' + gid); W414.edit[gid] = on;
+      if (card) { card.classList.toggle('editing', on); if (on) { var pd = card.querySelector('[data-w414paper]'); if (pd && !pd.open) pd.open = true; } card.querySelectorAll('textarea.w205ed').forEach(grow); }
+      el.className = 'w205btn sm' + (on ? ' pri' : ''); el.setAttribute('aria-pressed', on ? 'true' : 'false'); el.innerHTML = on ? 'Done' : I('edit') + ' Edit';
+      el.title = on ? 'Hide the add and remove controls' : 'Show the add and remove controls and the set-up check';
+      return true;
+    }
+    if ((el = t.closest('[data-w414jump]'))) {
+      var sec = document.querySelector('#w205 [data-w414sec="' + el.getAttribute('data-w414jump') + '"]');
+      if (sec) { if (sec.tagName === 'DETAILS' && !sec.open) sec.open = true; try { sec.scrollIntoView({ behavior: RM || kb ? 'auto' : 'smooth', block: 'start' }); } catch (x) { sec.scrollIntoView(); } }
+      return true;
+    }
+    if ((el = t.closest('[data-w414numadd]'))) { openDrawer({ kind: 'numadd', goal: el.getAttribute('data-w414numadd'), q: '' }); return true; }
+    if ((el = t.closest('[data-w414num]'))) { openDrawer({ kind: 'num', id: el.getAttribute('data-w414num') }); return true; }
+    if ((el = t.closest('[data-w414nadd]'))) { if (el.getAttribute('aria-disabled') === 'true' || el.disabled) return true; numAdd(S.drawer && S.drawer.goal, el.getAttribute('data-w414nadd'), el); return true; }
+    if ((el = t.closest('[data-w414nhead]'))) { el.disabled = true; numSet(el.getAttribute('data-w414nhead'), { headline: true }, 'It is the headline now.'); return true; }
+    if ((el = t.closest('[data-w414nmove]'))) { var mvv = el.getAttribute('data-w414nmove').split(':'); numMove(mvv[0], Number(mvv[1])); return true; }
+    if ((el = t.closest('[data-w414nrm]'))) { el.disabled = true; numRemove(el.getAttribute('data-w414nrm')); return true; }
+    if ((el = t.closest('[data-w414mssave]'))) {
+      var ms = byId(S.milestones, el.getAttribute('data-w414mssave')), ks = document.querySelector('#w205drawer [data-w414mskey]'), ts = document.querySelector('#w205drawer [data-w414mstarget]'); if (!ms || !ks) return true;
+      var k2 = ks.value || null, tv = k2 && ts ? numClean(ts.value) : '';
+      if (k2 && (tv === '' || isNaN(Number(tv)))) { toastS('Give the number it has to reach.'); if (ts) ts.focus(); return true; }
+      el.disabled = true;
+      rpc('strategy_milestone_meta', { p_id: Number(ms.id), p_quarter: ms.quarter || null, p_measure_key: k2, p_target: k2 ? Number(tv) : null }).then(function () {
+        ms.measure_key = k2; ms.target_value = k2 ? Number(tv) : null; closeDrawer(); W414.litMs = ms.id; paintYears(ms.goal_id); paintSetup(ms.goal_id); setTimeout(function () { W414.litMs = null; }, 1000);
+        toastS(k2 ? 'It follows the number now.' : 'It no longer follows a number.');
+      }).catch(function (x) { el.disabled = false; toastS('Not saved: ' + errText(x)); });
+      return true;
+    }
+    return false;
+  }
+  function w414Change(t) {
+    if (t.hasAttribute('data-w414nlabel')) { var v = t.value.trim(), m = byId(S.measures, t.getAttribute('data-w414nlabel')); if (m && v && v !== m.label) numSet(m.id, { label: v }, 'Renamed.'); else if (m && !v) t.value = m.label || ''; return true; }
+    if (t.hasAttribute('data-w414ntarget')) {
+      var m2 = byId(S.measures, t.getAttribute('data-w414ntarget')), raw = numClean(t.value); if (!m2) return true;
+      if (raw !== '' && isNaN(Number(raw))) { toastS('The target has to be a number.'); t.value = m2.target_fy27 == null ? '' : Number(m2.target_fy27); return true; }
+      if (String(raw === '' ? '' : Number(raw)) !== String(m2.target_fy27 == null ? '' : Number(m2.target_fy27))) numSet(m2.id, { target: raw === '' ? null : raw }, raw === '' ? 'Target cleared.' : 'Target saved.');
+      return true;
+    }
+    if (t.hasAttribute('data-w414mskey') && S.drawer) { var tt = document.querySelector('#w205drawer [data-w414mstarget]'); S.drawer.key = t.value; S.drawer.target = tt ? tt.value : null; paintDrawer(); return true; }
+    return false;
+  }
+  function w414Input(t) {
+    if (!t.hasAttribute('data-w414nq') || !S.drawer) return false;
+    S.drawer.q = t.value; clearTimeout(S.dT);
+    S.dT = setTimeout(function () { paintDrawer(); var i = document.querySelector('#w205drawer [data-w414nq]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 150);
+    return true;
+  }
+  /* ---------- end of wave414's block ---------- */
+
   /* repaint one goal's body without losing what someone is typing */
   function repaintGoal(gid, keepFocus) {
     var g = byId(S.goals, gid), box = document.querySelector('#w205 [data-w205gbody="' + gid + '"]'); if (!g || !box) return;
@@ -1361,7 +1844,7 @@
     Object.keys(keep).forEach(function (k) { var el = fieldEl(k); if (el) el.value = keep[k]; if (S.conflict[k]) paintConflict(k); });
     box.querySelectorAll('textarea.w205ed').forEach(grow);
     if (keepFocus && actKey) { var n = fieldEl(actKey); if (n) { n.focus(); if (sel) try { n.setSelectionRange(sel[0], sel[1]); } catch (e) { /* fine */ } } }
-    paintGlance(); paintPresence();
+    paintGlance(); paintPresence(); paintChain(gid); w353After();
   }
   function roadHtml() {
     var r = S.plan.roadmap; if (!r) return '';
@@ -1398,21 +1881,6 @@
     return '<div class="w205sec"><h2>Strategy Library</h2><span class="hint">The documents that set our direction, pinned for everyone.</span><span class="sp"></span><button type="button" class="w205btn sm" data-w205go="#orggoals/library">' + I('doc') + ' Open the library (' + S.docs.length + ')</button></div>' +
       (pinned.length ? '<div class="w205lib">' + pinned.map(function (d) { return docHtml(d, true); }).join('') + '</div>' : '<div class="w205empty"><b>Nothing pinned yet</b>' + (isAdmin() ? 'Pin the documents everyone should read from the library.' : 'Admins pin the documents everyone should read.') + '</div>');
   }
-  function goalsViewHtml() {
-    var p = S.plan;
-    if (!S.goals.length) {
-      return mastHtml('Goals', p.window || '') + heroHtml() + '<div class="w205empty"><b>No organizational goals yet</b>' + (S.err ? 'The goals could not be read (' + E(clip(S.err, 120)) + ').' : 'When the goals are written, they show here.') + '</div>';
-    }
-    return mastHtml('Goals', 'Five goals for FY27 to FY29, with a gated view to FY31. Teams own projects; each one serves a goal.') +
-      heroHtml() + statusHtml() + yearViewHtml() + whyHtml() + glanceHtml() + coverageHtml() +
-      '<div class="w205sec"><h2>Goal by goal</h2><span class="hint">' + (S.goals.some(canEdit) ? 'Click any text to change it; it saves as you type.' : 'Owners keep these up to date.') + '</span></div>' +
-      S.goals.map(goalHtml).join('') + roadHtml() + libPreviewHtml() + unlinkedHtml() +
-      '<div class="w205more"><button type="button" class="w205tile" data-w205go="#goalmap"><b>Goal alignment</b><span>Every project and the goal it serves, on one map.</span></button>' +
-      '<button type="button" class="w205tile" data-w205go="#projects"><b>Projects</b><span>Every department\u2019s projects, their leads and their goals.</span></button>' +
-      '<button type="button" class="w205tile" data-w205go="#orggoals/retired"><b>Retired goals (' + S.retired.length + ')</b><span>The department goals and the three earlier org goals, kept with their wins and comments.</span></button></div>' +
-      (p.source && p.source.title ? '<p style="font-size:12px;color:' + MUTED + ';margin:18px 0 0">From the draft "' + E(p.source.title) + '".</p>' : '');
-  }
-
   /* ---------- the drawer: comments, history, link a project, owners, a library document ---------- */
   function ensureDrawer() {
     if (document.getElementById('w205drawer')) return;
@@ -1453,6 +1921,9 @@
     else if (st.kind === 'acts') html = actsDrawer(st);
     else if (st.kind === 'event') html = eventDrawer(st);   /* wave353 */
     else if (st.kind === 'contrib') html = contribDrawer(st);
+    else if (st.kind === 'num') html = numDrawer(st);   /* wave414 */
+    else if (st.kind === 'numadd') html = numAddDrawer(st);
+    else if (st.kind === 'msnum') html = msNumDrawer(st);
     d.innerHTML = html;
     if (keepVal) { var t2 = d.querySelector('textarea[data-w205cmt]'); if (t2) { t2.value = keepVal.v; if (keepVal.focus) { t2.focus(); try { t2.setSelectionRange(keepVal.s, keepVal.s); } catch (e) { /* fine */ } } } }
     Object.keys(keepReply).forEach(function (k) { var t = d.querySelector('textarea[data-w205reply="' + k + '"]'); if (t) t.value = keepReply[k]; });
@@ -1533,9 +2004,11 @@
     if (h.entity === 'activity') return h.field === 'added' ? 'anchored the goal on a charitable activity' : h.field === 'archived_at' ? (h.new_value ? 'took a charitable activity off' : 'brought back a charitable activity') : 'changed why it serves a charitable activity';
     if (h.entity === 'target') return h.field === 'owners' ? 'changed who reports on the yearly target' : 'changed the yearly target';
     if (h.entity === 'checkpoint') return 'changed a checkpoint\u2019s ' + (h.field === 'body' ? 'text' : h.field === 'due_date' ? 'due date' : f.replace(/^the /, ''));
+    if (h.entity === 'measure') return h.field === 'added' ? 'added a live number' : h.field === 'removed' ? 'took a live number off' : h.field === 'headline' ? 'made a live number the headline' : h.field === 'target' ? 'changed a live number\u2019s target' : 'renamed a live number';   /* wave414 */
     return 'changed ' + f;
   }
   function restorable(h) {
+    if (h.entity === 'measure') return false;   /* a number comes back from Add a live number */
     if (h.entity === 'project') return canComment();
     var g = byId(S.goals, h.goal_id); if (!canEdit(g)) return false;
     if (h.entity === 'goal') return ['title', 'detail', 'why', 'measure', 'baseline', 'target_fy29', 'target_fy31', 'status', 'due_date', 'activities_note'].indexOf(h.field) >= 0;
@@ -1644,7 +2117,10 @@
       if (p) { p.goal_id = g ? Number(g) : null; p.milestone_id = m ? Number(m) : null; p.checkpoint_id = cp ? Number(cp) : null; }
       paintYear();
       closeDrawer();
+      W414.litProj = unlink ? null : st.project;   /* wave414: where it landed lights up once */
       S.goals.forEach(function (x) { paintProjects(x.id); }); paintUnlinked();
+      if (!unlink) gPicks.forEach(function (mm) { var lm = document.querySelector('#w205 [data-w205ms="' + mm + '"]'); if (lm) { lm.classList.remove('w414lit'); void lm.offsetWidth; lm.classList.add('w414lit'); } });
+      setTimeout(function () { W414.litProj = null; }, 1100);
       /* the shared project store (wave116i): Projects, the team pages and Goal alignment repaint from the same rows */
       try {
         var PS = window.__waProjects;
@@ -1956,8 +2432,8 @@
   function pill(c) { return '<span class="w207pill s-' + stKey(c.status) + (isLate(c) ? ' late' : '') + '">' + E(isLate(c) ? 'Overdue' : (ST_LABEL[c.status] || c.status)) + '</span>'; }
 
   /* ---------- the This year view, at the top of Goals ---------- */
-  function yearViewHtml() {
-    if (!S.targets.length) return '<div data-w207year></div>';
+  function yearViewHtml(alertsOnly) {   /* wave414: alertsOnly gives Due next and Overdue alone, for Overview */
+    if (!S.targets.length) return alertsOnly ? '' : '<div data-w207year></div>';
     var Y = yearState(), plan = S.plan['year_' + Y.fy.toLowerCase()] || {};
     var cps0 = S.checkpoints.filter(function (c) { return cpFy(c) === Y.fy; });
     var qDue = {}; cps0.forEach(function (c) { if (!qDue[c.quarter] || String(c.due_date) > qDue[c.quarter]) qDue[c.quarter] = String(c.due_date).slice(0, 10); });
@@ -1974,6 +2450,7 @@
     var nextBox = Y.nextDue
       ? '<div class="w207box" data-w207next><h3>' + I('clock') + ' Due next</h3><p class="when">' + E(fmtDay(Y.nextDue)) + ' \u00b7 ' + E(inDays(daysTo(Y.nextDue))) + '</p>' + Y.next.map(item).join('') + '</div>'
       : '<div class="w207box ok" data-w207next><h3>' + I('check') + ' Nothing left to come due</h3><p class="when">' + E(Y.fy) + '\u2019s checkpoints are done or past.</p></div>';
+    if (alertsOnly) return '<div class="w207alerts" data-w414alerts>' + nextBox + lateBox + '</div>';
     var rows = S.goals.map(function (g) {
       var t = targetOf(g.id, Y.fy); if (!t) return '';
       var cps = cpsOfTarget(t.id);
@@ -1994,6 +2471,7 @@
       '<p class="note">' + E(Y.done + ' of ' + Y.total + ' checkpoints done. ') + (plan.note ? E(plan.note) : '') + '</p></section>';
   }
   function paintYear() {
+    var al = document.querySelector('#w205 [data-w414alerts]'); if (al) { var t0 = document.createElement('div'); t0.innerHTML = yearViewHtml(true); var n0 = t0.firstElementChild; if (n0) al.replaceWith(n0); }
     var el = document.querySelector('#w205 [data-w207year]'); if (!el) return;
     var t = document.createElement('div'); t.innerHTML = yearViewHtml(); var n = t.firstElementChild; if (n) el.replaceWith(n);
   }
@@ -2003,18 +2481,6 @@
   function cpCmtBtn(c) {
     var n = S.comments.filter(function (x) { return String(x.checkpoint_id) === String(c.id); }).length;
     return '<button type="button" class="w205cnt' + (n ? ' has' : '') + '" data-w207cpcmts="' + c.id + '" aria-label="Comments on this checkpoint (' + n + ')">' + I('chat') + (n ? n : '') + '</button>';
-  }
-  function cpHtml(c, g, Y) {
-    var can = canEdit(g), late = isLate(c), now = Y.quarter === c.quarter && cpFy(c) === Y.fy;
-    var k = key('checkpoint', c.id, 'status'), kd = key('checkpoint', c.id, 'due_date');
-    return '<div class="w207cp' + (now ? ' now' : '') + (late ? ' late' : '') + (c.status === 'done' ? ' done' : '') + '" data-w207cp="' + c.id + '">' +
-      '<div class="qh"><b>Q' + c.quarter + '</b>' + (now ? '<em>Now</em>' : '') + '<span class="sp" style="flex:1"></span>' +
-      '<select class="w207st s-' + stKey(c.status) + '" data-w205k="' + E(k) + '" aria-label="Q' + c.quarter + ' checkpoint status"' + (can ? '' : ' disabled') + '>' +
-      CP_ST.map(function (s0) { return '<option value="' + E(s0) + '"' + (s0 === c.status ? ' selected' : '') + '>' + E(ST_LABEL[s0] || s0) + '</option>'; }).join('') + '</select></div>' +
-      ed('checkpoint', c, 'body', { label: 'Q' + c.quarter + ' checkpoint', ph: 'Write the checkpoint' }) +
-      '<div class="ft"><span>Due</span><input type="date" class="w207due" data-w205k="' + E(kd) + '" value="' + E(String(c.due_date || '').slice(0, 10)) + '" aria-label="Q' + c.quarter + ' due date"' + (can ? '' : ' readonly tabindex="-1"') + ' />' +
-      (late ? '<span class="w207late">Overdue</span>' : '') + '</div>' +
-      '<div class="w205msft" style="margin:0" data-w207cpft="' + c.id + '">' + cpFootHtml(c) + '</div></div>';
   }
   function yearBlockHtml(g) {
     var Y = yearState(), t = targetOf(g.id, Y.fy); if (!t) return '';
@@ -2028,7 +2494,7 @@
     var c = byId(S.checkpoints, P.id), box = document.querySelector('#w205 [data-w207cp="' + P.id + '"]'); if (!c || !box) return;
     var Y = yearState();
     box.classList.toggle('done', c.status === 'done'); box.classList.toggle('late', isLate(c));
-    var sel = box.querySelector('select.w207st'); if (sel) sel.className = 'w207st s-' + stKey(c.status);
+    var sel = box.querySelector('select.w207st'); if (sel) sel.className = 'w207st w414hid s-' + stKey(c.status);
     var ft = box.querySelector('.ft'), lt = ft && ft.querySelector('.w207late');
     if (isLate(c) && ft && !lt) { var s0 = document.createElement('span'); s0.className = 'w207late'; s0.textContent = 'Overdue'; ft.appendChild(s0); }
     if (!isLate(c) && lt) lt.remove();
@@ -2049,13 +2515,13 @@
   function actsMini(gid) { return '<span class="w207mini">' + gactsOf(gid).map(function (a) { var x = actOf(a.activity_id) || {}; return '<i title="' + E(a.activity_id + '. ' + (x.title || '') + (a.reason ? ' (' + a.reason + ')' : '')) + '">' + E(a.activity_id) + '</i>'; }).join('') + '</span>'; }
   function actsHtml(g) {
     var list = gactsOf(g.id), can = canEdit(g);
-    var note = can ? '<div class="w207note">' + ed('goal', g, 'activities_note', { label: 'Note on the charitable activities', ph: 'A note on the activities (optional)' }) + '</div>'
+    var note = can ? '<div class="w207note' + (g.activities_note ? '' : ' w414eo') + '">' + ed('goal', g, 'activities_note', { label: 'Note on the charitable activities', ph: 'A note on the activities (optional)' }) + '</div>'
       : (g.activities_note ? '<div class="w207note" data-w198skip>' + E(g.activities_note) + '</div>' : '');
     return '<span class="lab">Charitable activities</span>' + list.map(function (a) {
       var x = actOf(a.activity_id) || { title: '' };
       return '<button type="button" class="w207chip" data-w207chip="' + g.id + ':' + a.activity_id + '" aria-expanded="false" title="' + E(a.activity_id + '. ' + x.title + (a.reason ? ': ' + a.reason : '')) + '"><b>' + E(a.activity_id) + '</b><span data-w198skip>' + E(x.title) + '</span></button>';
     }).join('') + (list.length ? '' : '<span style="font-size:12.5px;color:' + FLAG + '">Not anchored on an activity yet.</span>') +
-      (can ? '<button type="button" class="w205chip add" data-w207manage="' + g.id + '">' + I('plus') + ' Activities</button>' : '') + note;
+      (can ? '<button type="button" class="w205chip add w414eo" data-w207manage="' + g.id + '">' + I('plus') + ' Activities</button>' : '') + note;
   }
   function paintActs(gid) {
     var el = document.querySelector('#w205 [data-w207acts="' + gid + '"]'), g = byId(S.goals, gid); if (!el || !g) return;
@@ -2123,30 +2589,23 @@
       var OPT = { opt: 1 };
       var T = function (sel, t, p, o) { var x = { s: sel, t: t, p: p }; if (o) Object.keys(o).forEach(function (k) { x[k] = o[k]; }); return x; };
       var jump = function (h) { return function () { if (location.hash !== h) location.hash = h; }; };
-      W.tours.orggoals = { __w205: true, tab: 'orggoals', icon: 'target', hash: '#orggoals', steps: [
-        T('#w205 .w205mast', 'Goals', 'Welfare Avenue\u2019s five organizational goals for FY27 to FY29, with a gated view to FY31. Teams own projects, and every project serves one of these goals.'),
-        T('#w205 .w205hero', 'The mission first', 'Every goal serves the mission the board adopted in July 2026.', OPT),
-        T('#w205 .w205status', 'Draft or approved', 'Until the board votes (Oct 19, 2026) the goals say Draft for board approval. An admin marks them approved after the vote.', OPT),
-        T('#w205 [data-w207year]', 'This year', 'This year\u2019s goals: each goal\u2019s target for the fiscal year and its four quarterly checkpoints. The current quarter is highlighted, Due next lists what comes due first, and anything past its date and not done is flagged Overdue. Click a row to open the goal.', OPT),
-        T('#w205 [data-w205pres]', 'Who is here', 'The people on this page right now. On a goal, their faces show which goal they are in; a field someone is typing in says so.', OPT),
-        T('#w205 [data-w205glance]', 'At a glance', 'One line per goal: the headline measure, the baseline, the FY29 and FY31 targets, the owners and the milestones done. Click a row to jump to the goal.', OPT),
-        T('#w205 [data-w207cov]', 'Our 8 charitable activities', 'The eight activities Welfare Avenue is registered for, and the goals that serve each one. A tile with no goal would be flagged; today all eight are covered.', OPT),
-        T('#w205 .w205goal .w205ghd', 'A goal', 'Its number, its title and its status. If you own the goal (or you are an admin), click any text and type: it saves as you go, and Saved shows when it is in.', OPT),
-        T('#w205 .w205goal .w205owners', 'Owners', 'One to three owners, one lead. Owners and admins edit the goal; everyone on staff reads it and comments.', OPT),
-        T('#w205 .w205goal .w207acts', 'Charitable activities', 'The registered activities this goal serves. Hover or tap a chip for why. Owners and admins add or take off an activity with + Activities.', OPT),
-        T('#w205 .w205goal .w205two', 'SMART and Why', 'The goal as the board reads it, and why it matters.', OPT),
-        T('#w205 .w205goal .w205meas', 'The targets', 'The headline measure, where we started, the 3-year target (FY29) and the 5-year target (FY31, only if the FY29 gate is met).', OPT),
-        T('#w205 .w205goal .w205paths', 'Paths', 'How we get there. Owners add, change and remove paths.', OPT),
-        T('#w205 .w205goal [data-w353contribs]', 'Contributors', 'The leads whose teams carry the goal. They comment and link work; the owners and admins edit the goal.', OPT),
-        T('#w205 .w205goal .w353meas', 'Live measures', 'The numbers behind the goal, counted by the Hub from the Volunteer Manager, the CRM, social media and the Fundraising app. The dark tile is the headline; a bar shows the way to this year\u2019s target, and hovering a number says how it is counted. Count again reads them fresh.', OPT),
-        T('#w205 .w205goal .w353ybs', 'Milestones by year', 'FY27, FY28 and FY29, each ring filling as its milestones get done. Tap a year to open it. FY31 shows only when you ask for it.', OPT),
-        T('#w205 .w205goal .w207yb', 'This year\u2019s target', 'This year opens into its target, who reports on it, and its four quarters: each quarter\u2019s checkpoint and the milestones due in it. Owners set statuses and move a milestone to its quarter; a milestone the Hub can count shows its live number, and says so when the number is there.', OPT),
-        T('#w205 .w205goal [data-w353evbox]', 'Key events', 'The fundraising events and drives that feed the goal, each with its target and what it has raised. Link an event from the Fundraising app; the link icon changes what it feeds.', OPT),
-        T('#w205 .w205goal [data-w205projs]', 'Projects serving the goal', 'Teams link their projects here, to the goal and to any number of its milestones. A project\u2019s progress is the milestones it reaches.', OPT),
-        T('#w205 .w205goal .w205gft', 'Comments and history', 'Comments are threaded; type @ to bring someone in. History lists every change, who made it and when; Restore puts an old version back.', OPT),
-        T('#w205 .w205road', 'The roadmap', 'Three years to prove it: stabilize, strengthen, scale. The checkpoint in Oct 2027 and the FY29 gate in Oct 2029 decide whether FY30 and FY31 go ahead.', OPT),
-        T('#w205 .w205lib', 'The Strategy Library', 'The pinned documents that set our direction. The full library is in the menu.', OPT),
-        T('#w205 [data-w205unlinked]', 'Not linked yet', 'Active projects that do not serve a goal yet. Link each one so the goals show the work behind them.', OPT)
+      var jumpGoal = function () { var g0 = S.goals[0]; if (g0) { var hh = '#orggoals/goal/' + g0.id; if (location.hash !== hh) location.hash = hh; } };
+      W.tours.orggoals = { __w205: true, __w414: true, tab: 'orggoals', icon: 'target', hash: '#orggoals', steps: [
+        T('#w205 .w414top', 'Goals', 'Welfare Avenue\u2019s five organizational goals for FY27 to FY29. The line under the title says which fiscal year and quarter we are in, and how long the quarter has left.', { go: jump('#orggoals') }),
+        T('#w205 [data-w414seg]', 'Three views', 'Overview is where each goal stands today. This year is every goal\u2019s target and its four quarterly checkpoints. The plan holds the mission, how the pieces fit, the roadmap, the 8 charitable activities and the library.', OPT),
+        T('#w205 .w414row', 'One row per goal', 'Its owners, its headline number counted live by the Hub, this year\u2019s milestones and what comes due next. Click a row to open the goal.', OPT),
+        T('#w205 .w414nextwrap', 'Next up', 'The checkpoints that come due first across the five goals, and anything past its date. Click one to open its goal.', OPT),
+        T('#w205 [data-w205pres]', 'Who is here', 'The people on this page right now. On a goal, a field someone is typing in says so.', OPT),
+        T('#w205 .w414g .w205ghd', 'A goal', 'Its number, its title and its status, with the goal as the board reads it underneath. If you own the goal (or you are an admin), click any text and type: it saves as you go.', { go: jumpGoal }),
+        T('#w205 .w414g .w205owners', 'Owners and contributors', 'One to three owners, one lead; they and the admins edit the goal. Contributors are the leads whose teams carry it. Everyone on staff reads and comments.', OPT),
+        T('#w205 .w414band', 'How the goal is doing', 'The headline number, counted live by the Hub from the Program Manager, the CRM, the Fundraising app and more, never typed in. Its bar fills toward this year\u2019s target. Beside it: this year\u2019s milestones, the projects and the key events. Click one to jump to it.', OPT),
+        T('#w205 [data-w414nums]', 'More live numbers', 'Every other number on the goal. Open any number for how it is counted; owners rename it, set its target, make it the headline or take it off there. Add a live number puts any number the Hub counts on the goal.', OPT),
+        T('#w205 .w414g .w353ybs', 'Milestones by year', 'FY27, FY28 and FY29, each ring filling as its milestones get done. Tap a year to open it. FY31 shows only when you ask for it.', OPT),
+        T('#w205 .w414g .w353qs', 'This year, by quarter', 'Each quarter holds its board checkpoint and the milestones due in it. Owners tick the circle when one is done. The three dots set another status, move a milestone to its quarter, or have it follow a live number so the Hub says when it is reached.', OPT),
+        T('#w205 .w414g [data-w205projs]', 'Projects', 'The teams\u2019 projects that serve the goal: the milestones each one moves and its open tasks. Link a project adds one; the link icon on a milestone ties a project to it.', OPT),
+        T('#w205 .w414g [data-w353evbox]', 'Key events', 'The fundraising events and drives that feed the goal, each with its target and what it has raised. Link an event brings one in from the Fundraising app.', OPT),
+        T('#w205 .w414g .w414paper', 'The goal on paper', 'Why it matters, the paths, the baseline, the FY29 and FY31 targets, and the charitable activities it serves. Open it when you need it; the Hub remembers.', OPT),
+        T('#w205 .w414g .w205gft', 'Comments and history', 'Comments are threaded; type @ to bring someone in. History lists every change, who made it and when; Restore puts an old version back.', OPT)
       ] };
       W.tours.strategylib = { __w205: true, tab: 'orggoals', icon: 'book', hash: '#orggoals/library', steps: [
         T('#w205 .w205mast', 'The Strategy Library', 'The documents that set Welfare Avenue\u2019s direction: our plans, the consulting work, the sources.', { go: jump('#orggoals/library') }),
@@ -2198,6 +2657,7 @@
   /* ---------- paint and route ---------- */
   function paint() {
     var h = host(); if (!h) return;
+    closePop(false);
     var act = document.activeElement, actKey = act && h.contains(act) ? act.getAttribute('data-w205k') : null, sel = null;
     if (actKey && act.selectionStart != null) sel = [act.selectionStart, act.selectionEnd];
     var keep = {}; h.querySelectorAll('[data-w205k]').forEach(function (el) { var k = el.getAttribute('data-w205k'); if (S.dirty[k] || S.conflict[k]) keep[k] = el.value; });
@@ -2207,7 +2667,7 @@
     else if (S.view === 'library') html = libraryViewHtml();
     else if (S.view === 'retired') html = retiredViewHtml();
     else html = goalsViewHtml();
-    h.innerHTML = html;
+    h.innerHTML = html; afterPaint414(h);
     Object.keys(keep).forEach(function (k) { var el = fieldEl(k); if (el) el.value = keep[k]; if (S.conflict[k]) paintConflict(k); });
     h.querySelectorAll('textarea.w205ed').forEach(grow);
     Object.keys(S.errors).forEach(paintFieldError);
@@ -2215,12 +2675,14 @@
     if (actKey) { var n = fieldEl(actKey); if (n) { n.focus(); if (sel) try { n.setSelectionRange(sel[0], sel[1]); } catch (e) { /* fine */ } } }
     if (libFocus) { var li = h.querySelector('[data-w205libq]'); if (li) { li.focus(); li.setSelectionRange(li.value.length, li.value.length); } }
     paintPresence(); growSoon(); w353After();
-    try { document.title = (S.view === 'library' ? 'Strategy Library' : S.view === 'retired' ? 'Retired goals' : 'Goals') + ' \u00b7 Welfare Avenue Hub'; } catch (e) { /* fine */ }
+    var tg0 = S.view === 'goals' && S.goalId ? byId(S.goals, S.goalId) : null;
+    try { document.title = (S.view === 'library' ? 'Strategy Library' : S.view === 'retired' ? 'Retired goals' : tg0 ? 'Goal ' + tg0.number + ': ' + tg0.title : 'Goals') + ' \u00b7 Welfare Avenue Hub'; } catch (e) { /* fine */ }
     S.lastNoEdit = S.goals.filter(function (x) { return !canEdit(x); }).length;
   }
   function route(hh) {
     var p = String(hh || '').replace(/^#/, '').split('/');
     S.view = 'goals'; S.goalId = null; S.sub = ''; S.subId = null;
+    W414.tab = p[1] === 'year' ? 'year' : p[1] === 'plan' ? 'plan' : 'overview';   /* wave414: the three views of Goals */
     if (p[1] === 'library') S.view = 'library';
     else if (p[1] === 'retired') S.view = 'retired';
     else if (p[1] === 'goal' && p[2]) { S.goalId = p[2]; S.sub = p[3] || ''; S.subId = p[4] || null; }
@@ -2230,14 +2692,18 @@
     var h = host(); if (!h) return;
     if (!S.loaded) h.innerHTML = '<div class="w205empty" style="margin-top:20px"><b>Loading the goals</b>One moment.</div>';
     return loadAll().then(function () {
+      /* wave414: a view that was not on screen arrives from the top, with its small entrance; a goal remembers itself for the way back */
+      var now = S.view + ':' + (S.view === 'goals' ? (S.goalId && byId(S.goals, S.goalId) ? S.goalId : W414.tab) : '');
+      W414.fresh = W414.shown !== now; W414.shown = now;
+      var fresh = W414.fresh;
       paint();
       goLive(); trackSoon();
+      if (fresh) window.scrollTo(0, 0);
       if (S.goalId) {
-        var card = document.getElementById('w205g-' + S.goalId);
-        if (card) setTimeout(function () { try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { card.scrollIntoView(); } }, 80);
+        W414.back = S.goalId;
         if (S.sub === 'comments') openDrawer({ kind: 'comments', goal: S.goalId, milestone: null, focusComment: S.subId });
         else if (S.sub === 'history') { openDrawer({ kind: 'history', goal: S.goalId }); loadHistory(); }
-      } else window.scrollTo(0, 0);
+      }
     });
   }
   function go(h) { if (location.hash === h) { try { applyHash(); } catch (e) { show(h); } } else location.hash = h; }
@@ -2247,6 +2713,7 @@
   document.addEventListener('input', function (e) {
     var t = e.target; if (!inApp(t)) return;
     if (w353Input(t)) return;   /* wave353 */
+    if (w414Input(t)) return;   /* wave414 */
     var k = t.getAttribute && t.getAttribute('data-w205k');
     if (k) {
       if (t.readOnly || t.disabled) return;
@@ -2262,6 +2729,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target; if (!inApp(t)) return;
     if (w353Change(t)) return;   /* wave353 */
+    if (w414Change(t)) return;   /* wave414 */
     var k = t.getAttribute && t.getAttribute('data-w205k');
     if (k && t.tagName === 'SELECT') { t.className = t.className.replace(/\bs-\w+/, 's-' + stKey(t.value)); t.title = ST_LABEL[t.value] || t.value; return; }
     if (t.hasAttribute('data-w205pickp') && S.drawer) { S.drawer.project = t.getAttribute('data-w205pickp'); var p = byId(S.projects, S.drawer.project); S.drawer.goalPick = S.drawer.goal || (p && p.goal_id) || null; S.drawer.msPick = p && String(p.goal_id) === String(S.drawer.goalPick) ? p.milestone_id : (S.drawer.ms || null); S.drawer.cpPick = S.drawer.cp || (p && String(p.goal_id) === String(S.drawer.goalPick) ? p.checkpoint_id : null) || null; paintDrawer(); return; }
@@ -2285,8 +2753,12 @@
     setTimeout(function () { var a = document.activeElement; if (!a || !a.closest || !a.closest('#w205')) { if (S.focus.field || S.focus.goal) { S.focus = { goal: null, field: null }; trackSoon(); } } }, 50);
   });
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && W414.pop) { e.preventDefault(); closePop(true); return; }   /* wave414: the menu first */
     if (e.key === 'Escape' && S.drawer) { e.preventDefault(); closeDrawer(); return; }
     var t = e.target; if (!inApp(t)) return;
+    if (e.key === 'Enter' && t.matches && t.matches('[data-w414nlabel],[data-w414ntarget]')) { e.preventDefault(); t.blur(); return; }
+    if (e.key === 'Enter' && t.matches && t.matches('[data-w414mstarget]')) { e.preventDefault(); var sv = document.querySelector('#w205drawer [data-w414mssave]'); if (sv) sv.click(); return; }
+    if (e.key === 'Enter' && t.matches && t.matches('[data-w205linkq]')) { var fp = document.querySelector('#w205drawer [data-w205pickp]'); if (fp) { e.preventDefault(); fp.checked = true; fp.dispatchEvent(new Event('change', { bubbles: true })); } return; }   /* Enter takes the first project */
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       if (t.matches('textarea[data-w205cmt="new"]')) { e.preventDefault(); postComment(null); return; }
       if (t.matches('textarea[data-w205reply]')) { e.preventDefault(); postComment(t.getAttribute('data-w205reply')); return; }
@@ -2303,6 +2775,7 @@
     var el;
     if ((el = t.closest('[data-w205close]'))) { closeDrawer(); return; }
     if (w353Click(t, e)) return;   /* wave353 */
+    if (w414Click(t, e)) return;   /* wave414 */
     if ((el = t.closest('[data-w205go]'))) { e.preventDefault(); go(el.getAttribute('data-w205go')); return; }
     if ((el = t.closest('[data-w205jump]'))) { go('#orggoals/goal/' + el.getAttribute('data-w205jump')); return; }
     if ((el = t.closest('[data-w205keep]'))) { resolveConflict(el.getAttribute('data-w205keep'), true); return; }
@@ -2398,7 +2871,7 @@
   window.addEventListener('beforeunload', function (e) { if (Object.keys(S.dirty).length) { flushAll(); e.preventDefault(); e.returnValue = ''; } });
   window.addEventListener('hashchange', function () {
     var on = /^#orggoals(\/|$)/.test(location.hash || '');
-    if (!on) { flushAll(); if (S.drawer) closeDrawer(); goQuiet(); }
+    if (!on) { closePop(false); flushAll(); if (S.drawer) closeDrawer(); goQuiet(); }
   });
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushAll(); });
 
@@ -2458,6 +2931,7 @@
     remote: onRemote, presence: function (list) { S.presence = list || []; paintPresence(); }, canEdit: canEdit, canComment: canComment,
     year: yearState, quarterOf: quarterOf,
     open: openDrawer, close: closeDrawer, progress: progress, key: key, live: function () { return { live: S.live, channel: !!S.channel }; },
-    w353: { years: yearsHtml, measures: measuresHtml, events: eventsHtml, celebrate: celebrate, reached: msReached, state: function () { return W353; } }   /* wave353 */
+    w353: { years: yearsHtml, measures: measuresHtml, events: eventsHtml, celebrate: celebrate, reached: msReached, state: function () { return W353; } },   /* wave353 */
+    w414: { state: function () { return W414; }, numbers: numbersCall, setup: setupItems, closePop: closePop, paintNums: paintNums }   /* wave414 */
   };
 })();
