@@ -103,8 +103,8 @@ async function sharedList(): Promise<string[]> {
 }
 async function isAdmin(auth: string): Promise<boolean> {
   const asUser = createClient(SUPABASE_URL, ANON_KEY, { global: { headers: { Authorization: auth } } });
-  const { data } = await asUser.rpc('get_my_role');
-  return String(data || '') === 'admin';
+  const { data } = await asUser.rpc('is_hub_admin');   /* get_my_role says "staff" for some admins; is_hub_admin is the Hub's own admin check */
+  return data === true;
 }
 async function sharedStatus(email: string) {
   const { data: ib } = await svc.from('crm_inboxes').select('*').eq('email', email).maybeSingle();
