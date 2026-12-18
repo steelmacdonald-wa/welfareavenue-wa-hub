@@ -96,3 +96,13 @@ def body(k):
 def svg(k, px=None):
     a = f' width="{px}" height="{px}"' if px else ''
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"{a}>{body(k)}</svg>'
+
+def website():
+    # our front door, open, warm light inside and a heart in the doorway
+    return (f'<path d="M22 84 V44 A28 28 0 0 1 78 44 V84 Z" fill="{C}"/>'
+            f'<path d="M30 84 V45 A20 20 0 0 1 70 45 V84 Z" fill="{Y}"/>'
+            f'<path d="M30 46 L45 39.5 V90 L30 84 Z" fill="{G}"/>'
+            f'<circle cx="41" cy="65" r="2.2" fill="{Y}"/>'
+            + heart(58, 60, 17, P) +
+            f'<rect x="16" y="83" width="68" height="7" rx="3.5" fill="{C}"/>')
+APPS.append(('website', 'Website', P, website, 'Our front door, open, with the light on: welfareavenue.com, where the community finds us.'))

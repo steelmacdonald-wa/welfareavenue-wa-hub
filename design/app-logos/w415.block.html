@@ -1,0 +1,21 @@
+<script>
+/* Welfare Avenue: wave415, the Website link's logo (18/12/26). Steel: "the website logo needs to be rethought as well". Our front door, open,
+   the light on inside and a heart in the doorway, on a purple tile, in the apps drawer and the phone menu. */
+(function(){
+  if (window.__w415) return; window.__w415 = true;
+  var MK = "<g transform=\"translate(7 7) scale(.86)\"><path d=\"M22 84 V44 A28 28 0 0 1 78 44 V84 Z\" fill=\"#FFFAF2\"/><path d=\"M30 84 V45 A20 20 0 0 1 70 45 V84 Z\" fill=\"#DCA527\"/><path d=\"M30 46 L45 39.5 V90 L30 84 Z\" fill=\"#103F39\"/><circle cx=\"41\" cy=\"65\" r=\"2.2\" fill=\"#DCA527\"/><path d=\"M24 40.5C8 29 5.5 14.5 14.5 11c5-1.5 8.5 2.5 9.5 7 2-5 6-9 11-7 8.5 4 4 18.5-11 29.5z\" fill=\"#6F64AB\" transform=\"translate(45.78 46.45) scale(0.5312)\"/><rect x=\"16\" y=\"83\" width=\"68\" height=\"7\" rx=\"3.5\" fill=\"#FFFAF2\"/></g>", BG = '#6F64AB';
+  function paint() {
+    var ts = document.querySelectorAll('[data-w153ext="website"] .w153ai,[data-w163ext="website"] .t');
+    for (var i = 0; i < ts.length; i++) {
+      var t = ts[i]; if (t.getAttribute('data-w415')) continue;
+      var old = t.querySelectorAll('svg'); for (var j = 0; j < old.length; j++) old[j].parentNode.removeChild(old[j]);
+      t.insertAdjacentHTML('afterbegin', '<svg class="w413mk" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:100%;height:100%;display:block">' + MK + '</svg>');
+      t.setAttribute('data-w415', '1'); t.classList.add('w413on'); t.style.background = BG; t.style.overflow = 'hidden';
+    }
+  }
+  try { if (window.WA_APP && WA_APP.links) WA_APP.links.forEach(function (l) { if (l.id === 'website') l.color = BG; }); } catch (e) {}
+  var raf = 0;
+  try { new MutationObserver(function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(); }); }).observe(document.documentElement, { childList: true, subtree: true }); } catch (e) {}
+  paint();
+})();
+</script>
