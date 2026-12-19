@@ -458,10 +458,38 @@ a{color:var(--green)}
         (rn ? '<p class="small">' + E(rn) + '</p>' : '') + (mon && mn ? '<p class="small">' + E(mn) + '</p>' : '') +
         (EMBED ? '<button type="button" class="go" id="closepop">' + W.close + '</button>' : W.visit_html) + '</div>');
       post({ type: 'state', paying: false, done: true });
+      gadsDonation(id, b);
       footer(o);
       try { window.scrollTo(0, 0); } catch (e) { /* fine */ }
     }).catch(function () { message(W.reach, W.gave_html); });
   }
+  /* wave442 (19/12/26, Steel: "yes" to the donation tracking tag): Google Ads conversion measurement for the Ad Grant.
+     The Google tag loads on every view of the page, so an ad click that lands here keeps its click id, and the thank-you
+     sends one conversion per completed gift: the amount in CAD and the Stripe session id as the transaction id (Google
+     drops a second send with the same id). Nothing about the donor is sent. A preview, an unfinished gift and a bank debit
+     still waiting send nothing. If Google cannot be reached, the page carries on as before. */
+  var GADS = 'AW-11436485356', GADS_DONATION = GADS + '/dsRSCKPgmtAdEOzVq80q';
+  function gtag() { window.dataLayer.push(arguments); }
+  function gadsLoad() {
+    try {
+      if (window.__waGads) return; window.__waGads = true;
+      window.dataLayer = window.dataLayer || [];
+      gtag('js', new Date()); gtag('config', GADS);
+      var el = document.createElement('script'); el.async = true; el.src = 'https://www.googletagmanager.com/gtag/js?id=' + GADS;
+      document.head.appendChild(el);
+    } catch (e) { /* measurement never gets in the way of a gift */ }
+  }
+  function gadsDonation(id, b) {
+    try {
+      if (q.get('preview') || !b || !b.complete || b.waiting) return;
+      var v = Number(b.amount) || 0; if (!(v > 0)) return;
+      var k = 'wa_gads_' + String(id).slice(-24);
+      try { if (window.localStorage.getItem(k)) return; window.localStorage.setItem(k, '1'); } catch (e2) { /* private browsing: the transaction id still stops a double count */ }
+      gadsLoad();
+      gtag('event', 'conversion', { send_to: GADS_DONATION, value: v, currency: String(b.currency || 'CAD').toUpperCase(), transaction_id: String(id).slice(-64) });
+    } catch (e) { /* as above */ }
+  }
+  gadsLoad();
   var sid = q.get('session_id');
   if (/\/give\/thanks\/?$/.test(location.pathname) && sid) thanks(sid); else load();
 })();
