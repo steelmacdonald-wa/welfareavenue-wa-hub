@@ -1,0 +1,10 @@
+const {launch,fresh}=require('./boot');const fs=require('fs');const fx=require('./fx.json');
+function grow(t,n,f){const a=fx[t];const base=a.slice();let id=900000;while(a.length<n){const o=JSON.parse(JSON.stringify(base[a.length%base.length]));if('id'in o)o.id=id++;if(f)f(o,a.length);a.push(o)}}
+const D=['opsmtl','progdev','opsto','marketing','fundraising','hr','finance','board'];
+grow('dept_tasks',1000,(o,i)=>{o.department=D[i%8];o.done=i%4!==0;o.title=(o.title||'Task')+' '+i;o.parent_id=null});
+grow('dept_updates',495,(o,i)=>{o.department=D[i%8]});grow('transcripts',312,(o,i)=>{o.title=o.title+' '+i;o.processed=true;o.body=''});fx.transcripts.forEach(t=>t.body='');
+grow('task_assignees',802,(o,i)=>{o.task_id=fx.dept_tasks[i%1000].id});grow('change_log',300);
+(async()=>{const b=await launch();let cdp;const f=await (async()=>{const p=fresh(b,{who:process.argv[4]||'admin',candidate:process.argv[2],fixture:fx,hash:process.argv[3]||'#mypage',rpcs:Object.assign({is_wa_staff:true},fx.__rpc),width:1366,wait:100,init:"performance.mark('s');"});for(let i=0;i<200&&!cdp;i++){const c=b.contexts()[0];const pg=c&&c.pages()[0];if(pg){cdp=await c.newCDPSession(pg);await cdp.send('Profiler.enable');await cdp.send('Profiler.setSamplingInterval',{interval:1000});await cdp.send('Profiler.start')}else await new Promise(r=>setTimeout(r,5))}return p})();
+await f.page.waitForTimeout(+(process.argv[5]||9000));const {profile:P}=await cdp.send('Profiler.stop');console.log(await f.ev(()=>JSON.stringify([w222.state(),document.querySelectorAll('*').length])),f.errs.slice(0,2));
+const N={};P.nodes.forEach(n=>N[n.id]=n);P.nodes.forEach(n=>(n.children||[]).forEach(c=>N[c].p=n.id));const self={},tot={};const dt=P.timeDeltas;P.samples.forEach((s,i)=>{const d=dt[i]/1000;let n=N[s];const k=x=>x.callFrame.functionName+':'+(x.callFrame.lineNumber+1);self[k(n)]=(self[k(n)]||0)+d;const seen={};while(n){const q=k(n);if(!seen[q]){seen[q]=1;tot[q]=(tot[q]||0)+d}n=N[n.p]}});
+const top=(o,n)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n).map(x=>x[0]+' '+Math.round(x[1])).join('\n');console.log('SELF\n'+top(self,22)+'\nTOTAL\n'+top(tot,60));await b.close()})()

@@ -1,0 +1,8 @@
+const {launch,fresh}=require('./boot');const fs=require('fs');const fx=require('./fx.json');
+function grow(t,n,f){const a=fx[t];const base=a.slice();let id=900000;while(a.length<n){const o=JSON.parse(JSON.stringify(base[a.length%base.length]));if('id'in o)o.id=id++;if(f)f(o,a.length);a.push(o)}}
+const D=['opsmtl','progdev','opsto','marketing','fundraising','hr','finance','board'];
+grow('dept_tasks',1000,(o,i)=>{o.department=D[i%8];o.done=i%4!==0;o.title=(o.title||'Task')+' '+i;o.parent_id=null});
+grow('dept_updates',495,(o,i)=>{o.department=D[i%8]});grow('transcripts',312,(o,i)=>{o.title=o.title+' '+i;o.processed=true;o.body=''});fx.transcripts.forEach(t=>t.body='');
+grow('task_assignees',802,(o,i)=>{o.task_id=fx.dept_tasks[i%1000].id});grow('change_log',300);
+(async()=>{const b=await launch();const FX=JSON.stringify(fx);for(const c of process.argv.slice(2))for(const h of ['#mypage','#volunteering']){const R=[];for(let k=0;k<2;k++){const ctxs=b.contexts().length;const F=JSON.parse(FX);const pr=fresh(b,{candidate:c,fixture:F,hash:h,rpcs:Object.assign({is_wa_staff:true},F.__rpc),width:1366,wait:100,gateOk:true,init:'window.__WA_LAT=150;',beforeGoto:async p=>{const s=await p.context().newCDPSession(p);await s.send('Emulation.setCPUThrottlingRate',{rate:4})}});const f=await pr;const t=Date.now();let st;while(Date.now()-t<40000){st=await f.ev(()=>window.w222&&w222.state());if(st&&st.lifted)break;await f.page.waitForTimeout(250)}
+const fr=await f.ev(()=>new Promise(r=>{let n=0;const t=performance.now();(function q(){n++;if(performance.now()-t>3000)r(Math.round(n/3));else requestAnimationFrame(q)})()}));R.push([st.lifted,st.why,fr+'fps']);await f.close()}console.log(c.split('/').pop(),h,JSON.stringify(R))}await b.close()})()
