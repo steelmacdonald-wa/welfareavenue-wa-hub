@@ -55,7 +55,7 @@
   var STAGES = [['new', 'New'], ['back', 'Wrote back'], ['out', 'Reached out'], ['joined', 'Joined'], ['closed', 'Closed'], ['all', 'All']];
   var SAY = { back: 'They answered one of our messages and are not on a date yet. Read what they wrote, then place them.', out: 'We wrote to them. No answer after 60 days closes them by itself.', joined: 'On a serving or a fundraiser shift.', closed: 'Not a fit, no longer interested, or no reply in 60 days.' };
   function stage(a) { return a.status === 'received' ? 'new' : a.status === 'contacted' ? (fact(a).replied && !fact(a).placed ? 'back' : 'out') : a.status === 'welcomed' ? 'joined' : 'closed'; }
-  function needsForm(a) { return (a.source === 'cabm' || a.source === 'fcabq') && !/Asked to sign up/.test(a.status_note || ''); }
+  function needsForm(a) { return (a.source === 'cabm' || a.source === 'fcabq') && !/Asked to sign up/.test(a.status_note || '') && !fact(a).known; }
   function nextDates(lg) {
     var t = new Date().toISOString().slice(0, 10), l = S.evs || [];
     return l.filter(function (x) { return x.kind === 'service' && x.status === 'planned' && low(x.location) === 'montreal' && x.event_date > t; }).sort(function (a, b) { return a.event_date < b.event_date ? -1 : 1; }).slice(0, 3).map(function (x) { return day(x.event_date, { weekday: 'long', month: 'long', day: 'numeric' }, lg); });
@@ -88,7 +88,7 @@
   }
   /* Wayfinder: where to start, counted from the list itself */
   function starts() {
-    var l = all() || [], nw = l.filter(function (a) { return stage(a) === 'new'; }), b = l.filter(function (a) { return stage(a) === 'back'; }).length, f = nw.filter(needsForm).length, w = nw.filter(function (a) { return !needsForm(a); }).length, out = [];
+    var l = all() || [], nw = l.filter(function (a) { return stage(a) === 'new'; }), b = l.filter(function (a) { return stage(a) === 'back'; }).length, f = new Set(nw.filter(needsForm).map(function (a) { return a.person_id || 'a' + a.id; })).size, w = nw.filter(function (a) { return !needsForm(a); }).length, out = [];
     if (b) out.push(['back', pl(b, 'person', 'people') + ' wrote back', 'Not on a date yet. Start with them.', 'See them']);
     if (f) out.push(['form', pl(f, 'person', 'people') + ' applied on CABM or Je B\u00e9n\u00e9vole', 'Ask for our form: they pick a role and a date themselves.', 'Write to them']);
     if (w) out.push(['date', pl(w, 'person', 'people') + ' wait for a date', 'Offer the next servings and the WhatsApp community.', 'Write to them']);
@@ -150,7 +150,7 @@
     });
   }
   async function status(a, s, note) { await rpc('wa209_vol_app_status', { p_id: Number(a.id), p_status: s, p_note: note || null }); a.status = s; a.status_note = note || a.status_note; try { a.handled_by = USER.name || USER.email; } catch (e) { /* fine */ } a.handled_at = new Date().toISOString(); }
-  function done() { var v = VV(); v.n = (v.list || []).filter(function (a) { return a.status === 'received' || a.status === 'contacted'; }).length; try { window.w209.counts(true); } catch (e) { /* fine */ } S.factsAt = 0; load(true); repaint(); }
+  function done() { var v = VV(); v.n = (v.list || []).filter(function (a) { return a.status === 'received' || a.status === 'contacted'; }).length; try { window.w209.counts(true); } catch (e) { /* fine */ } S.factsAt = 0; load(true); repaint(); try { window.w209.load(true).then(repaint); } catch (e) { /* fine */ } }
 
   /* ---------- a reply, to one person or to many ---------- */
   var R = null;
@@ -165,7 +165,7 @@
       fr: function () { var d = nextDates('fr-CA'); return 'Bonjour {{first_name}},\n\nMerci d\u2019avoir postul\u00e9 comme b\u00e9n\u00e9vole chez Welfare Avenue. Notre prochain service est complet, et nous tenons \u00e0 vous garder parmi nous.\n\nRejoignez la communaut\u00e9 WhatsApp de nos b\u00e9n\u00e9voles. C\u2019est l\u00e0 que nous annon\u00e7ons les nouvelles dates en premier et que l\u2019\u00e9quipe se retrouve : ' + S.url + (d.length > 1 ? '\n\nLes dates suivantes : ' + d.slice(1).join(' et ') + '. R\u00e9pondez si l\u2019une d\u2019elles vous convient.' : '') + '\n\n\u00c0 bient\u00f4t,\nL\u2019\u00e9quipe des b\u00e9n\u00e9voles de Welfare Avenue'; } },
     own: { t: 'Write your own', s: 'Start from a blank message.', en: function () { return 'Hi {{first_name}},\n\n'; }, fr: function () { return 'Bonjour {{first_name}},\n\n'; } }
   };
-  function lg(a) { return a.language === 'fr' ? 'fr' : 'en'; }
+  function lg(a) { return a.language === 'fr' || (!a.language && a.source === 'fcabq') ? 'fr' : 'en'; }
   function reply(ids, kind) {
     var list = ids.map(get).filter(Boolean); R = { list: list, kind: null, t: {}, pre: null, busy: false, err: '', n: 0 };
     panel(function () {
@@ -183,7 +183,7 @@
   }
   function pick(k) {
     var late = R.list.every(function (a) { return a.status === 'received' && ago(a.applied_at) > 14; }); R.kind = k; R.pre = null; R.err = '';
-    if (WORDS[k].form) { R.list = R.list.filter(function (a) { return a.source !== 'website' && a.email; }); dry(); return; }
+    if (WORDS[k].form) { var one = {}; R.list = R.list.filter(function (a) { var k = a.person_id || 'a' + a.id; return a.source !== 'website' && a.email && !one[k] && (one[k] = 1); }); dry(); return; }
     ['en', 'fr'].forEach(function (x) { R.t[x] = WORDS[k][x](late); }); redraw(true);
   }
   function groups() { var o = []; ['en', 'fr'].forEach(function (k) { var ids = {}; R.list.forEach(function (a) { if (lg(a) === k && a.person_id) ids[a.person_id] = 1; }); ids = Object.keys(ids).map(Number); for (var i = 0; i < ids.length; i += 200) o.push([k, ids.slice(i, i + 200)]); }); return o; }

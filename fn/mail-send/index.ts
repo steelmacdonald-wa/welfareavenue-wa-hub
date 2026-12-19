@@ -1,4 +1,13 @@
+// v9 (16/12/26, wave391): campaign_check and campaign_queue accept a Send with picked lists or tags and no single list (crm_campaigns.audience_lists, audience_tags).
+// v8 (10/11/26): a template's design.cc copies team addresses on our domain on its real sends (sendRow).
 // Welfare Avenue: mail-send (v5, 30/09/26 Toronto, wave185; v4 wave182; v3 wave157; v2 wave155; v1.1 wave154: links styled before the button is built, footer line once)
+// v7 (wave282, 06/11/26, not deployed): Steel's email rule of 5 Nov 2026 lives in crm_email_permission (newsletters and fundraising go to anyone
+//   not unsubscribed). set_settings no longer takes mail_fundraising_exemption (the setting is deleted). send and receipt answer
+//   {ok:false, reason:'do not contact'} (with status suppressed and basis do not contact, which the CRM page reads) when the rule says do not contact,
+//   and never call Resend. receipt is allowed for anyone who passes wa_can('gifts_edit') (team leads, admins, named finance people), not only admins.
+//   campaign_check adds first_contacts: how many of the audience crm_email_first_contact counts as a first contact (asked as the signed-in person).
+//   The footer's reason follows the permission basis: an email sent under the WA rule says RULE_REASON (placeholder words for Steel to approve)
+//   instead of "you said yes to our news, or gave or volunteered with us in the last two years", which would be untrue for them.
 // v6 (wave273): who an email comes from and who replies reach. app_config mail_senders routes a template to volunteer@,
 //   operations@ or job@ (send also takes route); reply_to, on our domain, is the person handling that volunteer or organization.
 //   Without a reply_to, replies go to the address it came from. Campaigns that name their own sender keep it.
@@ -23,6 +32,9 @@
 //   test address, or a test run's own team address, gets an automation's email; anything else is cancelled with the
 //   reason, and campaigns wait as before. Also fixed: a {{placeholder}} typed inside a message (headline, body, button)
 //   is now filled like the subject (wave155 inserted those words without filling them).
+// v12 (wave406): blocks in written messages; campaign_schedule, campaign_unschedule, campaign_due (cron); copies to teammates (cc_team); people added by hand.
+// v11 (wave401): a [photo: link | words] line in a written message becomes a photo (one, or two or three side by side).
+// v10 (wave400): campaign_test sends to several teammates at once (people or whole teams), never outside the team.
 // v2: campaigns (campaign_check, campaign_queue, campaign_pump, campaign_cancel, campaign_test), the volunteer kind,
 //   a sender per campaign (any @domain address), a daily cap for Resend's free plan (mail_daily_cap, mail_campaign_daily_cap),
 //   preview with subject, preheader and kind overrides, a test to the caller's own staff address.
@@ -42,18 +54,18 @@
 //   domain_setup        -> create welfareavenue.com in Resend (or read it) and return the DNS records     (admin)
 //   domain_verify       -> ask Resend to verify, return the state                                        (admin)
 //   webhook_setup       -> create the Resend webhook to mail-events, secret into the vault               (admin)
-//   set_settings {..}   -> change from name/email, reply-to, mode, test recipients, fundraising exemption (admin)
+//   set_settings {..}   -> change from name/email, reply-to, mode, test recipients, postal address              (admin)
 //   save_template {..}  -> edit a template's subject, preheader, bodies, active                          (admin)
 //   refresh_consent     -> crm_refresh_implied_consent(), returns the counts                             (admin)
 //   preview {template_key, contact_id?, vars?} -> subject, html, text as they would go out
 //   test {template_key, to, vars?}   -> a real send to one of the test recipients only
 //   send {contact_id, template_key, vars?} -> the real thing: rule, mode, render, Resend, log
-//   campaign_check {campaign_id}   -> who the list holds, who the rule allows, who is held back and why, the cap
+//   campaign_check {campaign_id}   -> who the list holds, who the rule allows, who is held back and why, the cap, first contacts (v7)
 //   campaign_queue {campaign_id}   -> live mode only: one queued send per allowed address, the held ones logged; starts the pump
 //   campaign_pump                  -> takes queued sends (crm_claim_queued) within the daily cap, re-checks the rule, sends
 //   campaign_cancel {campaign_id}  -> the sends still waiting are cancelled
-//   campaign_test {campaign_id, to?} -> the campaign as it will look, to a test recipient or the caller's own staff address
-//   receipt {receipt_id, to?}      -> the thank-you with the official receipt PDF attached (admins or the automation)
+//   campaign_test {campaign_id, to?} -> the campaign as it will look, to up to 25 people on the team (v10), test recipients or the caller
+//   receipt {receipt_id, to?}      -> the thank-you with the official receipt PDF attached (wa_can gifts_edit, or the automation)
 //   receipt_sample {to?, lang?}    -> the same email with a SAMPLE receipt attached, to a test recipient (admins)
 //   itinerary_preview {roster_id, note?, is_update?, lang?} -> a volunteer's itinerary email as it will look (leaders, HR, admins)
 //   itinerary_test {roster_id, to?, note?, is_update?, lang?} -> the same, sent to a test recipient or the caller's own team address
@@ -82,6 +94,10 @@ const HEAD = "'Barlow Condensed','Arial Narrow','Helvetica Neue',Arial,sans-seri
 const BODY = "'Space Grotesk','Helvetica Neue',Arial,sans-serif";
 const LOGO_CREAM = 'https://zwnmulmnvopclzcvytce.supabase.co/storage/v1/object/public/content-images/brand/logo-primary-cream-600.png';
 const LOCKUP_CREAM = 'https://zwnmulmnvopclzcvytce.supabase.co/storage/v1/object/public/content-images/brand/logo-lockup-cream-600.png';
+const LOGO_FR = LOGO_CREAM.replace('logo-primary-cream-600.png', 'logo-fr-primary-cream.png');
+const LOCKUP_FR = LOGO_CREAM.replace('logo-primary-cream-600.png', 'logo-fr-lockup-cream.png');
+const OVERLINE_FR: Record<string, string> = { transactional: 'De la part de notre équipe', newsletter: 'Nos nouvelles', fundraising: 'De la part de notre équipe', volunteer: 'Le bénévolat chez nous', test: 'Un test du Hub' };
+const REASON_FR: Record<string, string> = { transactional: 'vous êtes en lien avec Welfare Avenue : une inscription, un service ou un don.', newsletter: 'vous avez accepté de recevoir nos nouvelles, ou vous avez donné ou fait du bénévolat avec nous au cours des deux dernières années.', fundraising: 'vous avez accepté de recevoir nos nouvelles, ou vous avez donné ou fait du bénévolat avec nous au cours des deux dernières années.', volunteer: 'vous avez postulé comme bénévole, ou fait du bénévolat, chez Welfare Avenue.', test: 'c’est un test que le Hub a envoyé à une adresse de l’équipe.' };
 const KINDS = ['transactional', 'newsletter', 'fundraising', 'volunteer', 'test'];
 const BULK = ['newsletter', 'fundraising', 'volunteer'];
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -93,7 +109,8 @@ async function getSecret(name: string): Promise<string | null> {
 async function resendKey(): Promise<string | null> {
   return Deno.env.get('RESEND_API_KEY') || await getSecret('RESEND_API_KEY');
 }
-type Caller = { who: string; email: string; admin: boolean };
+/* db (v7): the caller's own client (their JWT), for the functions that answer per signed-in person (wa_can, crm_email_first_contact) */
+type Caller = { who: string; email: string; admin: boolean; db?: any };
 async function caller(req: Request): Promise<Caller | null> {
   try { const g = req.headers.get('x-wa-secret'); if (g && g === (await getSecret('WA_TRIGGER_SECRET'))) return { who: 'automation', email: 'automation', admin: true }; } catch (_) { /* no */ }
   const authHeader = req.headers.get('Authorization') || '';
@@ -106,7 +123,26 @@ async function caller(req: Request): Promise<Caller | null> {
   if (ok.data === false) return null;
   const role = await asUser.rpc('get_my_role');
   const admin = String(role.data || '') === 'admin' || ADMINS.includes(email);
-  return { who: 'staff', email, admin };
+  return { who: 'staff', email, admin, db: asUser };
+}
+/* v7 (wave282): receipts follow wa_can('gifts_edit'), asked as the signed-in person */
+async function canEditGifts(who: Caller): Promise<boolean> {
+  if (!who.db) return false;
+  const r = await who.db.rpc('wa_can', { p_cap: 'gifts_edit' });
+  return !r.error && r.data === true;
+}
+/* v7 (wave282): how many of a Send's audience would get their first email from Welfare Avenue. crm_email_first_contact answers only staff, so it is
+   asked as the signed-in person; people with express or implied consent never count, so only the other allowed people are asked, 25 at a time.
+   null when it cannot be counted (the automation, or the function missing); the page then shows nothing. */
+async function firstContacts(who: Caller, rows: { contact_id: number; allowed: boolean; basis: string }[]): Promise<number | null> {
+  if (!who.db) return null;
+  const ids = [...new Set(rows.filter(r => r.allowed && !/^(express consent|implied consent until)/.test(String(r.basis || ''))).map(r => Number(r.contact_id)))];
+  let n = 0;
+  for (let i = 0; i < ids.length; i += 25) {
+    const res = await Promise.all(ids.slice(i, i + 25).map(id => who.db.rpc('crm_email_first_contact', { p_contact: id })));
+    for (const r of res) { if (r.error) return null; if (r.data === true) n++; }
+  }
+  return n;
 }
 async function rs(key: string, method: string, path: string, body?: unknown, extra?: Record<string, string>): Promise<{ ok: boolean; status: number; body: any }> {
   const res = await fetch(RESEND + path, {
@@ -165,13 +201,26 @@ const REASON: Record<string, string> = {
   volunteer: 'you applied to volunteer, or volunteered, with Welfare Avenue.',
   test: 'it is a test the Hub sent to a team address.'
 };
+/* v7 (wave282): the footer's reason follows the permission basis. Someone emailed under the WA rule of 5 Nov 2026 (basis "not unsubscribed (WA rule
+   of 5 Nov 2026)") may never have said yes or given or volunteered, so the newsletter line above would be untrue for them; they get RULE_REASON instead.
+   PLACEHOLDER WORDS (wave282 review, 06/11/26): for Steel to approve before release. French when the person's language is French (crm_contacts.language),
+   the way receipts and itineraries pick French; the rest of the footer stays as it is. Every other basis keeps the line above. */
+const RULE_REASON: Record<string, string> = {
+  en: "You're getting this because you've been in touch with Welfare Avenue. You can unsubscribe at any time.",
+  fr: 'Vous recevez ce courriel parce que vous avez été en contact avec Welfare Avenue. Vous pouvez vous désabonner en tout temps.'
+};
+function reasonLine(kind: string, basis?: string | null, lang?: string | null): string {
+  if (/^not unsubscribed \(WA rule/.test(String(basis || ''))) return RULE_REASON[String(lang || '').trim().toLowerCase().startsWith('fr') ? 'fr' : 'en'];
+  return 'You are receiving this email because ' + (REASON[kind] || REASON.transactional);
+}
 const OVERLINE: Record<string, string> = { transactional: 'From the Welfare Avenue team', newsletter: 'News from Welfare Avenue', fundraising: 'From Welfare Avenue', volunteer: 'Volunteering at Welfare Avenue', test: 'A Hub test' };
-function layout(o: { inner: string; preheader: string; kind: string; unsub: string; cfg: Record<string, string>; title: string }): string {
+function layout(o: { inner: string; preheader: string; kind: string; unsub: string; cfg: Record<string, string>; title: string; reason?: string; lang?: string | null }): string {
+  const fr = String(o.lang || '').toLowerCase().startsWith('fr');   /* wave447: a French template gets the French logo, frame and footer */
   const bulk = BULK.includes(o.kind);
   const addr = o.cfg.mail_postal_address || 'Welfare Avenue, 8200 av Bloomfield, Montreal QC H3N 2H9';
   const charity = o.cfg.mail_charity_number || '713048502RR0001';
   const small = `font-family:${BODY};font-size:13px;line-height:20px;color:${CREAM};`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="X-UA-Compatible" content="IE=edge"><title>${esc(o.title)}</title>` +
+  return `<!DOCTYPE html><html lang="${fr ? 'fr' : 'en'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="X-UA-Compatible" content="IE=edge"><title>${esc(o.title)}</title>` +
     `<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">` +
     `<style>body{margin:0;padding:0;background:${CREAM};}table{border-collapse:collapse;}img{border:0;line-height:100%;}@media only screen and (max-width:620px){.wa-wrap{width:100% !important;}.wa-pad{padding-left:20px !important;padding-right:20px !important;}h1{font-size:32px !important;line-height:36px !important;}}</style></head>` +
     `<body style="margin:0;padding:0;background-color:${CREAM};">` +
@@ -179,20 +228,20 @@ function layout(o: { inner: string; preheader: string; kind: string; unsub: stri
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${CREAM};"><tr><td align="center" style="padding:24px 12px;">` +
     `<table role="presentation" class="wa-wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">` +
     `<tr><td class="wa-pad" style="background-color:${GREEN};border-radius:8px 8px 0 0;padding:28px 36px 24px 36px;">` +
-    `<img src="${LOGO_CREAM}" width="170" height="57" alt="Welfare Avenue" style="display:block;border:0;width:170px;height:auto;">` +
-    `<div style="padding:20px 0 0;font-family:${BODY};font-weight:700;font-size:11px;line-height:14px;letter-spacing:2px;color:${GOLD};text-transform:uppercase;">${esc(OVERLINE[o.kind] || OVERLINE.transactional)}</div></td></tr>` +
+    `<img src="${fr ? LOGO_FR : LOGO_CREAM}" width="170" alt="${fr ? 'Avenue du Bien-Être' : 'Welfare Avenue'}" style="display:block;border:0;width:170px;height:auto;">` +
+    `<div style="padding:20px 0 0;font-family:${BODY};font-weight:700;font-size:11px;line-height:14px;letter-spacing:2px;color:${GOLD};text-transform:uppercase;">${esc((fr ? OVERLINE_FR : OVERLINE)[o.kind] || (fr ? OVERLINE_FR : OVERLINE).transactional)}</div></td></tr>` +
     `<tr><td class="wa-pad" style="background-color:${CREAM};padding:32px 36px 20px 36px;border-left:1px solid rgba(16,63,57,.12);border-right:1px solid rgba(16,63,57,.12);">${o.inner}</td></tr>` +
     `<tr><td class="wa-pad" style="background-color:${GREEN};border-radius:0 0 8px 8px;padding:26px 36px 28px 36px;">` +
-    `<img src="${LOCKUP_CREAM}" width="140" height="63" alt="Welfare Avenue, building pathways in our community" style="display:block;border:0;width:140px;height:auto;">` +
-    `<div style="padding:16px 0 0;${small}opacity:.85;">Welfare Avenue is a registered charity, no. ${esc(charity)}. ${esc(addr)}.<br>You are receiving this email because ${esc(REASON[o.kind] || REASON.transactional)}</div>` +
+    `<img src="${fr ? LOCKUP_FR : LOCKUP_CREAM}" width="140" alt="${fr ? 'Avenue du Bien-Être' : 'Welfare Avenue, building pathways in our community'}" style="display:block;border:0;width:140px;height:auto;">` +
+    `<div style="padding:16px 0 0;${small}opacity:.85;">${fr ? 'Welfare Avenue est un organisme de bienfaisance enregistré, no ' : 'Welfare Avenue is a registered charity, no. '}${esc(charity)}. ${esc(addr)}.<br>${esc(o.reason || reasonLine(o.kind))}</div>` +
     `<div style="padding-top:12px;${small}"><a href="${SITE_URL}" style="color:${CREAM};text-decoration:underline;">welfareavenue.com</a>` +
-    (o.unsub ? ` &nbsp;·&nbsp; <a href="${o.unsub}" style="color:${CREAM};text-decoration:underline;">${bulk ? 'Unsubscribe' : 'Email preferences'}</a>` : '') +
+    (o.unsub ? ` &nbsp;·&nbsp; <a href="${o.unsub}" style="color:${CREAM};text-decoration:underline;">${fr ? (bulk ? 'Se désabonner' : 'Préférences de courriel') : (bulk ? 'Unsubscribe' : 'Email preferences')}</a>` : '') +
     `</div></td></tr></table></td></tr></table></body></html>`;
 }
-function textLayout(text: string, kind: string, unsub: string, cfg: Record<string, string>): string {
+function textLayout(text: string, kind: string, unsub: string, cfg: Record<string, string>, reason?: string): string {
   const addr = cfg.mail_postal_address || 'Welfare Avenue, 8200 av Bloomfield, Montreal QC H3N 2H9';
   const charity = cfg.mail_charity_number || '713048502RR0001';
-  return text.trim() + '\n\n--\nWelfare Avenue, building pathways in our community\n' + SITE_URL + '\nRegistered charity no. ' + charity + '. ' + addr + '.\nYou are receiving this email because ' + (REASON[kind] || REASON.transactional) +
+  return text.trim() + '\n\n--\nWelfare Avenue, building pathways in our community\n' + SITE_URL + '\nRegistered charity no. ' + charity + '. ' + addr + '.\n' + (reason || reasonLine(kind)) +
     (unsub ? '\n' + (BULK.includes(kind) ? 'Unsubscribe: ' : 'Email preferences: ') + unsub : '') + '\n';
 }
 function htmlToText(html: string): string {
@@ -222,17 +271,53 @@ function cleanVars(v: unknown): Record<string, string> {
   if (v && typeof v === 'object') for (const [k, val] of Object.entries(v as Record<string, unknown>)) if (/^[a-zA-Z0-9_]{1,40}$/.test(k) && val != null) out[k] = String(val).slice(0, 8000);
   return out;
 }
-async function render(tpl: any, c: any, extra: Record<string, string>, cfg: Record<string, string>, unsub: string) {
+/* v11 (wave401, 17/12/26, Steel: "allow photos to be added to emails we create anywhere in the CRM"): a line of the message that reads
+   [photo: https://... | what it shows] becomes the photo, full width; two or three such lines together (no blank line between) sit side
+   by side. Only https links. The words after | are the photo's alt text. Written by the Hub's Add a photo button in a Send's or an
+   automation's message; the plain-text copy simply leaves the photo out. */
+const PHOTO_RE = /\[photo:\s*(https:\/\/[^\s|\]<>"]+)\s*(?:\|\s*([^\]<>]*))?\]/gi;
+function photoLines(html: string): string {
+  return String(html || '').replace(/<p>((?:\s*\[photo:[^\]]*\]\s*(?:<br>)?)+)<\/p>/gi, (_m, inner: string) => {
+    const items: { src: string; alt: string }[] = [];
+    String(inner).replace(PHOTO_RE, (_x, src: string, alt?: string) => { items.push({ src: src.replace(/&amp;/g, '&'), alt: String(alt || '').trim() }); return ''; });
+    if (!items.length) return _m;
+    const one = items.slice(0, 3);
+    const w = one.length === 1 ? 528 : Math.floor((528 - (one.length - 1) * 10) / one.length);
+    const cells = one.map((it, i) => `<td valign="top" width="${w}" style="padding:0 ${i < one.length - 1 ? 10 : 0}px 0 0;line-height:0;">` +
+      `<img src="${esc(it.src)}" width="${w}" alt="${esc(it.alt)}" style="display:block;width:100%;max-width:${w}px;height:auto;border:0;border-radius:8px;"></td>`).join('');
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 20px;"><tr>${cells}</tr></table>`;
+  });
+}
+/* v12 (wave406, 17/12/26, Steel chose "build it from blocks"): in a written message, a paragraph that is
+   ## words                 a heading           > words      a quote          ---   a divider
+   [button: label | https://...]  a gold button     lines that all start with "- "  a list
+   becomes that block; the layout's own styles (styleInner) dress it. Anything else stays a paragraph. */
+function blockLines(html: string): string {
+  return String(html || '').replace(/<p>([\s\S]*?)<\/p>/g, (m, inner: string) => {
+    const t = String(inner).trim();
+    let x: RegExpMatchArray | null;
+    if ((x = t.match(/^##\s+(.+)$/))) return '<h2>' + x[1] + '</h2>';
+    if (/^-{3,}$/.test(t)) return '<hr>';
+    if ((x = t.match(/^\[button:\s*([^|\]]+?)\s*\|\s*(https:\/\/[^\s\]<>"]+)\s*\]$/i))) return '<a class="btn" href="' + x[2].replace(/"/g, '') + '">' + x[1] + '</a>';
+    if ((x = t.match(/^&gt;\s?([\s\S]+)$/))) return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px;"><tr><td style="border-left:3px solid ${GOLD};padding:4px 0 4px 16px;font-family:${HEAD};font-weight:500;font-size:22px;line-height:28px;color:${GREEN};">` + x[1].replace(/<br>&gt;\s?/g, '<br>') + '</td></tr></table>';
+    const lines = t.split(/<br\s*\/?>/);
+    if (lines.length && lines.every(l => /^\s*[-\u2022]\s+\S/.test(l))) return '<ul>' + lines.map(l => '<li>' + l.replace(/^\s*[-\u2022]\s+/, '') + '</li>').join('') + '</ul>';
+    return m;
+  });
+}
+async function render(tpl: any, c: any, extra: Record<string, string>, cfg: Record<string, string>, unsub: string, basis?: string | null) {
   const base = { ...contactVars(c, cfg), ...extra };
+  const frT = String(tpl.lang || '').toLowerCase().startsWith('fr');   /* wave447 */
+  const reason = frT ? (/^not unsubscribed \(WA rule/.test(String(basis || '')) ? RULE_REASON.fr : 'Vous recevez ce courriel parce que ' + (REASON_FR[tpl.kind] || REASON_FR.transactional)) : reasonLine(tpl.kind, basis, c ? c.language : null);   /* v7 (wave282): the footer's reason follows the basis */
   /* v3: a placeholder typed inside the message itself ({{first_name|there}} in a campaign's or an automation's words) */
   const vars: Record<string, string> = { ...base };
   for (const k of ['headline', 'body_text', 'cta_label', 'cta_url']) if (vars[k]) vars[k] = fill(vars[k], base, false);
-  if (vars.body_html) vars.body_html = fill(vars.body_html, base, true);
+  if (vars.body_html) vars.body_html = blockLines(photoLines(fill(vars.body_html, base, true)));   /* v11: photo lines; v12: heading, button, quote, list and divider lines */
   const subject = fill(tpl.subject, vars, false).replace(/\s+/g, ' ').trim();
   const preheader = fill(tpl.preheader || '', vars, false).trim();
   const inner = styleInner(fill(tpl.html_body, vars, true));
-  const html = layout({ inner, preheader, kind: tpl.kind, unsub, cfg, title: subject });
-  const text = textLayout(tpl.text_body ? fill(tpl.text_body, vars, false) : htmlToText(fill(tpl.html_body, { ...vars, body_html: htmlToText(vars.body_html || '') }, false)), tpl.kind, unsub, cfg);
+  const html = layout({ inner, preheader, kind: tpl.kind, unsub, cfg, title: subject, reason, lang: tpl.lang });
+  const text = textLayout(tpl.text_body ? fill(tpl.text_body, vars, false) : htmlToText(fill(tpl.html_body, { ...vars, body_html: htmlToText(vars.body_html || '') }, false)), tpl.kind, unsub, cfg, reason);
   return { subject, preheader, html, text };
 }
 async function template(key: string) {
@@ -240,12 +325,12 @@ async function template(key: string) {
   return data;
 }
 async function contactById(id: number) {
-  const { data } = await svc.from('crm_contacts').select('id,full_name,first_name,last_name,emails,primary_email,email_status,email_consent,merged_into').eq('id', id).maybeSingle();
+  const { data } = await svc.from('crm_contacts').select('id,full_name,first_name,last_name,emails,primary_email,email_status,email_consent,merged_into,language').eq('id', id).maybeSingle();
   return data;
 }
 async function contactByEmail(email: string) {
   const e = email.toLowerCase();
-  const { data } = await svc.from('crm_contacts').select('id,full_name,first_name,last_name,emails,primary_email,email_status,email_consent,merged_into').is('merged_into', null).or('primary_email.ilike.' + e + ',emails.cs.{"' + e + '"}').limit(1);
+  const { data } = await svc.from('crm_contacts').select('id,full_name,first_name,last_name,emails,primary_email,email_status,email_consent,merged_into,language').is('merged_into', null).or('primary_email.ilike.' + e + ',emails.cs.{"' + e + '"}').limit(1);
   return (data || [])[0] || null;
 }
 
@@ -253,7 +338,7 @@ async function contactByEmail(email: string) {
 type Sent = { send_id?: number; resend_id?: string; status?: string; to?: string; subject?: string; error?: string };
 type Sender = { name?: string | null; email?: string | null; reply?: string | null };
 type Attachment = { filename: string; content: string };
-type Content = { tpl: any; vars: Record<string, string>; kind: string; subject?: string | null; preheader?: string | null; sender?: Sender | null; campaignId?: number | null; automationId?: number | null; attachments?: Attachment[] | null; route?: string | null; reply?: string | null };
+type Content = { tpl: any; vars: Record<string, string>; kind: string; subject?: string | null; preheader?: string | null; sender?: Sender | null; campaignId?: number | null; automationId?: number | null; attachments?: Attachment[] | null; route?: string | null; reply?: string | null; basis?: string | null };   /* basis (v7): the permission basis, for the footer's reason */
 function senderLine(cfg: Record<string, string>, s?: Sender | null) {
   const name = String((s && s.name) || cfg.mail_from_name || 'Welfare Avenue').replace(/[<>"\r\n]/g, '').trim() || 'Welfare Avenue';
   const email = String((s && s.email) || cfg.mail_from_email || 'info@welfareavenue.com').trim().toLowerCase();
@@ -281,14 +366,18 @@ async function sendRow(o: { sendId: number; c: any; to: string; content: Content
   const sender = senderLine(o.cfg, o.content.sender && o.content.sender.email ? o.content.sender : (routed(o.cfg, String(o.content.tpl.key || ''), o.content.route, o.content.reply) || o.content.sender));
   if (!onDomain(sender.email, o.cfg)) { await svc.from('crm_email_sends').update({ status: 'failed', error: 'the sending address must be on ' + (o.cfg.mail_domain || 'welfareavenue.com') }).eq('id', o.sendId); return { send_id: o.sendId, status: 'failed', error: 'the sending address must be on ' + (o.cfg.mail_domain || 'welfareavenue.com') }; }
   const unsub = await unsubUrl(o.c ? o.c.id : null, o.sendId);
-  const r = await render(tpl, o.c, o.content.vars, o.cfg, unsub);
+  const r = await render(tpl, o.c, o.content.vars, o.cfg, unsub, o.content.basis);
   const bulk = BULK.includes(kind);
   const headers: Record<string, string> = {};
   if (bulk && unsub) { headers['List-Unsubscribe'] = '<' + unsub + '>'; headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click'; }
   const tags = [{ name: 'template', value: String(tpl.key).replace(/[^a-zA-Z0-9_-]/g, '_') }, { name: 'kind', value: kind }, { name: 'send_id', value: String(o.sendId) }];
   if (o.content.campaignId) tags.push({ name: 'campaign_id', value: String(o.content.campaignId) });
   if (o.content.automationId) tags.push({ name: 'automation_id', value: String(o.content.automationId) });
-  const payload: Record<string, unknown> = { from: sender.from, to: [o.to], subject: r.subject, html: r.html, text: r.text, reply_to: sender.reply, ...(Object.keys(headers).length ? { headers } : {}), tags,
+  /* v8 (10/11/26, Steel): a template can copy team addresses on every real send of it: design.cc, addresses on our domain only (the Holiday Gift
+     Basket Drive's confirmation copies fundraising@ and Amanda). Never on a test, and never the recipient themself. */
+  const ccRaw = (o.content.tpl && o.content.tpl.design && typeof o.content.tpl.design === 'object') ? o.content.tpl.design.cc : null;
+  const cc = o.isTest ? [] : [...new Set(listOf(Array.isArray(ccRaw) ? ccRaw.join(',') : String(ccRaw || '')))].filter(e => onDomain(e, o.cfg) && e !== String(o.to).toLowerCase());
+  const payload: Record<string, unknown> = { from: sender.from, to: [o.to], ...(cc.length ? { cc } : {}), subject: r.subject, html: r.html, text: r.text, reply_to: sender.reply, ...(Object.keys(headers).length ? { headers } : {}), tags,
     ...(o.content.attachments && o.content.attachments.length ? { attachments: o.content.attachments } : {}) };
   const res = await rs(key, 'POST', '/emails', payload, { 'Idempotency-Key': 'wa-send-' + o.sendId });
   await svc.from('crm_email_sends').update({ subject: r.subject, status: res.ok ? 'sent' : 'failed', resend_id: res.ok ? res.body.id : null, sent_at: res.ok ? new Date().toISOString() : null, claimed_at: null,
@@ -308,7 +397,7 @@ async function deliver(o: { c: any; to: string; tpl: any; vars: Record<string, s
     meta: { template: o.tpl.name, vars: o.vars, caller: o.who.email, campaign_id: o.campaignId || null, ...(o.content && o.content.attachments && o.content.attachments.length ? { attachments: o.content.attachments.map(a => a.filename) } : {}) }, created_by: o.who.email
   }).select('id').single();
   if (ins.error) return { error: 'send log: ' + ins.error.message };
-  return await sendRow({ sendId: ins.data.id as number, c: o.c, to: o.to, content: { tpl: o.tpl, vars: o.vars, kind: o.kind, ...(o.content || {}), campaignId: o.campaignId || null }, cfg: o.cfg, isTest: o.isTest, who: o.who });
+  return await sendRow({ sendId: ins.data.id as number, c: o.c, to: o.to, content: { tpl: o.tpl, vars: o.vars, kind: o.kind, ...(o.content || {}), campaignId: o.campaignId || null, basis: o.basis }, cfg: o.cfg, isTest: o.isTest, who: o.who });
 }
 
 
@@ -532,13 +621,15 @@ async function pumpAutomations(cfg: Record<string, string>, who: Caller, max: nu
     if (!tpl || !tpl.active) { await svc.from('crm_email_sends').update({ status: 'failed', claimed_at: null, error: 'the saved email "' + key + '" is missing or switched off' }).eq('id', row.id); out.failed++; continue; }
     const c = row.contact_id ? await contactById(row.contact_id) : null;
     const kind = KINDS.includes(String(row.kind)) ? String(row.kind) : 'transactional';
+    let basis: string | null = null;
     if (!row.is_test) {
       const perm = c ? await svc.rpc('crm_email_permission', { p_contact_id: c.id, p_kind: kind }) : { data: [] };
       const p = ((perm as any).data || [])[0];
       if (!c || !p || !p.allowed) { await svc.from('crm_email_sends').update({ status: 'suppressed', claimed_at: null, permission_basis: p ? p.basis : 'the contact is gone' }).eq('id', row.id); out.held++; continue; }
+      basis = p.basis;
     }
     const s = m.sender && m.sender.email ? { name: m.sender.name || null, email: String(m.sender.email), reply: m.sender.reply || null } : null;
-    const r = await sendRow({ sendId: row.id, c, to, content: { tpl, vars: cleanVars(m.vars || {}), kind, subject: m.subject || null, preheader: m.preheader || null, sender: s, automationId: row.automation_id || null },
+    const r = await sendRow({ sendId: row.id, c, to, content: { tpl, vars: cleanVars(m.vars || {}), kind, subject: m.subject || null, preheader: m.preheader || null, sender: s, automationId: row.automation_id || null, basis },
       cfg, isTest: !!row.is_test, who: { ...who, email: 'automation:' + (row.automation_id || '?') } });
     if (r.status === 'sent') out.sent++; else out.failed++;
     await sleep(550);
@@ -570,7 +661,7 @@ async function pump(cfg: Record<string, string>, who: Caller, max: number) {
     const perm = c ? await svc.rpc('crm_email_permission', { p_contact_id: c.id, p_kind: k.kind }) : { data: [] };
     const p = ((perm as any).data || [])[0];
     if (!tpl || !c || !p || !p.allowed) { await svc.from('crm_email_sends').update({ status: 'suppressed', claimed_at: null, permission_basis: p ? p.basis : 'the contact or the template is gone' }).eq('id', row.id); held++; continue; }
-    const out = await sendRow({ sendId: row.id, c, to: String(row.to_email || p.email), content: campaignContent(k, tpl), cfg, isTest: false, who: { ...who, email: k.updated_by || k.created_by || who.email } });
+    const out = await sendRow({ sendId: row.id, c, to: String(row.to_email || p.email), content: { ...campaignContent(k, tpl), basis: p.basis }, cfg, isTest: false, who: { ...who, email: k.updated_by || k.created_by || who.email } });
     if (out.status === 'sent') sent++; else failed++;
     await sleep(550);
   }
@@ -643,13 +734,13 @@ Deno.serve(async (req: Request) => {
     }
     if (action === 'set_settings') {
       if (!admin) return json({ error: 'admins only' }, 403);
-      const allowed = ['mail_from_name', 'mail_from_email', 'mail_reply_to', 'mail_mode', 'mail_test_recipients', 'mail_fundraising_exemption', 'mail_postal_address'];
+      /* v7 (wave282): mail_fundraising_exemption is gone (Steel's rule of 5 Nov 2026 is in crm_email_permission); it is ignored if sent */
+      const allowed = ['mail_from_name', 'mail_from_email', 'mail_reply_to', 'mail_mode', 'mail_test_recipients', 'mail_postal_address'];
       const changes: string[] = [];
       for (const k of allowed) {
         if (body[k] === undefined) continue;
         let v = String(body[k] || '').trim();
         if (k === 'mail_mode' && !['test', 'live'].includes(v)) return json({ error: 'mode must be test or live' }, 400);
-        if (k === 'mail_fundraising_exemption' && !['on', 'off'].includes(v)) return json({ error: 'exemption must be on or off' }, 400);
         if (k === 'mail_from_email' && !(isEmail(v) && v.toLowerCase().endsWith('@' + (cfg.mail_domain || 'welfareavenue.com')))) return json({ error: 'the from address must be on ' + (cfg.mail_domain || 'welfareavenue.com') }, 400);
         if (k === 'mail_reply_to' && v && !isEmail(v)) return json({ error: 'reply-to is not an email address' }, 400);
         if (k === 'mail_test_recipients') { const l = listOf(v).filter(isEmail); if (!l.length) return json({ error: 'at least one test recipient' }, 400); v = l.join(', '); }
@@ -687,7 +778,8 @@ Deno.serve(async (req: Request) => {
       if (body.preheader) vars.preheader = String(body.preheader);
       const tpl = { ...base, kind, subject: body.subject ? String(body.subject) : base.subject, preheader: body.preheader ? String(body.preheader) : base.preheader };
       const c = body.contact_id ? await contactById(Number(body.contact_id)) : null;
-      const r = await render(tpl, c, vars, cfg, c ? await unsubUrl(c.id, null) : SUPABASE_URL + '/functions/v1/mail-unsubscribe?preview=1');
+      const pv = c ? (((await svc.rpc('crm_email_permission', { p_contact_id: c.id, p_kind: kind })) as any).data || [])[0] : null;   /* v7: the footer's reason as they would get it */
+      const r = await render(tpl, c, vars, cfg, c ? await unsubUrl(c.id, null) : SUPABASE_URL + '/functions/v1/mail-unsubscribe?preview=1', pv ? pv.basis : null);
       const snd = senderLine(cfg, body.from_email || body.from_name ? { name: body.from_name, email: body.from_email, reply: body.reply_to } : null);
       return json({ subject: r.subject, preheader: r.preheader, html: r.html, text: r.text, kind, from: snd.from, reply_to: snd.reply || null });
     }
@@ -709,6 +801,8 @@ Deno.serve(async (req: Request) => {
       const p = (perm.data || [])[0] || { allowed: false, basis: 'the permission rule did not answer' };
       if (!p.allowed) {
         await svc.from('crm_email_sends').insert({ contact_id: c.id, to_email: p.email || c.primary_email || (c.emails || [])[0] || '(no email)', template_key: tpl.key, kind, status: 'suppressed', permission_basis: p.basis, meta: { template: tpl.name, caller: who.email }, created_by: who.email });
+        /* v7 (wave282): a do-not-contact person; Resend is never called */
+        if (p.basis === 'do not contact') return json({ ok: false, reason: 'do not contact', status: 'suppressed', basis: p.basis }, 200);
         return json({ status: 'suppressed', basis: p.basis, to: p.email }, 200);
       }
       const to = String(p.email).toLowerCase();
@@ -718,10 +812,31 @@ Deno.serve(async (req: Request) => {
       const out = await deliver({ c, to, tpl, vars: cleanVars(body.vars), cfg, kind, isTest: false, basis: p.basis, who, content: { route: body.route ? String(body.route) : null, reply: body.reply_to ? String(body.reply_to) : null } });
       return json({ ...out, basis: p.basis }, out.error && !out.send_id ? 400 : 200);
     }
-    if (action === 'campaign_check' || action === 'campaign_queue' || action === 'campaign_test' || action === 'campaign_cancel') {
+    /* v12: scheduled Sends whose time has come (the cron, x-wa-secret) */
+    if (action === 'campaign_due') {
+      if (who.who !== 'automation') return json({ error: 'forbidden' }, 403);
+      const { data: due } = await svc.from('crm_campaigns').select('id').eq('status', 'scheduled').lte('scheduled_at', new Date().toISOString()).order('scheduled_at').limit(5);
+      const done: unknown[] = [];
+      for (const d of (due || []) as { id: number }[]) {
+        const r = await fetch(SUPABASE_URL + '/functions/v1/mail-send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-wa-secret': req.headers.get('x-wa-secret') || '', Authorization: 'Bearer ' + ANON_KEY }, body: JSON.stringify({ action: 'campaign_queue', campaign_id: d.id }) });
+        const b = await r.json().catch(() => ({}));
+        if (!r.ok) await svc.from('crm_campaigns').update({ status: 'draft', updated_at: new Date().toISOString() }).eq('id', d.id).eq('status', 'scheduled');
+        done.push({ id: d.id, ok: r.ok, error: b.error || null });
+      }
+      return json({ ok: true, done });
+    }
+    if (action === 'campaign_unschedule') {
+      const id = Number(body.campaign_id);
+      const { data: k0 } = await svc.from('crm_campaigns').select('id,status').eq('id', id).maybeSingle();
+      if (!k0 || k0.status !== 'scheduled') return json({ error: 'This Send is not scheduled.' }, 400);
+      await svc.from('crm_campaigns').update({ status: 'draft', scheduled_at: null, updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', id);
+      await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(id), field: 'status', old_value: 'scheduled', new_value: 'draft (unscheduled)', changed_by: who.email });
+      return json({ ok: true });
+    }
+    if (action === 'campaign_check' || action === 'campaign_queue' || action === 'campaign_test' || action === 'campaign_cancel' || action === 'campaign_schedule') {
       const k = await campaignById(Number(body.campaign_id)); if (!k) return json({ error: 'no such campaign' }, 404);
       if (action === 'campaign_cancel') {
-        if (!['queued', 'sending', 'draft'].includes(k.status)) return json({ error: 'this campaign is ' + k.status }, 400);
+        if (!['queued', 'sending', 'draft', 'scheduled'].includes(k.status)) return json({ error: 'this campaign is ' + k.status }, 400);
         const up = await svc.from('crm_email_sends').update({ status: 'cancelled', claimed_at: null }).eq('campaign_id', k.id).eq('status', 'queued').select('id');
         await svc.from('crm_campaigns').update({ status: 'cancelled', cancelled_at: new Date().toISOString(), updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', k.id);
         await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: k.status, new_value: 'cancelled (' + ((up.data || []).length) + ' waiting sends cancelled)', changed_by: who.email });
@@ -730,14 +845,30 @@ Deno.serve(async (req: Request) => {
       const tpl = await template(k.template_key || 'newsletter'); if (!tpl) return json({ error: 'the campaign has no template' }, 400);
       if (k.from_email && !onDomain(String(k.from_email), cfg)) return json({ error: 'the sending address must be on ' + (cfg.mail_domain || 'welfareavenue.com') }, 400);
       if (action === 'campaign_test') {
-        const to = String(body.to || who.email || '').trim().toLowerCase();
-        if (!isEmail(to)) return json({ error: 'a recipient is needed' }, 400);
-        if (!listOf(cfg.mail_test_recipients).includes(to) && !(to === who.email && onDomain(to, cfg))) return json({ error: 'Tests go only to the test recipients or to your own team address.' }, 403);
-        const c = await contactByEmail(to);
-        const out = await deliver({ c, to, tpl, vars: campaignContent(k, tpl).vars, cfg, kind: campaignContent(k, tpl).kind, isTest: true, basis: 'test of campaign ' + k.id, who, content: campaignContent(k, tpl), campaignId: k.id });
-        return json(out, out.error && !out.send_id ? 400 : 200);
+        /* v10 (wave400, 17/12/26, Soraya: "I only see the option to send to myself as a test"): a test may go to several people
+           at once (to: an address, a list of them, or comma-separated), each one the caller, a test recipient or someone on the
+           Welfare Avenue team (an active team_members row). Never an outside contact: that would be a real send. At most 25. */
+        const raw = Array.isArray(body.to) ? (body.to as unknown[]).map(String).join(',') : String(body.to || who.email || '');
+        const want = [...new Set(listOf(raw))];
+        if (!want.length || want.some(e => !isEmail(e))) return json({ error: 'a recipient is needed' }, 400);
+        if (want.length > 25) return json({ error: 'A test goes to 25 people at most. Pick fewer, or send the real thing.' }, 400);
+        const tm = await svc.from('team_members').select('email').eq('active', true);
+        const team = new Set(((tm.data || []) as { email: string | null }[]).map(r => String(r.email || '').trim().toLowerCase()).filter(Boolean));
+        const tests = listOf(cfg.mail_test_recipients);
+        const bad = want.filter(e => !(tests.includes(e) || e === who.email || team.has(e)));
+        if (bad.length) return json({ error: 'Tests go only to people on the Welfare Avenue team. Not on the team: ' + bad.join(', ') }, 403);
+        const sent: string[] = [], failed: { to: string; error: string }[] = []; let last: Record<string, unknown> = {};
+        for (const to of want) {
+          const c = await contactByEmail(to);
+          const out = await deliver({ c, to, tpl, vars: campaignContent(k, tpl).vars, cfg, kind: campaignContent(k, tpl).kind, isTest: true, basis: 'test of campaign ' + k.id, who, content: campaignContent(k, tpl), campaignId: k.id });
+          last = out as Record<string, unknown>;
+          if (out.error && !out.send_id) failed.push({ to, error: String(out.error) }); else sent.push(to);
+        }
+        if (want.length === 1) return json(last, failed.length ? 400 : 200);
+        return json({ ok: sent.length > 0, sent: sent.length, to: sent.join(', '), failed, error: !sent.length && failed.length ? failed[0].error : undefined }, sent.length ? 200 : 400);
       }
-      if (!k.list_id) return json({ error: 'pick a list first' }, 400);
+      /* v9 (wave391, 16/12/26): a Send goes to its lists and its tags (crm_campaign_audience); any one of them is enough. v12: or people added by hand */
+      if (!k.list_id && !(k.audience_lists || []).length && !(k.audience_tags || []).length && !(k.include_contacts || []).length) return json({ error: 'pick a list, a tag or people first' }, 400);
       if (!String(k.subject || '').trim()) return json({ error: 'a subject is needed' }, 400);
       const a = await audience(k);
       const u = await usage(cfg);
@@ -745,9 +876,22 @@ Deno.serve(async (req: Request) => {
       const perDay = Math.max(1, Number(cfg.mail_campaign_daily_cap || cfg.mail_daily_cap || 0) || a.ok.length || 1);
       const summary = { audience: a.rows.length, eligible: a.ok.length, held: a.held.length, duplicates: a.dupes, why: a.why, mode: live ? 'live' : 'test', usage: u,
         per_day: Number(cfg.mail_campaign_daily_cap || cfg.mail_daily_cap || 0) || null, days: Math.max(1, Math.ceil(a.ok.length / perDay)) };
-      if (action === 'campaign_check') return json(summary);
-      /* campaign_queue */
-      if (k.status !== 'draft') return json({ error: 'this campaign is ' + k.status }, 400);
+      if (action === 'campaign_check') return json({ ...summary, first_contacts: await firstContacts(who, a.rows) });   /* v7 (wave282) */
+      /* v12: schedule for later (live mode only; the cron's campaign_due queues it when the time comes) */
+      if (action === 'campaign_schedule') {
+        if (k.status !== 'draft') return json({ error: 'this Send is ' + k.status }, 400);
+        if (!live) return json({ ...summary, error: 'The Hub is in test mode: nothing can be scheduled until an admin switches the mode to live.' }, 403);
+        if (!a.ok.length) return json({ ...summary, error: 'nobody on this Send can receive it' }, 400);
+        const at = new Date(String(body.at || ''));
+        if (isNaN(at.getTime()) || at.getTime() < Date.now() + 60000) return json({ error: 'Pick a time at least a minute from now.' }, 400);
+        if (at.getTime() > Date.now() + 90 * 86400000) return json({ error: 'A Send can be scheduled up to 90 days ahead.' }, 400);
+        await svc.from('crm_campaigns').update({ status: 'scheduled', scheduled_at: at.toISOString(), audience: a.rows.length, eligible: a.ok.length, held: a.held.length, updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', k.id);
+        await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: 'draft', new_value: 'scheduled for ' + at.toISOString() + ' (' + a.ok.length + ' people now)', changed_by: who.email });
+        return json({ ...summary, ok: true, scheduled_at: at.toISOString() });
+      }
+      /* campaign_queue (now, or a scheduled one when its time comes: caller automation) */
+      if (k.status === 'scheduled' && who.who !== 'automation') return json({ error: 'This Send is scheduled. Unschedule it first to send it now.' }, 400);
+      if (k.status !== 'draft' && k.status !== 'scheduled') return json({ error: 'this campaign is ' + k.status }, 400);
       if (!live) return json({ ...summary, error: 'The Hub is in test mode: a campaign goes out once an admin switches the mode to live in the Email tab. Send yourself a test meanwhile.', status: 'blocked' }, 403);
       if (!a.ok.length) return json({ ...summary, error: 'nobody on this list can receive it' }, 400);
       const base = { template_key: k.template_key || 'newsletter', kind: campaignContent(k, tpl).kind, is_test: false, campaign_id: k.id, created_by: who.email, meta: { campaign: k.name, caller: who.email } };
@@ -756,13 +900,24 @@ Deno.serve(async (req: Request) => {
       for (let i = 0; i < queued.length; i += 500) { const ins = await svc.from('crm_email_sends').insert(queued.slice(i, i + 500)); if (ins.error) return json({ error: 'queue: ' + ins.error.message }, 500); }
       for (let i = 0; i < heldRows.length; i += 500) await svc.from('crm_email_sends').insert(heldRows.slice(i, i + 500));
       await svc.from('crm_campaigns').update({ status: 'sending', queued_at: new Date().toISOString(), audience: a.rows.length, eligible: a.ok.length, held: a.held.length, updated_by: who.email, updated_at: new Date().toISOString() }).eq('id', k.id);
-      await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: 'draft', new_value: 'sending: ' + a.ok.length + ' queued, ' + a.held.length + ' held back', changed_by: who.email });
+      await svc.from('change_log').insert({ entity_type: 'crm_campaign', entity_id: String(k.id), field: 'status', old_value: k.status, new_value: 'sending: ' + a.ok.length + ' queued, ' + a.held.length + ' held back', changed_by: who.who === 'automation' ? 'schedule (' + (k.updated_by || k.created_by || '') + ')' : who.email });
+      /* v12: a copy to the teammates picked on the Send (team addresses only), marked as a test */
+      const copies: string[] = [];
+      if ((k.cc_team || []).length) {
+        const tm = await svc.from('team_members').select('email').eq('active', true);
+        const team = new Set(((tm.data || []) as { email: string | null }[]).map(r => String(r.email || '').toLowerCase()));
+        for (const to of [...new Set(((k.cc_team || []) as string[]).map(e => String(e).toLowerCase()))].slice(0, 10)) {
+          if (!team.has(to)) continue;
+          const out = await deliver({ c: await contactByEmail(to), to, tpl, vars: campaignContent(k, tpl).vars, cfg, kind: campaignContent(k, tpl).kind, isTest: true, basis: 'team copy of campaign ' + k.id, who, content: campaignContent(k, tpl), campaignId: k.id });
+          if (!out.error || out.send_id) copies.push(to);
+        }
+      }
       const first = await pump(cfg, who, 5);
-      return json({ ...summary, queued: queued.length, first });
+      return json({ ...summary, queued: queued.length, first, copies });
     }
     if (action === 'receipt') {
-      /* v5 (wave185): the thank-you with the official receipt attached. Admins (Email it) or the automation. */
-      if (!admin) return json({ error: 'admins only' }, 403);
+      /* v5 (wave185): the thank-you with the official receipt attached. v7 (wave282): anyone who passes wa_can('gifts_edit') (Email it), or the automation. */
+      if (!admin && !(await canEditGifts(who))) return json({ error: 'Only team leads, admins and finance can email receipts.' }, 403);
       const rid = Number(body.receipt_id);
       const d = await svc.rpc('crm_receipt_email_doc', { p_id: rid });
       if (d.error || !d.data) return json({ error: d.error ? d.error.message : 'no such receipt' }, 404);
@@ -770,6 +925,14 @@ Deno.serve(async (req: Request) => {
       if (rc.status !== 'issued') return json({ error: 'Receipt ' + rc.serial + ' is cancelled: nothing is emailed.' }, 400);
       if (!rc.contact_id) return json({ error: 'The receipt has no donor on file.' }, 400);
       const c = await contactById(Number(rc.contact_id)); if (!c) return json({ error: 'no such contact' }, 404);
+      /* the rule: a receipt is transactional (anyone whose address works). v7 (wave282): asked first, so a do-not-contact donor costs no PDF and no Resend call;
+         the receipt stays issued and stored. */
+      const perm = await svc.rpc('crm_email_permission', { p_contact_id: c.id, p_kind: 'transactional' });
+      const p = (perm.data || [])[0] || { allowed: false, basis: 'the permission rule did not answer', email: null };
+      if (p.basis === 'do not contact') {
+        await svc.from('crm_email_sends').insert({ contact_id: c.id, to_email: p.email || c.primary_email || (c.emails || [])[0] || '(no email)', template_key: rc.lang === 'fr' ? 'receipt_fr' : 'receipt', kind: 'transactional', status: 'suppressed', permission_basis: p.basis, meta: { caller: who.email, receipt_id: rid }, created_by: who.email });
+        return json({ ok: false, reason: 'do not contact', status: 'suppressed', basis: p.basis, serial: rc.serial }, 200);
+      }
       /* the PDF: drawn by receipt-pdf once; drawn now when it is missing */
       let path = String(rc.pdf_path || '');
       if (!path) {
@@ -808,9 +971,7 @@ Deno.serve(async (req: Request) => {
                         : (rc.tribute_kind === 'memory' ? 'Your gift was made in memory of ' : 'Your gift was made in honour of ') + rc.tribute_name + '.';
         vars.extra_html = '<p>' + esc(line) + '</p>'; vars.extra_text = line + '\n\n';
       }
-      /* the rule: a receipt is transactional (anyone whose address works) */
-      const perm = await svc.rpc('crm_email_permission', { p_contact_id: c.id, p_kind: 'transactional' });
-      const p = (perm.data || [])[0] || { allowed: false, basis: 'the permission rule did not answer', email: null };
+      /* the rule's answer (asked above): a bounced or complained address gets nothing */
       if (!p.allowed) {
         await svc.from('crm_email_sends').insert({ contact_id: c.id, to_email: p.email || c.primary_email || (c.emails || [])[0] || '(no email)', template_key: tpl.key, kind: 'transactional', status: 'suppressed', permission_basis: p.basis, meta: { template: tpl.name, caller: who.email, receipt_id: rid }, created_by: who.email });
         return json({ status: 'suppressed', basis: p.basis, to: p.email, serial: rc.serial }, 200);
