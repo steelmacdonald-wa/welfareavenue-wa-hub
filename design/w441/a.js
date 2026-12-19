@@ -192,7 +192,7 @@
     var all = people(id), l = L(id); if (!all) return skel(6);
     var v = VIEWS.filter(function (x) { return x[0] === l.view; })[0] || VIEWS[0], base = all.filter(function (p) { return match(p, l); }), list = sorted(base.filter(v[2]), l.sort);
     var pg = pager(list.length, l, id), rows = list.slice(l.page * PER, (l.page + 1) * PER);
-    return tipHtml(id === 'mtl' ? 'montreal' : 'toronto', 'people', {}, '') + toolbar(id, base, l) + bulkBar(id, l)
+    return (ls('w441off') ? '<p class="vm-q">Wayfinder\u2019s tips are off. ' + btn('Turn them on', 'helpon', { k: 'txt' }) + '</p>' : tipHtml(id === 'mtl' ? 'montreal' : 'toronto', 'people', {}, '')) + toolbar(id, base, l) + bulkBar(id, l)
       + (rows.length ? '<ul class="vm-list">' + rows.map(function (p) { return pRow(p, id); }).join('') + '</ul>' + pg : '<div class="vm-none"><b>No one matches</b><p>Try another group or clear the filters.</p>' + btn('Clear the filters', 'clearf', { v: id }) + '</div>');
   }
   function filterPanel(id) {
