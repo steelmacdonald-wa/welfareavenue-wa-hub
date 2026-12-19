@@ -201,5 +201,5 @@
   if (typeof waVolRender === 'function') { var vr = waVolRender; waVolRender = async function () { var v = ''; try { v = WA_VOL_VIEW; } catch (e) { /* fine */ } if (v === 'setup' && staff()) { mark(); await settings(); try { w259.paint(); } catch (e) { /* its title is set by wave259's observer */ } return; } var o = await vr.apply(this, arguments); return o; }; }
   armStore(); document.addEventListener('DOMContentLoaded', armStore); setTimeout(armStore, 1500);
   var css = document.createElement('style'); css.id = 'w448css'; css.textContent = '@@CSS@@'; document.head.appendChild(css);
-  window.w448 = { first: firstTab, recipes: recipes, event: onEvent, state: function () { return { X: X, RC: RC, IV: IV, ST: ST }; } };
+  window.w448 = { first: firstTab, recipes: recipes, setup: function () { mark(); return settings(); }, event: onEvent, state: function () { return { X: X, RC: RC, IV: IV, ST: ST }; } };
   pulse(); if (/^#toronto\/recipes/.test(location.hash) && window.w274) { try { w274.show(location.hash); } catch (e) { /* fine */ } } if (sub() === 'recipes' && document.querySelector('.w31rec') && staff()) recipes(); if (sub() === 'setup' && document.querySelector('.w259setup') && staff()) settings();
