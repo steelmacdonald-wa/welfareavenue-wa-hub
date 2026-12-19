@@ -251,7 +251,7 @@
     btn.disabled = true; btn.textContent = 'Drafting…';
     var me = (S.data && S.data.me) || {}, mf = String(me.name || '').split(' ')[0];
     var q = 'Write a short, warm, personal thank-you email from me (' + (me.name || 'a Welfare Avenue team member') + ') to ' + g.name + ', who gave ' + money(g.amount) +
-      ' on ' + day(g.on) + (g.campaign ? ' to ' + g.campaign : '') + '. Greet them as ' + g.first + '. Say in one sentence what their gift helps us do for the people we serve, ' +
+      ' on ' + day(g.on) + (g.campaign ? ' to ' + g.campaign : '') + '. Greet them as ' + g.first + '. Say in one sentence what their gift helps us do for the people we serve' + (g.campaign ? ' (speak to what ' + g.campaign + ' does, not to something else)' : '') + ', ' +
       'using only our real numbers, and invite them to see it in person (a Sunday serving or our next event). 80 to 120 words, plain text, no subject line, no emojis, sign it ' + (mf || 'Welfare Avenue') +
       '. Reply with only the email.';
     var r; try { r = await db.functions.invoke('wayfinder', { body: { question: q, history: [], page: 'the CRM (#crm/c/' + g.contact_id + ')' } }); } catch (e) { r = { error: e }; }
