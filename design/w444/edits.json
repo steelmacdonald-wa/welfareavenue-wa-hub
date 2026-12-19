@@ -1,0 +1,1 @@
+[["if (h1 && h1.textContent !== 'Applicants received') h1.textContent = 'Applicants received';", "if (h1 && h1.textContent !== 'New applicants') h1.textContent = 'New applicants';"]]
