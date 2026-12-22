@@ -20,6 +20,7 @@
 //   run      {max?}            : work through the info@ emails not yet handled (since settings.since)
 //   preview  {ids?|since?,max?}: decide without writing or sending; results in wa_tmp_info_preview (mail_id, result)
 //   status                     : the settings, whether info@ can send, the last 20 handled
+//   sample   {to, category?, lang?}: both emails as they will look, to one of the Hub's test recipients only
 // Tables: hub_mail (reads; writes department, status, kind, filed, ask, assignee, assignee_email, lane, lane_by, intake),
 //   app_config (mail_info_intake), team_members (names), change_log (hub_mail), wa_tmp_info_preview (preview only).
 // Side effects: two emails per handled email at most (see above); never a text, never a Slack message of its own.
@@ -412,6 +413,31 @@ Deno.serve(async (req: Request) => {
     if (action === 'status') {
       const out = await status();
       if (body.keep === true) await svc.from('wa_tmp_info_preview').upsert({ mail_id: 0, result: out, at: new Date().toISOString() });
+      return json(out);
+    }
+    if (action === 'sample') {
+      /* both emails as they will look, sent only to one of the Hub's test recipients (app_config mail_test_recipients) */
+      const { data: tr } = await svc.from('app_config').select('value').eq('key', 'mail_test_recipients').maybeSingle();
+      const allowed = String(tr?.value || '').toLowerCase().split(/[\s,;"\[\]]+/).filter(x => x.includes('@'));
+      const to = String(body.to || '').toLowerCase();
+      if (!allowed.includes(to)) return json({ error: 'A sample goes to a test recipient only.' }, 400);
+      const s = await settings(), site = await siteUrl(), ctx = await context(s);
+      const key = String(body.category || 'volunteer_individual');
+      const c = s.categories[key];
+      if (!c) return json({ error: 'unknown category' }, 400);
+      const fr = body.lang === 'fr';
+      const d: Decision = { category: key, person: true, lang: fr ? 'fr' : 'en', first_name: 'Alex', city: 'montreal', suspicious: false, ask: 'Reply to Alex with the next serving dates and the volunteer sign-up form.', why: 'sample' };
+      const r: Row = { id: 0, gmail_id: 'sample', thread_id: null, internal_date: new Date().toISOString(), from_email: to, from_name: 'Alex Sample', to_list: INFO, cc_list: '', subject: '[Sample] ' + (fr ? 'Bénévolat en janvier' : 'Volunteering in January'), body_text: fr ? 'Bonjour,\n\nJ\'aimerais faire du bénévolat à un de vos services du dimanche en janvier. Comment puis-je m\'inscrire?\n\nMerci,\nAlex' : 'Hello,\n\nI would love to volunteer at one of your Sunday servings in January. How do I sign up?\n\nThank you,\nAlex', attachments: [], kind: 'update', department: c.team, status: 'filed', reason: null, ask: null, summary: null, assignee: null, filed: null, created_at: new Date().toISOString() };
+      const real = c.to.slice();
+      const p: Plan = { mail_id: 0, from: 'Alex Sample <' + to + '>', subject: r.subject, category: key, label: c.label, team: c.team, to: real, cc: c.cc, reply: true, reply_why: 'sample', reply_text: replyText(s, c, d), forward: true, request: true, quiet: false, ask: d.ask, lang: d.lang, suspicious: false, hub_was: 'sample', refile: false, why: 'sample' };
+      const reply = await sendReply(r, p);
+      /* the forward names the real people in its text, but is addressed to the test recipient alone */
+      const names = { ...ctx.names };
+      const shown = { ...p, to: [to], cc: [] as string[] };
+      names[to] = real.map(e => ctx.names[e] || e).join(', ') + (c.cc.length ? ' (copied: ' + c.cc.join(', ') + ')' : '') + ' [sample: sent to you only]';
+      const forward = await sendForward(r, shown, s, reply.sent === true, site, names);
+      const out = { ok: true, to, reply, forward };
+      await svc.from('wa_tmp_info_preview').upsert({ mail_id: -1, result: out, at: new Date().toISOString() });
       return json(out);
     }
     if (action === 'run' || action === 'preview') {
