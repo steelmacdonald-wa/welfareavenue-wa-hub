@@ -196,7 +196,7 @@ async function decide(r: Row, s: Settings): Promise<Decision> {
         language: { type: 'string', enum: ['en', 'fr'], description: 'The language the sender wrote in' },
         first_name: { type: ['string', 'null'], description: 'The sender\'s first name as they sign or as their display name shows, else null. Never an organization name.' },
         city: { type: 'string', enum: ['montreal', 'toronto', 'both', 'unknown'], description: 'Which city the email is about' },
-        suspicious: { type: 'boolean', description: 'True when it looks like phishing or a scam: a legal or account threat from a free email address, a sender who does not match who they claim to be, pressure to click a link or to answer within days.' },
+        suspicious: { type: 'boolean', description: 'True when it looks like phishing or a scam: a legal or account threat from a free email address, a sender who does not match who they claim to be, pressure to click a link or to answer within days. False for ordinary notices from a bank, a payment service or a platform we use.' },
         ask: { type: 'string', description: 'One line, at most 160 characters, to the teammate who will handle it: what to do (reply, book, confirm, decide, send), with who, what and when. Plain and kind. No em dashes.' },
         why: { type: 'string', description: 'A few words on why this category' },
       },
