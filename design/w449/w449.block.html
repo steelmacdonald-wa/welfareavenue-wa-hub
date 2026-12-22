@@ -1,0 +1,208 @@
+<style id="w449css">
+#w449p{position:fixed;inset:0;z-index:2147481000;display:flex;align-items:center;justify-content:center;padding:18px;font-family:'Space Grotesk','Helvetica Neue',Arial,sans-serif;color:#1F201E;}
+#w449p .bk{position:absolute;inset:0;background:rgba(16,32,30,.38);animation:w449fade .18s ease both;}
+#w449p .pane{position:relative;width:min(600px,100%);max-height:calc(100vh - 36px);overflow:auto;background:#FFFAF2;border-radius:24px;box-shadow:0 24px 70px rgba(16,32,30,.3);padding:22px 24px 20px;animation:w449up .26s cubic-bezier(.23,1,.32,1) both;}
+#w449p .top{display:flex;align-items:center;gap:10px;margin:0 0 4px;}
+#w449p .top .sp{flex:1 1 auto;}
+#w449p h2{font-family:inherit;font-size:17px;font-weight:700;margin:0;color:#103F39;text-transform:none;letter-spacing:0;}
+#w449p .lead{font-size:13.5px;line-height:1.45;color:#6b6a66;margin:0 0 14px;}
+#w449p .x{width:34px;height:34px;border-radius:50%;border:0;background:rgba(16,63,57,.07);color:#103F39;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;}
+#w449p .x:hover{background:rgba(16,63,57,.13);}
+#w449p .cat{background:#fff;border:1px solid rgba(16,63,57,.1);border-radius:16px;padding:14px 16px 6px;margin:0 0 12px;}
+#w449p .cat h3{display:flex;align-items:center;gap:10px;font-family:inherit;font-size:14.5px;font-weight:700;margin:0 0 6px;color:#1F201E;text-transform:none;letter-spacing:0;}
+#w449p .cat h3 .sp{flex:1 1 auto;}
+#w449p .pill{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(16,63,57,.08);color:#103F39;white-space:nowrap;}
+#w449p .pill.off{background:rgba(31,32,30,.07);color:#6b6a66;}
+#w449p button.pill{border:0;cursor:pointer;font-family:inherit;}
+#w449p button.pill:hover{box-shadow:inset 0 0 0 1px rgba(16,63,57,.35);}
+#w449p .row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid rgba(16,63,57,.08);}
+#w449p .row .k{flex:0 0 78px;font-size:12.5px;font-weight:600;color:#6b6a66;padding-top:5px;}
+#w449p .row .v{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
+#w449p .chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:13px;font-weight:500;padding:4px 4px 4px 10px;border-radius:999px;background:rgba(16,63,57,.08);color:#103F39;}
+#w449p .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#w449p .chip.ro{padding-right:10px;}
+#w449p .chip button{width:20px;height:20px;border-radius:50%;border:0;background:transparent;color:#103F39;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;font-size:15px;line-height:1;}
+#w449p .chip button:hover{background:rgba(16,63,57,.16);}
+#w449p select.add{font-family:inherit;font-size:13px;padding:4px 8px;border:1px dashed rgba(16,63,57,.35);border-radius:999px;background:transparent;color:#103F39;cursor:pointer;width:86px;}
+#w449p .none{font-size:13px;color:#6b6a66;padding:4px 0;}
+#w449p .fine{font-size:12.5px;color:#6b6a66;margin:2px 0 12px;line-height:1.45;}
+#w449p .acts{display:flex;align-items:center;gap:10px;margin:14px -24px -20px;padding:12px 24px 16px;position:sticky;bottom:-20px;background:rgba(255,250,242,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid rgba(16,63,57,.08);border-radius:0 0 24px 24px;}
+#w449p .acts .sp{flex:1 1 auto;}
+#w449p .save{font-family:inherit;font-size:14px;font-weight:700;padding:10px 20px;border-radius:12px;border:0;background:#103F39;color:#FFFAF2;cursor:pointer;transition:transform .16s cubic-bezier(.23,1,.32,1);}
+#w449p .save:active{transform:scale(.97);}
+#w449p .save[disabled]{opacity:.45;cursor:default;}
+#w449p .rec{margin:16px 0 0;}
+#w449p .rec h4{font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#6b6a66;margin:0 0 6px;}
+#w449p .rec a{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(16,63,57,.08);font-size:13px;color:#1F201E;text-decoration:none;cursor:pointer;}
+#w449p .rec a b{font-weight:600;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#w449p .rec a i{font-style:normal;font-size:11.5px;color:#6b6a66;white-space:nowrap;}
+#w449p :focus-visible{outline:2px solid #DCA527;outline-offset:2px;}
+.w449btn .w449i{width:15px;height:15px;margin-right:6px;vertical-align:-2px;}
+@keyframes w449fade{from{opacity:0}to{opacity:1}}
+@keyframes w449up{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+@media (max-width:640px){#w449p{align-items:flex-end;padding:0;}#w449p .pane{border-radius:24px 24px 0 0;width:100%;max-height:92vh;padding:20px 18px 18px;}#w449p .acts{margin:14px -18px -18px;padding:12px 18px 16px;bottom:-18px;border-radius:0;}#w449p .row{flex-direction:column;gap:4px;}#w449p .row .k{flex:none;padding-top:0;}}
+@media (prefers-reduced-motion: reduce){#w449p .bk,#w449p .pane{animation:none !important;}#w449p .save{transition:none !important;}}
+</style>
+<script>
+/* =====================================================================
+   WA v449 info@ emails: who gets each kind, set from the team's own inbox (22/12/26)
+   =====================================================================
+   Steel (21/12/26): "I wonder if this should be a setting in each request inbox page for each manager."
+   The routing info-intake follows (app_config mail_info_intake) is shown and changed here: a team's lead, or an
+   admin, opens "info@" beside the gear on the team's inbox and sets who each kind of info@ email goes to, who is
+   copied and who it can be handed to. Whether a kind gets the automatic reply is an admin's switch. The save goes
+   through wa449_intake_route_set, which checks who is asking and that every address is on the team.
+   wave385 draws the button (window.w449.button) and passes the click (window.w449.open): no observer, no wrapper.
+   ===================================================================== */
+(function () {
+  if (window.w449) return;
+  var P = null;
+  function E(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function say(t) { if (typeof toast === 'function') toast(t); }
+  function W() { return window.w123 || null; }
+  function role() { return (typeof WA40_MINE !== 'undefined' && WA40_MINE && WA40_MINE.role) || ''; }
+  function admin() { return role() === 'admin'; }
+  function isLead(d) { var w = W(), m = w ? w.me() : {}; return admin() || (role() === 'leader' && m.dept === d); }
+  function teamLabel(d) { var w = W(); return (w && w.x && w.x.teamLabel(d)) || d; }
+  function members() { try { return (typeof DB_MEMBERS !== 'undefined' && DB_MEMBERS) || []; } catch (e) { return []; } }
+  function nameOf(e) {
+    var m = members().filter(function (p) { return String(p.email || '').toLowerCase() === e; })[0];
+    return m ? m.name : e.replace(/@welfareavenue\.com$/, '@');
+  }
+  var ICON = '<svg class="w449i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>';
+  function button(d) {
+    if (!isLead(d)) return '';
+    return '<button type="button" class="w123btn sm ghost w449btn" data-w449open title="Opens who gets this team’s info@ emails" aria-label="Who gets this team’s info@ emails">' + ICON + 'info@</button>';
+  }
+  function catsFor(cfg, d) {
+    var out = [], c = (cfg && cfg.categories) || {};
+    Object.keys(c).forEach(function (k) {
+      if (k === 'pitch' || k === 'system') return;
+      if (c[k].team === d || (c[k].team == null && d === 'board' && admin())) out.push(k);
+    });
+    return out;
+  }
+  function groups(cfg) { return (cfg && cfg._groups) || []; }
+  function close() { var el = document.getElementById('w449p'); if (el) el.remove(); P = null; }
+  function open(d) {
+    if (!isLead(d) || typeof db === 'undefined' || !db) return;
+    P = { d: d, cfg: null, routes: {}, dirty: false, recent: [] };
+    Promise.all([
+      db.from('app_config').select('key, value').in('key', ['mail_info_intake', 'mail_senders']),
+      db.from('hub_mail').select('id, subject, from_name, from_email, internal_date, intake').eq('mailbox', 'info').eq('department', d).not('intake', 'is', null).order('internal_date', { ascending: false }).limit(6)
+    ]).then(function (res) {
+      if (!P || P.d !== d) return;
+      var cfg = null, gr = [];
+      ((res[0] && res[0].data) || []).forEach(function (r) {
+        try {
+          var v = typeof r.value === 'string' ? JSON.parse(r.value) : r.value;
+          if (r.key === 'mail_info_intake') cfg = v;
+          if (r.key === 'mail_senders' && v && v.routes) Object.keys(v.routes).forEach(function (k) { var e = String(v.routes[k] || '').toLowerCase(); if (e && gr.indexOf(e) < 0) gr.push(e); });
+        } catch (e) {}
+      });
+      if (!cfg) { say('info@ routing is not set up yet'); P = null; return; }
+      cfg._groups = gr.sort();
+      P.cfg = cfg;
+      catsFor(cfg, d).forEach(function (k) {
+        var c = cfg.categories[k];
+        P.routes[k] = { to: (c.to || []).slice(), cc: (c.cc || []).slice(), handoff: (c.handoff || []).slice(), reply: c.reply === true };
+      });
+      P.recent = ((res[1] && res[1].data) || []).filter(function (r) { var c = r.intake && r.intake.category; return c && c !== 'system' && c !== 'on_thread'; }).slice(0, 5);
+      draw(true);
+    }, function () { say('Could not open the info@ settings'); P = null; });
+  }
+  function addSelect(k, f) {
+    var d = P.d, have = P.routes[k][f], ms = members().filter(function (p) { var e = String(p.email || '').toLowerCase(); return /@welfareavenue\.com$/.test(e) && have.indexOf(e) < 0; });
+    var mine = ms.filter(function (p) { return p.department === d; }), rest = ms.filter(function (p) { return p.department !== d; });
+    var opt = function (p) { return '<option value="' + E(String(p.email).toLowerCase()) + '">' + E(p.name) + '</option>'; };
+    var byName = function (a, b) { return String(a.name).localeCompare(String(b.name)); };
+    var gs = groups(P.cfg).filter(function (e) { return have.indexOf(e) < 0; });
+    return '<select class="add" data-w449add="' + E(k) + '|' + f + '" aria-label="Add someone" title="Adds a person or a team address to this line"><option value="">+ Add</option>'
+      + (mine.length ? '<optgroup label="' + E(teamLabel(d)) + '">' + mine.sort(byName).map(opt).join('') + '</optgroup>' : '')
+      + (rest.length ? '<optgroup label="Everyone else">' + rest.sort(byName).map(opt).join('') + '</optgroup>' : '')
+      + (gs.length ? '<optgroup label="Team addresses">' + gs.map(function (e) { return '<option value="' + E(e) + '">' + E(e.replace(/@welfareavenue\.com$/, '@')) + '</option>'; }).join('') + '</optgroup>' : '')
+      + '</select>';
+  }
+  function line(k, f, label, empty) {
+    var list = P.routes[k][f];
+    return '<div class="row"><div class="k">' + label + '</div><div class="v">'
+      + (list.length ? list.map(function (e) { return '<span class="chip" title="' + E(e) + '"><span>' + E(nameOf(e)) + '</span><button type="button" data-w449rm="' + E(k) + '|' + f + '|' + E(e) + '" title="Removes ' + E(nameOf(e)) + ' from this line" aria-label="Remove ' + E(nameOf(e)) + '">×</button></span>'; }).join('') : '<span class="none">' + empty + '</span>')
+      + addSelect(k, f) + '</div></div>';
+  }
+  function draw(first) {
+    if (!P || !P.cfg) return;
+    var d = P.d, cfg = P.cfg, keys = Object.keys(P.routes), b = cfg['break'];
+    var t = new Date(), today = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+    var onBreak = b && today >= b.from && today < b.to;
+    var html = '<div class="bk" data-w449x></div><div class="pane" role="dialog" aria-modal="true" aria-label="Who gets info@ emails"><div class="top"><h2>' + E(teamLabel(d)) + ': info@ emails</h2><span class="sp"></span><button type="button" class="x" data-w449x title="Closes without saving" aria-label="Close">×</button></div>'
+      + '<p class="lead">' + (cfg.on ? 'Who each kind of email sent to info@ goes to.' : 'info@ forwarding is switched off. These are kept for when it is on.') + '</p>';
+    if (!keys.length) html += '<p class="fine">No kind of info@ email is set to come to this team.</p>';
+    keys.forEach(function (k) {
+      var c = cfg.categories[k], r = P.routes[k];
+      var pill = admin()
+        ? '<button type="button" class="pill' + (r.reply ? '' : ' off') + '" data-w449reply="' + E(k) + '" aria-pressed="' + r.reply + '" title="Switches the automatic reply to the sender on or off for this kind">' + (r.reply ? 'Auto-reply on' : 'Auto-reply off') + '</button>'
+        : '<span class="pill' + (r.reply ? '' : ' off') + '" title="An admin sets whether the sender gets the automatic reply">' + (r.reply ? 'Auto-reply on' : 'Auto-reply off') + '</span>';
+      html += '<div class="cat" data-w449cat="' + E(k) + '"><h3><span>' + E(c.label) + '</span><span class="sp"></span>' + pill + '</h3>'
+        + line(k, 'to', 'Goes to', 'Nobody yet')
+        + line(k, 'cc', 'Copied', 'Nobody')
+        + line(k, 'handoff', 'Hand to', 'Nobody')
+        + '</div>';
+    });
+    if (onBreak) html += '<p class="fine">On break until ' + E(b.back_en) + ': the automatic reply says they will hear back by ' + E(b.by_en) + '.</p>';
+    if (P.recent.length) {
+      html += '<div class="rec"><h4>Lately</h4>' + P.recent.map(function (m) {
+        var i = m.intake || {}, bits = [];
+        if (i.reply && i.reply.sent) bits.push('Replied');
+        if (i.forward && i.forward.sent) bits.push('Forwarded');
+        return '<a data-w449mail="' + m.id + '" tabindex="0" title="Opens this email"><b>' + E(m.subject || '(no subject)') + '</b><i>' + E(bits.join(' · ') || 'Filed') + '</i></a>';
+      }).join('') + '</div>';
+    }
+    html += '<div class="acts"><span class="sp"></span><button type="button" class="save" data-w449save title="Saves who gets these emails from now on"' + (P.dirty ? '' : ' disabled') + '>Save</button></div>';
+    var el = document.getElementById('w449p'), top = 0;
+    if (!el) { el = document.createElement('div'); el.id = 'w449p'; document.body.appendChild(el); } else { var pn = el.querySelector('.pane'); top = pn ? pn.scrollTop : 0; }
+    el.innerHTML = html;
+    if (!first) { var bk = el.querySelector('.bk'), pane = el.querySelector('.pane'); if (bk) bk.style.animation = 'none'; if (pane) { pane.style.animation = 'none'; pane.scrollTop = top; } }
+    else { var x = el.querySelector('.x'); if (x) x.focus(); }
+  }
+  async function save(btn) {
+    if (!P || !P.dirty) return;
+    btn.disabled = true; btn.textContent = 'Saving…';
+    var routes = {};
+    Object.keys(P.routes).forEach(function (k) { var r = P.routes[k]; routes[k] = { to: r.to, cc: r.cc, handoff: r.handoff, reply: r.reply }; });
+    var res;
+    try { res = await db.rpc('wa449_intake_route_set', { p_team: P.d, p_routes: routes }); } catch (e) { res = { error: e }; }
+    if (res && res.error) { btn.disabled = false; btn.textContent = 'Save'; say('Could not save: ' + String(res.error.message || 'try again').slice(0, 120)); return; }
+    say('Saved'); close();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t || !t.closest || !t.closest('#w449p')) return;
+    var el;
+    if (t.closest('[data-w449x]')) { close(); return; }
+    if ((el = t.closest('[data-w449rm]'))) {
+      var a = el.getAttribute('data-w449rm').split('|'), list = P.routes[a[0]] && P.routes[a[0]][a[1]];
+      if (!list) return;
+      if (a[1] === 'to' && list.length === 1) { say('Someone has to receive these emails'); return; }
+      var i = list.indexOf(a[2]); if (i >= 0) { list.splice(i, 1); P.dirty = true; draw(); }
+      return;
+    }
+    if ((el = t.closest('[data-w449reply]'))) { if (!admin()) return; var k = el.getAttribute('data-w449reply'); P.routes[k].reply = !P.routes[k].reply; P.dirty = true; draw(); return; }
+    if ((el = t.closest('[data-w449save]'))) { save(el); return; }
+    if ((el = t.closest('[data-w449mail]'))) { var id = Number(el.getAttribute('data-w449mail')), w = W(); close(); if (w && id) w.open('m', id, true); return; }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t || !t.matches || !t.matches('#w449p [data-w449add]') || !t.value || !P) return;
+    var a = t.getAttribute('data-w449add').split('|'), list = P.routes[a[0]] && P.routes[a[0]][a[1]];
+    if (!list) return;
+    if (list.length >= 8) { say('Eight at most on one line'); t.value = ''; return; }
+    if (list.indexOf(t.value) < 0) { list.push(t.value); P.dirty = true; }
+    draw();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (!document.getElementById('w449p')) return;
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    var t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t && t.matches && t.matches('#w449p [data-w449mail]')) { e.preventDefault(); t.click(); }
+  });
+  window.w449 = { button: button, open: open, close: close, state: function () { return P; } };
+})();
+</script>
