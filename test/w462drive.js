@@ -37,7 +37,7 @@ const pop = f => f.ev(() => { const el = document.getElementById('w462'); if (!e
   await f.ev(() => document.querySelector('#w462 [data-w462go]').click());
   await f.page.waitForTimeout(2500);
   ok(await f.ev(() => /^#training/.test(location.hash) && !document.getElementById('w462')), 'Do it now opens the plan');
-  ok(!(f.errors || []).length, 'no page errors');
+  ok(!(f.errs || f.errors || []).length, 'no page errors');
   await f.page.close();
   /* someone on track: nothing missed */
   f = await fresh(browser, { as: who('suro.fieremans-li@welfareavenue.com', 'Suro Fieremans-Li'), hash: '#mypage', fixture: FX(), rpcs: { hub_due_items: DUE.suro }, height: 900 });
