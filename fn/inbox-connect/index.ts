@@ -275,6 +275,8 @@ async function syncInbox(inbox: Inbox, max: number, dry = false): Promise<Record
     if (bulk) { left++; out(subject, 'a newsletter or an automatic email'); continue; }
     if (!outside.length) { left++; out(subject, 'only teammates on it'); continue; }
     if (outside.length > 12) { left++; out(subject, 'a mass email'); continue; }
+    /* v8.1: nobody outside wrote and the owner did not either (a Hub confirmation or a teammate's email they were copied on): the sender's own record has it */
+    if (!ownerWrote && !msgs.some(m => outside.includes(parseAddr(hdr(m, 'From')).email))) { left++; out(subject, 'sent by the Hub or a teammate, you were copied'); continue; }
     if (all.some(e => hush.has(e) || HR_BOX.test(e))) { left++; out('(not shown)', 'a board member, an applicant or HR is on it'); continue; }
     if (NEVER_READ.test(subject) || CONFIDENTIAL.test(subject) || HIRING.test(subject)) { left++; out('(not shown)', 'personal, hiring or confidential by its subject'); continue; }
     if (outside.some(e => skipSet.has('address:' + e) || skipSet.has('domain:' + e.split('@')[1]))) { left++; out(subject, 'someone you keep out'); continue; }
