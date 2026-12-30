@@ -17,6 +17,10 @@
 // draft is read back from Gmail before the Hub says so (it must be a draft in the email's thread); saving again for the same email
 // updates that draft instead of adding another; the link opens that draft in the owner's own account (authuser), not whichever
 // Gmail the browser has first; change_log gets the ids, never the subject.
+// v1.5 (wave465, 29/12/26, Steel: everyone gets the inbox card on Home, "I think you should use Jev"): the assistant is on for the whole
+// team. Putting mail in Gmail folders is its own switch (mybox_owners.auto_label, on only for an owner who asks): without it Jev is asked
+// only whether a reply is waiting, whether a team should hear of it and whether it is personal, and nothing in the mailbox is changed. The
+// schedule takes the owners sorted longest ago first and stops starting new ones after 110 seconds.
 //
 // Who: the mailbox's owner, signed in to the Hub (their Welfare Avenue address, or an alias of it in wa_email_aliases), with a
 //   mybox_owners row that is on. The Hub's service account acts as them through Google Workspace domain-wide delegation
@@ -79,7 +83,7 @@ const BULK_ESP = /mailchimp|mcsv\.net|sendgrid|constantcontact|hubspot|klaviyo|s
 const BULK_DOMAIN = /^(updates?|news|newsletters?|mail|email|e|info|marketing|communications?|mailer|notifications?|engage|go)\./i;
 
 type Label = { id: string; name: string; examples: string[] };
-type Owner = { email: string; name: string | null; enabled: boolean; auto_sort: boolean; days_back: number; archive_labels: string[]; label_notes: Record<string, string>; skip_senders: string[]; skip_words: string[]; voice: string | null; labels: Label[]; labels_at: string | null; last_sort_at: string | null; last_result: string | null; last_error: string | null };
+type Owner = { email: string; name: string | null; enabled: boolean; auto_sort: boolean; auto_label?: boolean; last_sort_at?: string | null; days_back: number; archive_labels: string[]; label_notes: Record<string, string>; skip_senders: string[]; skip_words: string[]; voice: string | null; labels: Label[]; labels_at: string | null; last_sort_at: string | null; last_result: string | null; last_error: string | null };
 
 async function getSecret(name: string): Promise<string> {
   const { data, error } = await svc.rpc('get_secret', { secret_name: name });
@@ -283,7 +287,7 @@ async function tool(task: string, system: string, user: string, t: { name: strin
 /* ---- sorting one message ---- */
 type Sorted = { personal: number; label: Label | null; labelConf: number; team: string | null; teamConf: number; reply: number };
 async function decide(owner: Owner, m: { from: string; to: string; cc: string; subject: string; date: string; text: string; atts: Att[] }): Promise<Sorted> {
-  const labels = owner.labels || [];
+  const labels = owner.auto_label === true ? (owner.labels || []) : [];   /* v1.5: folders only for an owner who switched them on */
   const keyOf: Record<string, Label> = {}, crit: Record<string, string> = {};
   labels.forEach((l, i) => {
     const k = 'L' + i; keyOf[k] = l;
@@ -313,7 +317,7 @@ async function decide(owner: Owner, m: { from: string; to: string; cc: string; s
 
 async function sortOwner(owner: Owner, opts: { max?: number; dry?: boolean } = {}): Promise<Record<string, unknown>> {
   const token = await tokenFor(owner.email);
-  if (!owner.labels || !owner.labels.length || !owner.labels_at || Date.now() - new Date(owner.labels_at).getTime() > 86400000) {
+  if (owner.auto_label === true && (!owner.labels || !owner.labels.length || !owner.labels_at || Date.now() - new Date(owner.labels_at).getTime() > 86400000)) {
     try { await readLabels(owner, token); } catch (e) { console.error('labels', String(e).slice(0, 200)); }
   }
   const since = Math.floor((Date.now() - (owner.days_back || 3) * 86400000) / 1000);
@@ -348,7 +352,7 @@ async function sortOwner(owner: Owner, opts: { max?: number; dry?: boolean } = {
         else await svc.from('mybox_mail').insert({ owner: owner.email, gmail_id: id, thread_id: msg.threadId, received_at: received, skipped: true, state: 'skipped' });
         continue;
       }
-      const useLabel = d.label && d.labelConf >= 0.7 ? d.label : null;
+      const useLabel = owner.auto_label === true && d.label && d.labelConf >= 0.7 ? d.label : null;
       const archive = !!(useLabel && (owner.archive_labels || []).includes(useLabel.id));
       if (opts.dry) { dryRows.push({ label: useLabel ? useLabel.name : null, label_conf: Math.round(d.labelConf * 100) / 100, team: d.teamConf >= 0.6 && !dom.endsWith('welfareavenue.com') ? d.team : null, reply_p: Math.round(d.reply * 100) / 100, bulk, from_domain: from.email.split('@')[1] || '' }); continue; }
       let labelled = false;
@@ -603,10 +607,12 @@ Deno.serve(async (req: Request) => {
       /* the schedule: every owner who turned sorting on; a dry sort returns decisions without any mail */
       if (action !== 'sort') return json({ error: 'The schedule can only sort.' }, 403);
       const q0 = svc.from('mybox_owners').select('*').eq('enabled', true);
-      const { data: owners } = body.owner ? await q0.eq('email', String(body.owner).toLowerCase()) : await q0.eq('auto_sort', true);
+      const { data: owners } = body.owner ? await q0.eq('email', String(body.owner).toLowerCase()) : await q0.eq('auto_sort', true).order('last_sort_at', { ascending: true, nullsFirst: true });
+      const t0 = Date.now();
       const work = (async () => {
         const out: Record<string, unknown> = {};
         for (const o of (owners || []) as Owner[]) {
+          if (Date.now() - t0 > 110000) break;   /* v1.5: the rest go first on the next run */
           try { out[o.email] = await sortOwner(o, { max: Number(body.max || MAX_SORT), dry: body.dry_run === true }); }
           catch (e) { out[o.email] = { error: String((e as Error).message || e).slice(0, 300) }; if (body.dry_run !== true) await svc.from('mybox_owners').update({ last_sort_at: new Date().toISOString(), last_error: String((e as Error).message || e).slice(0, 300) }).eq('email', o.email); }
         }
@@ -709,3 +715,4 @@ Deno.serve(async (req: Request) => {
     return json({ error: String((e as Error).message || e).slice(0, 300) }, Number((e as { status?: number }).status) || 500);
   }
 });
+
