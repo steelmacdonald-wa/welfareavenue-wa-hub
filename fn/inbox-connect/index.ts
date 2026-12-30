@@ -243,8 +243,9 @@ async function syncInbox(inbox: Inbox, max: number, dry = false): Promise<Record
   const hush = new Set<string>([...(board || []), ...(cands || [])].map(r => String(r.email || '').toLowerCase()).filter(Boolean));
   /* v8: with crm_inbox_ai = claude no model is called here; the summary pass run from Claude works through crm_inbox_queue */
   const { data: aiCfg } = await svc.from('app_config').select('value').eq('key', 'crm_inbox_ai').maybeSingle();
-  const aiOff = String(aiCfg?.value ?? '').replace(/"/g, '').trim() === 'claude';
   const backfill = inbox.history_id !== 'done';
+  /* v8.2 (Steel, 29/12/26): only the catch-up back to 2020 goes without a model (summarized from Claude); mail from now on gets its line from the Hub's model as it arrives */
+  const aiOff = backfill && String(aiCfg?.value ?? '').replace(/"/g, '').trim() === 'claude';
   const after = backfill ? inbox.since.replace(/-/g, '/') : String(Math.floor((new Date(inbox.last_sync_at || Date.now()).getTime() - 2 * 86400000) / 1000));
   const q = encodeURIComponent('after:' + after + ' -in:chats -in:spam -in:trash -in:drafts -category:promotions -category:social -category:updates -category:forums');
   const page = backfill && inbox.history_id ? '&pageToken=' + encodeURIComponent(inbox.history_id) : '';
