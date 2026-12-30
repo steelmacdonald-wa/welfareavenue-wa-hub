@@ -232,13 +232,15 @@ async function syncInbox(inbox: Inbox, max: number, dry = false): Promise<Record
   const preview: Array<{ subject: string; keep: boolean; why: string }> = [];
   const out = (subject: string, why: string) => { if (dry) preview.push({ subject, keep: false, why }); };
   const token = await accessToken(inbox.id, inbox);
-  const [{ data: skips }, { data: board }, { data: cands }, { data: mates }] = await Promise.all([
+  const [{ data: skips }, { data: board }, { data: cands }, { data: mates }, { data: mateContacts }] = await Promise.all([
     svc.from('crm_inbox_skips').select('kind, value').eq('inbox_id', inbox.id),
     svc.from('board_viewers').select('email'),
     svc.from('hub_candidates').select('email').not('email', 'is', null).limit(5000),
     svc.from('team_members').select('email').not('email', 'is', null),
+    svc.from('crm_contacts').select('emails').not('member_id', 'is', null).is('merged_into', null),   /* v8.3: a teammate's other addresses (personal mail merged into their contact) are not outside people */
   ]);
   const team = new Set<string>(((mates || []) as Array<{ email: string }>).map(r => String(r.email || '').toLowerCase()).filter(Boolean));
+  for (const r of (mateContacts || []) as Array<{ emails: string[] | null }>) for (const e of r.emails || []) if (e) team.add(String(e).toLowerCase());
   const skipSet = new Set((skips || []).map(s => s.kind + ':' + String(s.value).toLowerCase()));
   const hush = new Set<string>([...(board || []), ...(cands || [])].map(r => String(r.email || '').toLowerCase()).filter(Boolean));
   /* v8: with crm_inbox_ai = claude no model is called here; the summary pass run from Claude works through crm_inbox_queue */
