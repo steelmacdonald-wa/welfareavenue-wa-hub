@@ -25,6 +25,11 @@
 //   brief {contact_id | partner_id}   (any CRM staff) a short summary of the touchpoints on record, from those records only
 //   send {to[], cc[], subject, text, contact_id?, partner_id?, reply_to?}   (v5, wave393) send from the owner's own Gmail (needs the
 //                             gmail.send permission); reply_to is a touchpoint id to answer in its thread; the send is logged as a touchpoint
+// v8 (wave464, 29/12/26, Steel: "I'd also like it for everyone's account to be automatically connected to the CRM" / "I wouldn't want openrouter to
+//   read them all ... it should be done here in claude"): any Welfare Avenue mailbox marked delegated is read through the service account (rows are
+//   only written by the service role: wa464_inbox_enrol); the scheduled read retries an inbox in error instead of parking it, takes the inboxes
+//   least recently tried first and stops at a time budget; with app_config crm_inbox_ai = claude the read calls no model: the touchpoint is written
+//   with its subject and the thread waits in crm_inbox_queue (Gmail's own snippets) for the summary pass run from Claude.
 // v7 (wave404): a listed mailbox (info@) can be read through the Hub's service account, like mail-pull reads hub@ (action delegate, admins).
 // v6 (wave403, 17/12/26): shared mailboxes (info@) run by an admin: action shared, and {mailbox} on start, status, sync, pause, resume, disconnect, skip.
 // v5 (16/12/26, Steel): "look back as early as 2020" (crm_inboxes.since), "It should read all my emails I've received and sent": the
@@ -60,6 +65,7 @@ const HR_BOX = /^(hr|job|jobs|careers|recruit\w*|people|payroll)@/i;
 const BULK_LOCAL = /(^|[._-])(no-?reply|do-?not-?reply|newsletters?|mailer|notifications?|news|marketing|campaigns?|updates?|digest|billing|receipts?|invoices?|support|accounts?)@/i;
 const BULK_ESP = /mailchimp|mcsv\.net|sendgrid|constantcontact|hubspot|klaviyo|substack|campaign-archive|mailerlite|sendinblue|brevo|convertkit|list-manage|customer\.io|mailgun|postmarkapp|amazonses|resend\.(com|dev)/i;
 const PER_RUN = 25;
+const RUN_BUDGET_MS = 100000;   /* v8: the scheduled read stops starting new inboxes after this long */
 const BULK_SUB = /@(e|em|email|emails|mail|mailer|mailing|news|newsletter|info|go|marketing|mg|mkt|send|sender|bounce|notify|notifications|reply|t|click|engage|hello)\.[^@]+\.[a-z]{2,}$/i;
 
 function clip(s: unknown, n: number): string { const t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t; }
@@ -140,7 +146,7 @@ async function delegatedToken(subject: string): Promise<string> {
 }
 async function accessToken(inboxId: number, inbox?: { email: string; scopes?: string | null }): Promise<string> {
   if (inbox && inbox.scopes === 'delegated') {
-    if (!(await sharedList()).includes(inbox.email)) throw new Error('not a delegated mailbox');
+    if (!inbox.email.endsWith('@' + DOMAIN)) throw new Error('not a delegated mailbox');   /* v8: any Welfare Avenue mailbox the service role marked delegated */
     return await delegatedToken(inbox.email);
   }
   const { data } = await svc.from('crm_inbox_secrets').select('refresh_token').eq('inbox_id', inboxId).maybeSingle();
@@ -235,6 +241,9 @@ async function syncInbox(inbox: Inbox, max: number, dry = false): Promise<Record
   const team = new Set<string>(((mates || []) as Array<{ email: string }>).map(r => String(r.email || '').toLowerCase()).filter(Boolean));
   const skipSet = new Set((skips || []).map(s => s.kind + ':' + String(s.value).toLowerCase()));
   const hush = new Set<string>([...(board || []), ...(cands || [])].map(r => String(r.email || '').toLowerCase()).filter(Boolean));
+  /* v8: with crm_inbox_ai = claude no model is called here; the summary pass run from Claude works through crm_inbox_queue */
+  const { data: aiCfg } = await svc.from('app_config').select('value').eq('key', 'crm_inbox_ai').maybeSingle();
+  const aiOff = String(aiCfg?.value ?? '').replace(/"/g, '').trim() === 'claude';
   const backfill = inbox.history_id !== 'done';
   const after = backfill ? inbox.since.replace(/-/g, '/') : String(Math.floor((new Date(inbox.last_sync_at || Date.now()).getTime() - 2 * 86400000) / 1000));
   const q = encodeURIComponent('after:' + after + ' -in:chats -in:spam -in:trash -in:drafts -category:promotions -category:social -category:updates -category:forums');
@@ -291,6 +300,28 @@ async function syncInbox(inbox: Inbox, max: number, dry = false): Promise<Record
       else if (had.status === 'suggested') await svc.from('crm_inbox_people').update({ threads: had.threads + 1, last_at: lastAt }).eq('id', had.id);
     }
     if (!byEmail.size) { left++; continue; }
+    if (aiOff && !dry) {
+      const key0 = await sha(hdr(msgs[0], 'Message-ID') || (inbox.email + th.id));
+      const { data: q } = await svc.from('crm_inbox_queue').select('status, messages').eq('thread_key', key0).maybeSingle();
+      if (q?.status === 'left_out') { left++; continue; }   /* the summary pass already judged it not for the shared record */
+      const lastFrom0 = parseAddr(hdr(last, 'From')).email;
+      const cids = [...new Set(byEmail.values())];
+      const { data: have } = await svc.from('crm_interactions').select('contact_id, summary').eq('source', 'gmail').like('source_ref', key0 + ':%');
+      const had0 = new Map<number, string | null>(((have || []) as Array<{ contact_id: number; summary: string | null }>).map(r => [Number(r.contact_id), r.summary]));
+      for (const cid of cids) {
+        const { data: org } = await svc.from('crm_contact_orgs').select('partner_id').eq('contact_id', cid).order('is_primary', { ascending: false }).limit(1).maybeSingle();
+        await svc.from('crm_interactions').upsert({
+          contact_id: cid, partner_id: org?.partner_id || null, kind: 'email', channel: 'email', direction: lastFrom0 === inbox.email ? 'out' : 'in',
+          subject, summary: had0.get(cid) ?? null, body: null, occurred_at: lastAt, source: 'gmail', source_ref: key0 + ':' + cid,
+          meta: { inbox_id: inbox.id, owner: inbox.email, thread_id: th.id, messages: msgs.length, people: outside.length }, created_by: inbox.email,
+        }, { onConflict: 'source,source_ref' });
+      }
+      if (!q || q.messages !== msgs.length) {
+        const snips = (msgs as Array<{ snippet?: string }>).slice(-6).map(m => 'From ' + parseAddr(hdr(m, 'From')).email + ' on ' + hdr(m, 'Date') + ': ' + clip(String(m.snippet || '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&'), 300)).join('\n');
+        await svc.from('crm_inbox_queue').upsert({ thread_key: key0, inbox_id: inbox.id, owner: inbox.email, subject, snippets: snips, messages: msgs.length, contact_ids: cids, status: 'pending', done_at: null }, { onConflict: 'thread_key' });
+      }
+      kept++; continue;
+    }
     // read once, write a line, keep no body
     const full = await gmail(token, '/threads/' + th.id + '?format=full');
     const parts: string[] = [];
@@ -465,9 +496,13 @@ Deno.serve(async (req) => {
     if (action === 'sync' && req.headers.get('x-wa-secret')) {
       const { data: secret } = await svc.rpc('get_secret', { secret_name: 'WA_TRIGGER_SECRET' });
       if (!secret || req.headers.get('x-wa-secret') !== secret) return json({ error: 'forbidden' }, 403);
-      const { data: all } = await svc.from('crm_inboxes').select('*').eq('status', 'connected');
+      /* v8: an inbox in error is tried again (a passing Gmail error parked Steel's and info@ for 11 days); least recently tried first, within a time budget */
+      const t0 = Date.now();
+      const { data: all } = await svc.from('crm_inboxes').select('*').in('status', ['connected', 'error']).order('last_try_at', { ascending: true, nullsFirst: true });
       const out: Record<string, unknown> = {};
       for (const ib of (all || []) as Inbox[]) {
+        if (Date.now() - t0 > RUN_BUDGET_MS) break;
+        await svc.from('crm_inboxes').update({ last_try_at: new Date().toISOString() }).eq('id', ib.id);
         try { out[String(ib.id)] = await syncInbox(ib, PER_RUN); }
         catch (e) { await svc.from('crm_inboxes').update({ status: 'error', last_error: clip((e as Error).message, 200) }).eq('id', ib.id); out[String(ib.id)] = 'error'; }
       }
